@@ -206,6 +206,6 @@ Use `<md-datetime-picker-dialog type="datetime-local">` to allow selecting both 
 
 ## Demos
 
-- [Date Picker Demo](https://material-esm.github.io/material/demo/date-picker-demo.html)
-- [Time Picker Demo](https://material-esm.github.io/material/demo/time-picker-demo.html)
-- [Material 3 Main Demo (Text Field Pickers)](https://material-esm.github.io/material/demo/)
+- [Date Picker Demo](https://appoxy.github.io/material/demo/date-picker-demo.html)
+- [Time Picker Demo](https://appoxy.github.io/material/demo/time-picker-demo.html)
+- [Material 3 Main Demo (Text Field Pickers)](https://appoxy.github.io/material/demo/)
