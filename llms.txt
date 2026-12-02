@@ -1,12 +1,12 @@
-# Material ESM (material-esm/material)
+# Material ESM (appoxy/material)
 
-> Pure ESM, zero-build Material Design 3 and M3 Expressive web components built on Lit 3. Import individual components directly from `material/...` via browser `<script type="importmap">` (CDN) or `npm install material-esm/material`. Framework-agnostic; works in plain HTML, Lit, React, Vue, Svelte, or any web stack.
+> Pure ESM, zero-build Material Design 3 and M3 Expressive web components built on Lit 3. Import individual components directly from `material/...` via browser `<script type="importmap">` (CDN) or `npm install appoxy/material`. Framework-agnostic; works in plain HTML, Lit, React, Vue, Svelte, or any web stack.
 
 ## Critical Rules for AI Agents (Do NOT Use `@material/web` Syntax)
 
-`material-esm/material` is an actively developed fork of Google's `@material/web` that **unifies variant-per-tag components into single elements** configured via `color` or `type` attributes and adds full Material 3 Expressive components. Do **not** generate `@material/web` imports or legacy variant tag names:
+`appoxy/material` is an actively developed fork of Google's `@material/web` that **unifies variant-per-tag components into single elements** configured via `color` or `type` attributes and adds full Material 3 Expressive components. Do **not** generate `@material/web` imports or legacy variant tag names:
 
-| Legacy `@material/web` (WRONG) | `material-esm/material` (CORRECT) | Import Path |
+| Legacy `@material/web` (WRONG) | `appoxy/material` (CORRECT) | Import Path |
 | --- | --- | --- |
 | `import '@material/web/...'` | `import 'material/...'` | See component sections below |
 | `<md-filled-button>`, `<md-outlined-button>`, `<md-elevated-button>`, `<md-filled-tonal-button>`, `<md-text-button>` | `<md-button color="filled \| outlined \| elevated \| tonal \| text">` | `material/buttons/button.js` |
@@ -49,7 +49,7 @@ Add the import map and Google Fonts (Material Symbols + typeface) to `<head>`:
       "lit-element/lit-element.js": "https://cdn.jsdelivr.net/npm/lit-element@4/lit-element.js",
       "lit-html": "https://cdn.jsdelivr.net/npm/lit-html@3/lit-html.js",
       "lit-html/": "https://cdn.jsdelivr.net/npm/lit-html@3/",
-      "material/": "https://cdn.jsdelivr.net/gh/material-esm/material@3/"
+      "material/": "https://cdn.jsdelivr.net/gh/appoxy/material@3/"
     }
   }
 </script>
@@ -58,7 +58,7 @@ Add the import map and Google Fonts (Material Symbols + typeface) to `<head>`:
 ### Option 2: NPM
 
 ```sh
-npm install material-esm/material
+npm install appoxy/material
 ```
 
 Package name in `node_modules` is `material`, so bare specifiers (`import 'material/buttons/button.js'`) work directly with Vite, Rollup, esbuild, or import maps.
@@ -527,30 +527,30 @@ snack('Item archived', {
 
 ## Documentation
 
-- [Repository Overview](https://raw.githubusercontent.com/material-esm/material/main/README.md): Quick start, CDN importmap, fonts, and theming setup.
-- [Live Interactive Demo](https://material-esm.github.io/material/demo/): Material 3 Expressive component showcase.
-- [App Bar](https://raw.githubusercontent.com/material-esm/material/main/app/README.md): Small, center-aligned, medium/large flexible, and search top app bars.
-- [Badge](https://raw.githubusercontent.com/material-esm/material/main/badge/README.md): Small dot and large count notification badges.
-- [Buttons](https://raw.githubusercontent.com/material-esm/material/main/buttons/README.md): Expressive buttons, connected button groups, icon buttons, FABs, and split buttons.
-- [Card](https://raw.githubusercontent.com/material-esm/material/main/card/README.md): Outlined, elevated, and filled cards.
-- [Carousel](https://raw.githubusercontent.com/material-esm/material/main/carousel/README.md): Multi-browse, uncontained, hero, centered-hero, and full-screen carousels.
-- [Checkbox](https://raw.githubusercontent.com/material-esm/material/main/checkbox/README.md): Form-associated checkboxes with indeterminate state.
-- [Chips](https://raw.githubusercontent.com/material-esm/material/main/chips/README.md): Assist, filter, input, and suggestion chips and chip sets.
-- [Dialog](https://raw.githubusercontent.com/material-esm/material/main/dialog/README.md): Modal, alert, stacked-action, and fullscreen dialogs.
-- [Divider](https://raw.githubusercontent.com/material-esm/material/main/divider/README.md): Full-bleed and inset dividers.
-- [Icon](https://raw.githubusercontent.com/material-esm/material/main/icon/README.md): Material Symbols ligature and custom SVG icons.
-- [Indicators](https://raw.githubusercontent.com/material-esm/material/main/indicators/README.md): Circular/linear progress (flat & wavy) and morphing loading indicators.
-- [List](https://raw.githubusercontent.com/material-esm/material/main/list/README.md): Single-line, multi-line, interactive button, and link lists.
-- [Menu](https://raw.githubusercontent.com/material-esm/material/main/menu/README.md): Expressive vertical menus, vibrant menus, baseline menus, and nested submenus.
-- [Navigation](https://raw.githubusercontent.com/material-esm/material/main/nav/README.md): Navigation rail, modal navigation drawer pattern, bottom navigation bar, and nav items.
-- [Pickers](https://raw.githubusercontent.com/material-esm/material/main/pickers/README.md): Inline date/time pickers and modal date/time/datetime picker dialogs.
-- [Radio](https://raw.githubusercontent.com/material-esm/material/main/radio/README.md): Form-associated radio buttons.
-- [Search](https://raw.githubusercontent.com/material-esm/material/main/search/README.md): Search bar with adaptive docked and full-screen suggestion views.
-- [Select](https://raw.githubusercontent.com/material-esm/material/main/select/README.md): Outlined and filled select dropdown menus.
-- [Sheet](https://raw.githubusercontent.com/material-esm/material/main/sheet/README.md): Modal and standard bottom sheets and side sheets.
-- [Slider](https://raw.githubusercontent.com/material-esm/material/main/slider/README.md): Continuous, discrete tick, labeled, and dual-thumb range sliders.
-- [Snackbar](https://raw.githubusercontent.com/material-esm/material/main/snackbar/README.md): Declarative snackbars and imperative `snack()` helper.
-- [Switch](https://raw.githubusercontent.com/material-esm/material/main/switch/README.md): Form-associated toggle switches with optional icons.
-- [Tabs](https://raw.githubusercontent.com/material-esm/material/main/tabs/README.md): Primary, secondary, inline-icon, and scrollable tabs.
-- [Text Field](https://raw.githubusercontent.com/material-esm/material/main/text/README.md): Outlined/filled text fields, textareas, color inputs, and integrated date/time pickers.
-- [Tooltip](https://raw.githubusercontent.com/material-esm/material/main/tooltip/README.md): Plain and rich interactive tooltips.
+- [Repository Overview](https://raw.githubusercontent.com/appoxy/material/main/README.md): Quick start, CDN importmap, fonts, and theming setup.
+- [Live Interactive Demo](https://appoxy.github.io/material/demo/): Material 3 Expressive component showcase.
+- [App Bar](https://raw.githubusercontent.com/appoxy/material/main/app/README.md): Small, center-aligned, medium/large flexible, and search top app bars.
+- [Badge](https://raw.githubusercontent.com/appoxy/material/main/badge/README.md): Small dot and large count notification badges.
+- [Buttons](https://raw.githubusercontent.com/appoxy/material/main/buttons/README.md): Expressive buttons, connected button groups, icon buttons, FABs, and split buttons.
+- [Card](https://raw.githubusercontent.com/appoxy/material/main/card/README.md): Outlined, elevated, and filled cards.
+- [Carousel](https://raw.githubusercontent.com/appoxy/material/main/carousel/README.md): Multi-browse, uncontained, hero, centered-hero, and full-screen carousels.
+- [Checkbox](https://raw.githubusercontent.com/appoxy/material/main/checkbox/README.md): Form-associated checkboxes with indeterminate state.
+- [Chips](https://raw.githubusercontent.com/appoxy/material/main/chips/README.md): Assist, filter, input, and suggestion chips and chip sets.
+- [Dialog](https://raw.githubusercontent.com/appoxy/material/main/dialog/README.md): Modal, alert, stacked-action, and fullscreen dialogs.
+- [Divider](https://raw.githubusercontent.com/appoxy/material/main/divider/README.md): Full-bleed and inset dividers.
+- [Icon](https://raw.githubusercontent.com/appoxy/material/main/icon/README.md): Material Symbols ligature and custom SVG icons.
+- [Indicators](https://raw.githubusercontent.com/appoxy/material/main/indicators/README.md): Circular/linear progress (flat & wavy) and morphing loading indicators.
+- [List](https://raw.githubusercontent.com/appoxy/material/main/list/README.md): Single-line, multi-line, interactive button, and link lists.
+- [Menu](https://raw.githubusercontent.com/appoxy/material/main/menu/README.md): Expressive vertical menus, vibrant menus, baseline menus, and nested submenus.
+- [Navigation](https://raw.githubusercontent.com/appoxy/material/main/nav/README.md): Navigation rail, modal navigation drawer pattern, bottom navigation bar, and nav items.
+- [Pickers](https://raw.githubusercontent.com/appoxy/material/main/pickers/README.md): Inline date/time pickers and modal date/time/datetime picker dialogs.
+- [Radio](https://raw.githubusercontent.com/appoxy/material/main/radio/README.md): Form-associated radio buttons.
+- [Search](https://raw.githubusercontent.com/appoxy/material/main/search/README.md): Search bar with adaptive docked and full-screen suggestion views.
+- [Select](https://raw.githubusercontent.com/appoxy/material/main/select/README.md): Outlined and filled select dropdown menus.
+- [Sheet](https://raw.githubusercontent.com/appoxy/material/main/sheet/README.md): Modal and standard bottom sheets and side sheets.
+- [Slider](https://raw.githubusercontent.com/appoxy/material/main/slider/README.md): Continuous, discrete tick, labeled, and dual-thumb range sliders.
+- [Snackbar](https://raw.githubusercontent.com/appoxy/material/main/snackbar/README.md): Declarative snackbars and imperative `snack()` helper.
+- [Switch](https://raw.githubusercontent.com/appoxy/material/main/switch/README.md): Form-associated toggle switches with optional icons.
+- [Tabs](https://raw.githubusercontent.com/appoxy/material/main/tabs/README.md): Primary, secondary, inline-icon, and scrollable tabs.
+- [Text Field](https://raw.githubusercontent.com/appoxy/material/main/text/README.md): Outlined/filled text fields, textareas, color inputs, and integrated date/time pickers.
+- [Tooltip](https://raw.githubusercontent.com/appoxy/material/main/tooltip/README.md): Plain and rich interactive tooltips.

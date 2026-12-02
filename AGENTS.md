@@ -1,6 +1,6 @@
 # Material ESM Agent & Architecture Guidelines
 
-This repository (`material-esm/material`) ships **unbundled native ES modules** loaded directly by browsers (e.g. via jsDelivr + `<script type="importmap">`) with no build step.
+This repository (`appoxy/material`) ships **unbundled native ES modules** loaded directly by browsers (e.g. via jsDelivr + `<script type="importmap">`) with no build step.
 
 ## No 1,000-Line File Limit
 
