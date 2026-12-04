@@ -735,6 +735,9 @@ export class TextField extends textFieldBaseClass {
   }
 
   async openPickerDialog() {
+    if (this.disabled || this.readOnly) {
+      return
+    }
     try {
       await ensurePickerDeps()
     } catch {
@@ -1057,6 +1060,8 @@ __decorate([
 
       .input::-webkit-calendar-picker-indicator {
         display: none;
+        -webkit-appearance: none;
+        appearance: none;
       }
 
       .input::-webkit-search-decoration,
