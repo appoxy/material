@@ -31,6 +31,7 @@ export class DateTimePickerDialog extends LitElement {
   updated(changedProperties) {
     if (changedProperties.has('open') && this.open) {
       this.syncInternalState()
+      this.renderRoot?.querySelector('md-date-picker')?.resetView?.(this._date)
     } else if (changedProperties.has('value') && !this.open) {
       // If value changes while closed, also sync (optional, but good practice)
       this.syncInternalState()

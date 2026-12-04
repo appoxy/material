@@ -24,20 +24,52 @@ export class DatePicker extends LitElement {
 
   updated(changedProperties) {
     if (changedProperties.has('value') && this.value) {
-      // If value changes externally, update displayDate if it's valid
-      const date = new Date(this.value)
-      if (!isNaN(date.getTime())) {
-        // Only update display date if we are not already viewing that month/year?
-        // Actually, usually if value changes, we want to jump to it.
-        // But we must be careful not to reset it while user is browsing.
-        // For now, let's sync them.
-        this.displayDate = new Date(date)
+      const date = this._parseDate(this.value)
+      if (date) {
+        this.displayDate = date
       }
+    }
+    if ((changedProperties.has('view') || changedProperties.has('displayDate')) && this.view === 'year') {
+      this._scrollSelectedYearIntoView()
     }
   }
 
   get _displayDate() {
     return this.displayDate || new Date()
+  }
+
+  _parseDate(value) {
+    if (!value || typeof value !== 'string') return null
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())
+    if (match) {
+      const year = Number(match[1])
+      const month = Number(match[2])
+      const day = Number(match[3])
+      const date = new Date(year, month - 1, day)
+      if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+        return date
+      }
+      return null
+    }
+    const parsed = new Date(value)
+    return isNaN(parsed.getTime()) ? null : parsed
+  }
+
+  resetView(value = this.value) {
+    this.view = 'day'
+    this.displayDate = this._parseDate(value) || new Date()
+  }
+
+  _scrollSelectedYearIntoView() {
+    const list = this.renderRoot?.querySelector('.year-list')
+    const selected = list?.querySelector('.year.selected')
+    if (!list || !selected) return
+    if (list.clientHeight > 0 && typeof selected.offsetTop === 'number') {
+      const targetTop = selected.offsetTop - (list.clientHeight - selected.clientHeight) / 2
+      list.scrollTop = Math.max(0, targetTop)
+    } else if (typeof selected.scrollIntoView === 'function') {
+      selected.scrollIntoView({ behavior: 'instant', block: 'center' })
+    }
   }
 
   render() {
@@ -55,16 +87,11 @@ export class DatePicker extends LitElement {
     // For embedded/modal, the top part usually has "Select date" (subhead) and the selected date (headline).
     // Then below that is the navigation bar (Month Year + Arrows).
 
-    const selectedDate = this.value ? new Date(this.value) : null
-    // Adjust for timezone offset to display correctly
-    if (selectedDate) {
-      selectedDate.setMinutes(selectedDate.getMinutes() + selectedDate.getTimezoneOffset())
-    }
+    const selectedDate = this._parseDate(this.value)
 
-    const dateString =
-      selectedDate && !isNaN(selectedDate.getTime())
-        ? new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(selectedDate)
-        : 'Select date'
+    const dateString = selectedDate
+      ? new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(selectedDate)
+      : 'Select date'
 
     return html`
       <div class="header">
@@ -75,28 +102,49 @@ export class DatePicker extends LitElement {
   }
 
   renderContent() {
-    return html`
-      <div class="content">
-        ${this.renderControls()} ${this.view === 'day' ? this.renderCalendar() : this.renderYearList()}
-      </div>
-    `
+    let body
+    if (this.view === 'year') {
+      body = this.renderYearList()
+    } else if (this.view === 'month') {
+      body = this.renderMonthList()
+    } else {
+      body = this.renderCalendar()
+    }
+    return html` <div class="content">${this.renderControls()} ${body}</div> `
   }
 
   renderControls() {
     const date = this._displayDate
-    const monthYear = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(date)
+    const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(date)
+    const yearLabel = date.getFullYear()
 
     return html`
       <div class="controls">
-        <div class="period-selector" @click=${this.toggleView}>
-          <span>${monthYear}</span>
-          <md-icon class="dropdown-icon">${this.view === 'year' ? 'arrow_drop_up' : 'arrow_drop_down'}</md-icon>
+        <div class="period-selectors">
+          <button
+            type="button"
+            class="period-selector month-selector"
+            aria-expanded=${this.view === 'month' ? 'true' : 'false'}
+            aria-label=${`Select month, ${monthLabel}`}
+            @click=${this.toggleMonthView}>
+            <span>${monthLabel}</span>
+            <md-icon class="dropdown-icon">${this.view === 'month' ? 'arrow_drop_up' : 'arrow_drop_down'}</md-icon>
+          </button>
+          <button
+            type="button"
+            class="period-selector year-selector"
+            aria-expanded=${this.view === 'year' ? 'true' : 'false'}
+            aria-label=${`Select year, ${yearLabel}`}
+            @click=${this.toggleYearView}>
+            <span>${yearLabel}</span>
+            <md-icon class="dropdown-icon">${this.view === 'year' ? 'arrow_drop_up' : 'arrow_drop_down'}</md-icon>
+          </button>
         </div>
         <div class="arrows">
-          <md-icon-button @click=${this.prevMonth} ?disabled=${this.view !== 'day'}>
+          <md-icon-button aria-label="Previous month" @click=${this.prevMonth} ?disabled=${this.view !== 'day'}>
             <md-icon>chevron_left</md-icon>
           </md-icon-button>
-          <md-icon-button @click=${this.nextMonth} ?disabled=${this.view !== 'day'}>
+          <md-icon-button aria-label="Next month" @click=${this.nextMonth} ?disabled=${this.view !== 'day'}>
             <md-icon>chevron_right</md-icon>
           </md-icon-button>
         </div>
@@ -118,7 +166,7 @@ export class DatePicker extends LitElement {
     const days = []
     // Empty slots for previous month
     for (let i = 0; i < startingDayOfWeek; i++) {
-      days.push(html`<div class="day empty"></div>`)
+      days.push(html`<div class="day empty" aria-hidden="true"></div>`)
     }
 
     // Days
@@ -136,7 +184,16 @@ export class DatePicker extends LitElement {
         disabled: isDisabled,
       }
 
-      days.push(html` <div class=${classMap(classes)} @click=${() => !isDisabled && this.selectDate(date)}>${i}</div> `)
+      days.push(html`
+        <button
+          type="button"
+          class=${classMap(classes)}
+          ?disabled=${isDisabled}
+          aria-pressed=${isSelected ? 'true' : 'false'}
+          @click=${() => !isDisabled && this.selectDate(date)}>
+          ${i}
+        </button>
+      `)
     }
 
     const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -149,23 +206,67 @@ export class DatePicker extends LitElement {
     `
   }
 
-  renderYearList() {
-    // Basic year list implementation
-    const years = []
-    const currentYear = new Date().getFullYear()
-    const startYear = currentYear - 100
-    const endYear = currentYear + 100
+  renderMonthList() {
+    const year = this._displayDate.getFullYear()
+    const selectedMonth = this._displayDate.getMonth()
+    const formatter = new Intl.DateTimeFormat('en-US', { month: 'short' })
+    const months = []
 
-    for (let y = startYear; y <= endYear; y++) {
-      const isSelected = this._displayDate.getFullYear() === y
-      years.push(html`
-        <div class="year ${isSelected ? 'selected' : ''}" @click=${() => this.selectYear(y)}>${y}</div>
+    for (let m = 0; m < 12; m++) {
+      const isSelected = selectedMonth === m
+      const isDisabled = this.isMonthDisabled(year, m)
+      const label = formatter.format(new Date(year, m, 1))
+      months.push(html`
+        <button
+          type="button"
+          class="month ${isSelected ? 'selected' : ''}"
+          ?disabled=${isDisabled}
+          aria-pressed=${isSelected ? 'true' : 'false'}
+          @click=${() => !isDisabled && this.selectMonth(m)}>
+          ${label}
+        </button>
       `)
     }
 
-    // We should scroll to the selected year.
-    // For now, just render simple list.
-    return html`<div class="year-list">${years}</div>`
+    return html`<div class="month-list" role="group" aria-label="Select month">${months}</div>`
+  }
+
+  _getYearRange() {
+    const currentYear = new Date().getFullYear()
+    const selectedYear = this._displayDate.getFullYear()
+    const minDate = this._parseDate(this.min)
+    const maxDate = this._parseDate(this.max)
+
+    let startYear = minDate ? minDate.getFullYear() : Math.min(currentYear - 100, selectedYear)
+    let endYear = maxDate ? maxDate.getFullYear() : Math.max(currentYear + 100, selectedYear, startYear)
+    if (!minDate && maxDate) {
+      startYear = Math.min(startYear, endYear)
+    }
+    if (startYear > endYear) {
+      ;[startYear, endYear] = [endYear, startYear]
+    }
+    return { startYear, endYear }
+  }
+
+  renderYearList() {
+    const years = []
+    const selectedYear = this._displayDate.getFullYear()
+    const { startYear, endYear } = this._getYearRange()
+
+    for (let y = startYear; y <= endYear; y++) {
+      const isSelected = selectedYear === y
+      years.push(html`
+        <button
+          type="button"
+          class="year ${isSelected ? 'selected' : ''}"
+          aria-pressed=${isSelected ? 'true' : 'false'}
+          @click=${() => this.selectYear(y)}>
+          ${y}
+        </button>
+      `)
+    }
+
+    return html`<div class="year-list" role="group" aria-label="Select year">${years}</div>`
   }
 
   renderActions() {
@@ -177,19 +278,25 @@ export class DatePicker extends LitElement {
   }
 
   toggleView() {
-    this.view = this.view === 'day' ? 'year' : 'day'
+    this.toggleYearView()
+  }
+
+  toggleYearView() {
+    this.view = this.view === 'year' ? 'day' : 'year'
+  }
+
+  toggleMonthView() {
+    this.view = this.view === 'month' ? 'day' : 'month'
   }
 
   prevMonth() {
-    const d = new Date(this._displayDate)
-    d.setMonth(d.getMonth() - 1)
-    this.displayDate = d
+    const d = this._displayDate
+    this.displayDate = new Date(d.getFullYear(), d.getMonth() - 1, 1)
   }
 
   nextMonth() {
-    const d = new Date(this._displayDate)
-    d.setMonth(d.getMonth() + 1)
-    this.displayDate = d
+    const d = this._displayDate
+    this.displayDate = new Date(d.getFullYear(), d.getMonth() + 1, 1)
   }
 
   selectDate(date) {
@@ -199,10 +306,24 @@ export class DatePicker extends LitElement {
     this.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
   }
 
+  selectMonth(month) {
+    const d = this._displayDate
+    this.displayDate = new Date(d.getFullYear(), month, 1)
+    this.view = 'day'
+  }
+
   selectYear(year) {
-    const d = new Date(this._displayDate)
-    d.setFullYear(year)
-    this.displayDate = d
+    const d = this._displayDate
+    let month = d.getMonth()
+    const minDate = this._parseDate(this.min)
+    const maxDate = this._parseDate(this.max)
+    if (minDate && year === minDate.getFullYear() && month < minDate.getMonth()) {
+      month = minDate.getMonth()
+    }
+    if (maxDate && year === maxDate.getFullYear() && month > maxDate.getMonth()) {
+      month = maxDate.getMonth()
+    }
+    this.displayDate = new Date(year, month, 1)
     this.view = 'day'
   }
 
@@ -222,10 +343,22 @@ export class DatePicker extends LitElement {
     )
   }
 
+  isMonthDisabled(year, month) {
+    const firstDay = this.formatDate(new Date(year, month, 1))
+    const lastDay = this.formatDate(new Date(year, month + 1, 0))
+    const minDate = this._parseDate(this.min)
+    const maxDate = this._parseDate(this.max)
+    if (minDate && lastDay < this.formatDate(minDate)) return true
+    if (maxDate && firstDay > this.formatDate(maxDate)) return true
+    return false
+  }
+
   isDateDisabled(date) {
     const dateString = this.formatDate(date)
-    if (this.min && dateString < this.min) return true
-    if (this.max && dateString > this.max) return true
+    const minDate = this._parseDate(this.min)
+    const maxDate = this._parseDate(this.max)
+    if (minDate && dateString < this.formatDate(minDate)) return true
+    if (maxDate && dateString > this.formatDate(maxDate)) return true
     return false
   }
 
@@ -274,30 +407,51 @@ export class DatePicker extends LitElement {
       justify-content: space-between;
       height: 48px;
       margin-bottom: 8px;
+      gap: 4px;
+    }
+
+    .period-selectors {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
     }
 
     .period-selector {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       cursor: pointer;
-      padding: 8px;
-      border-radius: 24px; /* Full */
+      padding: 6px 8px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      border-radius: 20px;
       font-weight: 500;
       font-size: 14px; /* label-large */
       color: var(--md-sys-color-on-surface-variant);
+      white-space: nowrap;
     }
 
     .period-selector:hover {
       background-color: var(--md-sys-color-surface-variant); /* slightly darker */
     }
 
+    .period-selector:focus-visible,
+    .day:focus-visible,
+    .month:focus-visible,
+    .year:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary);
+      outline-offset: 1px;
+    }
+
     .dropdown-icon {
       font-size: 18px;
-      margin-left: 4px;
+      margin-left: 2px;
     }
 
     .arrows {
       display: flex;
+      flex-shrink: 0;
     }
 
     .calendar {
@@ -330,6 +484,10 @@ export class DatePicker extends LitElement {
       width: 40px;
       height: 40px;
       line-height: 40px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      font-family: inherit;
       text-align: center;
       border-radius: 50%;
       cursor: pointer;
@@ -368,19 +526,66 @@ export class DatePicker extends LitElement {
       background-color: var(--md-sys-color-primary); /* Keep it primary on hover if selected */
     }
 
+    .month-list {
+      height: 250px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px 8px;
+      align-content: center;
+      padding: 8px 4px;
+      box-sizing: border-box;
+    }
+
+    .month {
+      height: 40px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      color: var(--md-sys-color-on-surface);
+      cursor: pointer;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .month:hover:not(:disabled):not(.selected) {
+      background-color: var(--md-sys-color-surface-variant);
+    }
+
+    .month:disabled {
+      color: var(--md-sys-color-on-surface-variant);
+      opacity: 0.38;
+      cursor: default;
+    }
+
+    .month.selected {
+      background-color: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+    }
+
     .year-list {
+      position: relative;
       height: 250px;
       overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
+      overscroll-behavior: contain;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px 4px;
+      align-content: start;
+      padding: 4px;
+      box-sizing: border-box;
     }
 
     .year {
-      padding: 12px 24px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      color: var(--md-sys-color-on-surface);
       cursor: pointer;
-      border-radius: 16px;
-      font-size: 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      font-weight: 500;
     }
 
     .year:hover {
@@ -390,6 +595,7 @@ export class DatePicker extends LitElement {
     .year.selected {
       background-color: var(--md-sys-color-primary);
       color: var(--md-sys-color-on-primary);
+      scroll-initial-target: nearest;
     }
 
     .actions {
