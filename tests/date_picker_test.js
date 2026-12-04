@@ -74,6 +74,10 @@ describe('md-date-picker year/month selection and scrolling', () => {
     assert.ok(monthList, 'expected .month-list rule')
     assert.equal(monthList['display'], 'grid')
     assert.equal(monthList['grid-template-columns'], 'repeat(3, 1fr)')
+    assert.ok(
+      rules.get('.month:hover:not(:disabled):not(.selected)'),
+      'expected selected month hover specificity guard',
+    )
   })
 
   it('parses YYYY-MM-DD values as local calendar dates without UTC off-by-one shift', () => {
@@ -187,6 +191,15 @@ describe('md-date-picker year/month selection and scrolling', () => {
     assert.equal(picker.isMonthDisabled(2024, 3), false) // Apr 2024 overlaps min
     assert.equal(picker.isMonthDisabled(2026, 8), false) // Sep 2026 overlaps max
     assert.equal(picker.isMonthDisabled(2026, 9), true) // Oct 2026 > max
+
+    // Single-sided extreme min or max bounds should clamp the unbounded side cleanly
+    const farFutureMin = new DatePicker()
+    farFutureMin.min = '2150-01-01'
+    assert.deepEqual(farFutureMin._getYearRange(), { startYear: 2150, endYear: 2150 })
+
+    const farPastMax = new DatePicker()
+    farPastMax.max = '1850-12-31'
+    assert.deepEqual(farPastMax._getYearRange(), { startYear: 1850, endYear: 1850 })
   })
 
   it('resets child date-picker view to day when DateTimePickerDialog opens', () => {

@@ -125,7 +125,7 @@ export class DatePicker extends LitElement {
             type="button"
             class="period-selector month-selector"
             aria-expanded=${this.view === 'month' ? 'true' : 'false'}
-            aria-label="Select month"
+            aria-label=${`Select month, ${monthLabel}`}
             @click=${this.toggleMonthView}>
             <span>${monthLabel}</span>
             <md-icon class="dropdown-icon">${this.view === 'month' ? 'arrow_drop_up' : 'arrow_drop_down'}</md-icon>
@@ -134,7 +134,7 @@ export class DatePicker extends LitElement {
             type="button"
             class="period-selector year-selector"
             aria-expanded=${this.view === 'year' ? 'true' : 'false'}
-            aria-label="Select year"
+            aria-label=${`Select year, ${yearLabel}`}
             @click=${this.toggleYearView}>
             <span>${yearLabel}</span>
             <md-icon class="dropdown-icon">${this.view === 'year' ? 'arrow_drop_up' : 'arrow_drop_down'}</md-icon>
@@ -238,7 +238,10 @@ export class DatePicker extends LitElement {
     const maxDate = this._parseDate(this.max)
 
     let startYear = minDate ? minDate.getFullYear() : Math.min(currentYear - 100, selectedYear)
-    let endYear = maxDate ? maxDate.getFullYear() : Math.max(currentYear + 100, selectedYear)
+    let endYear = maxDate ? maxDate.getFullYear() : Math.max(currentYear + 100, selectedYear, startYear)
+    if (!minDate && maxDate) {
+      startYear = Math.min(startYear, endYear)
+    }
     if (startYear > endYear) {
       ;[startYear, endYear] = [endYear, startYear]
     }
@@ -532,7 +535,7 @@ export class DatePicker extends LitElement {
       font-weight: 500;
     }
 
-    .month:hover:not(:disabled) {
+    .month:hover:not(:disabled):not(.selected) {
       background-color: var(--md-sys-color-surface-variant);
     }
 
