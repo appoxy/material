@@ -65,6 +65,7 @@ describe('md-date-picker year/month selection and scrolling', () => {
     assert.equal(yearList['position'], 'relative')
     assert.equal(yearList['overflow-y'], 'auto')
     assert.equal(yearList['overscroll-behavior'], 'contain')
+    assert.equal(yearList['padding'], '4px')
 
     const selectedYear = rules.get('.year.selected')
     assert.ok(selectedYear, 'expected .year.selected rule')
@@ -200,6 +201,27 @@ describe('md-date-picker year/month selection and scrolling', () => {
     const farPastMax = new DatePicker()
     farPastMax.max = '1850-12-31'
     assert.deepEqual(farPastMax._getYearRange(), { startYear: 1850, endYear: 1850 })
+
+    // datetime-local min/max strings with time component should not disable boundary month
+    const dtBounds = new DatePicker()
+    dtBounds.min = '2026-05-31T09:00'
+    dtBounds.max = '2026-08-01T17:30'
+    assert.equal(dtBounds.isMonthDisabled(2026, 4), false) // May 2026 includes May 31
+    assert.equal(dtBounds.isMonthDisabled(2026, 7), false) // Aug 2026 includes Aug 1
+    assert.equal(dtBounds.isDateDisabled(new Date(2026, 4, 31)), false)
+
+    // selectYear clamps month within bounded year's valid months
+    const clamped = new DatePicker()
+    clamped.min = '2024-04-15'
+    clamped.max = '2026-03-15'
+    clamped.displayDate = new Date(2025, 9, 1) // Oct 2025
+    clamped.selectYear(2026)
+    assert.equal(clamped.displayDate.getFullYear(), 2026)
+    assert.equal(clamped.displayDate.getMonth(), 2) // Clamped to Mar 2026
+    clamped.displayDate = new Date(2025, 0, 1) // Jan 2025
+    clamped.selectYear(2024)
+    assert.equal(clamped.displayDate.getFullYear(), 2024)
+    assert.equal(clamped.displayDate.getMonth(), 3) // Clamped to Apr 2024
   })
 
   it('resets child date-picker view to day when DateTimePickerDialog opens', () => {

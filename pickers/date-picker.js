@@ -314,7 +314,16 @@ export class DatePicker extends LitElement {
 
   selectYear(year) {
     const d = this._displayDate
-    this.displayDate = new Date(year, d.getMonth(), 1)
+    let month = d.getMonth()
+    const minDate = this._parseDate(this.min)
+    const maxDate = this._parseDate(this.max)
+    if (minDate && year === minDate.getFullYear() && month < minDate.getMonth()) {
+      month = minDate.getMonth()
+    }
+    if (maxDate && year === maxDate.getFullYear() && month > maxDate.getMonth()) {
+      month = maxDate.getMonth()
+    }
+    this.displayDate = new Date(year, month, 1)
     this.view = 'day'
   }
 
@@ -337,15 +346,19 @@ export class DatePicker extends LitElement {
   isMonthDisabled(year, month) {
     const firstDay = this.formatDate(new Date(year, month, 1))
     const lastDay = this.formatDate(new Date(year, month + 1, 0))
-    if (this.min && lastDay < this.min) return true
-    if (this.max && firstDay > this.max) return true
+    const minDate = this._parseDate(this.min)
+    const maxDate = this._parseDate(this.max)
+    if (minDate && lastDay < this.formatDate(minDate)) return true
+    if (maxDate && firstDay > this.formatDate(maxDate)) return true
     return false
   }
 
   isDateDisabled(date) {
     const dateString = this.formatDate(date)
-    if (this.min && dateString < this.min) return true
-    if (this.max && dateString > this.max) return true
+    const minDate = this._parseDate(this.min)
+    const maxDate = this._parseDate(this.max)
+    if (minDate && dateString < this.formatDate(minDate)) return true
+    if (maxDate && dateString > this.formatDate(maxDate)) return true
     return false
   }
 
@@ -559,7 +572,7 @@ export class DatePicker extends LitElement {
       grid-template-columns: repeat(3, 1fr);
       gap: 8px 4px;
       align-content: start;
-      padding: 4px 0;
+      padding: 4px;
       box-sizing: border-box;
     }
 
