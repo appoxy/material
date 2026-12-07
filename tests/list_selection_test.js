@@ -1,0 +1,275 @@
+/**
+ * @license
+ * Copyright 2026 Material Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+
+globalThis.customElements ??= {
+  registry: new Map(),
+  define(name, ctor) {
+    this.registry.set(name, ctor)
+  },
+  get(name) {
+    return this.registry.get(name)
+  },
+}
+
+const { List } = await import('../list/list.js')
+const { ListItem } = await import('../list/list-item.js')
+
+function createMockListItem(value, label, opts = {}) {
+  const attrs = new Map([['md-list-item', '']])
+  const item = new ListItem()
+  item.value = value
+  item.selected = Boolean(opts.selected)
+  item.disabled = Boolean(opts.disabled)
+  item.type = opts.type ?? 'text'
+  item.href = opts.href ?? ''
+  Object.defineProperty(item, 'tagName', { value: 'MD-LIST-ITEM', configurable: true })
+  item.textContent = label
+  item.hasAttribute = (name) => attrs.has(name)
+  item.setAttribute = (name, val) => attrs.set(name, String(val))
+  item.removeAttribute = (name) => attrs.delete(name)
+  item.getAttribute = (name) => attrs.get(name) ?? null
+  return item
+}
+
+function createMockList(children, opts = {}) {
+  const attrs = new Map()
+  const list = new List()
+  list.internals = { role: 'list' }
+  if (opts.selection) list.selection = opts.selection
+  if (opts.multiselect) list.multiselect = opts.multiselect
+  if (opts.selectionTrigger) list.selectionTrigger = opts.selectionTrigger
+  if (opts.selectionRequired) list.selectionRequired = opts.selectionRequired
+  if (opts.segmented) list.segmented = opts.segmented
+  if (opts.noCheckmark) list.noCheckmark = opts.noCheckmark
+
+  list.setAttribute = (name, val) => attrs.set(name, String(val))
+  list.removeAttribute = (name) => attrs.delete(name)
+  list.getAttribute = (name) => attrs.get(name) ?? null
+  list.hasAttribute = (name) => attrs.has(name)
+  list.renderRoot = {
+    querySelector(sel) {
+      if (sel === 'slot') {
+        return { assignedElements: () => children }
+      }
+      return null
+    },
+  }
+  const events = []
+  list.dispatchEvent = (ev) => {
+    events.push(ev)
+    return true
+  }
+  list.syncListAria()
+  list.syncItemPositions()
+  list.syncSelectionItems()
+  return { list, events, attrs }
+}
+
+describe('md-list single- and multi-select', () => {
+  it('configures listbox ARIA semantics for whole-item selection and toggles multiple items', () => {
+    const a = createMockListItem('alice', 'Alice', { selected: true })
+    const b = createMockListItem('bob', 'Bob')
+    const c = createMockListItem('carol', 'Carol', { disabled: true })
+    const { list, events, attrs } = createMockList([a, b, c], { selection: 'multi' })
+
+    assert.equal(list.internals.role, 'listbox')
+    assert.equal(attrs.get('aria-multiselectable'), 'true')
+    assert.equal(list.selectionActive, true)
+    assert.deepEqual(list.value, ['alice'])
+
+    // Click item B
+    b.dispatchEvent = (ev) => {
+      if (ev.type === 'list-item-select') list.onListItemSelect(ev)
+      return true
+    }
+    b.onSelectClick({ type: 'click' })
+    assert.equal(b.selected, true)
+    assert.deepEqual(list.value, ['alice', 'bob'])
+    assert.equal(events.length, 1)
+    assert.equal(events[0].type, 'change')
+    assert.deepEqual(events[0].detail.value, ['alice', 'bob'])
+    assert.equal(events[0].detail.selectionActive, true)
+
+    // Space keyup toggles item B back off
+    let prevented = false
+    b.onSelectKeydown({
+      code: 'Space',
+      defaultPrevented: false,
+      preventDefault() {
+        prevented = true
+      },
+    })
+    assert.equal(prevented, true)
+    b.onSelectKeyup({ code: 'Space', defaultPrevented: false, preventDefault() {} })
+    assert.equal(b.selected, false)
+    assert.deepEqual(list.value, ['alice'])
+
+    // Disabled item cannot be selected
+    c.dispatchEvent = (ev) => {
+      if (ev.type === 'list-item-select') list.onListItemSelect(ev)
+      return true
+    }
+    c.onSelectClick({ type: 'click' })
+    assert.equal(c.selected, false)
+  })
+
+  it('supports single-select list mode with exclusive selection and aria-multiselectable="false"', () => {
+    const a = createMockListItem('red', 'Red', { selected: true })
+    const b = createMockListItem('blue', 'Blue')
+    const { list, events, attrs } = createMockList([a, b], { selection: 'single' })
+
+    assert.equal(list.internals.role, 'listbox')
+    assert.equal(attrs.get('aria-multiselectable'), 'false')
+    assert.equal(list.value, 'red')
+
+    b.dispatchEvent = (ev) => {
+      if (ev.type === 'list-item-select') list.onListItemSelect(ev)
+      return true
+    }
+    b.onSelectKeydown({ code: 'Enter', defaultPrevented: false, preventDefault() {} })
+    assert.equal(a.selected, false)
+    assert.equal(b.selected, true)
+    assert.equal(list.value, 'blue')
+    assert.equal(events.length, 1)
+  })
+
+  it('supports selection-trigger="leading" (avatar click selects while row body keeps primary action)', () => {
+    const a = createMockListItem('msg-1', 'Alice', { type: 'button' })
+    const b = createMockListItem('msg-2', 'Bob', { type: 'link', href: '#bob' })
+    const { list, events, attrs } = createMockList([a, b], {
+      selection: 'multi',
+      selectionTrigger: 'leading',
+    })
+
+    // Leading-trigger lists keep list role (since items have both selection button and primary action)
+    assert.equal(list.internals.role, 'list')
+    assert.equal(attrs.has('aria-multiselectable'), false)
+    assert.equal(a.isLeadingTrigger, true)
+
+    // Clicking leading avatar stops propagation and toggles selection
+    let stopped = false
+    a.dispatchEvent = (ev) => {
+      if (ev.type === 'list-item-select') list.onListItemSelect(ev)
+      return true
+    }
+    a.onLeadingSelectClick({
+      stopPropagation() {
+        stopped = true
+      },
+    })
+    assert.equal(stopped, true)
+    assert.equal(a.selected, true)
+    assert.deepEqual(list.value, ['msg-1'])
+    assert.equal(events.length, 1)
+
+    // Clicking row body in "leading" trigger does NOT toggle selection or prevent navigation
+    let rowPrevented = false
+    let rowStopped = false
+    b.dispatchEvent = (ev) => {
+      if (ev.type === 'list-item-select') list.onListItemSelect(ev)
+      return true
+    }
+    b.onRowActionClick({
+      preventDefault() {
+        rowPrevented = true
+      },
+      stopPropagation() {
+        rowStopped = true
+      },
+    })
+    assert.equal(rowPrevented, false)
+    assert.equal(rowStopped, false)
+    assert.equal(b.selected, false)
+  })
+
+  it('supports selection-trigger="leading-mode" (avatar enters selection mode, then row taps select until cleared)', () => {
+    const a = createMockListItem('msg-1', 'Alice', { type: 'button' })
+    const b = createMockListItem('msg-2', 'Bob', { type: 'link', href: '#bob' })
+    const { list } = createMockList([a, b], {
+      selection: 'multi',
+      selectionTrigger: 'leading-mode',
+    })
+
+    a.dispatchEvent = (ev) => {
+      if (ev.type === 'list-item-select') list.onListItemSelect(ev)
+      return true
+    }
+    b.dispatchEvent = (ev) => {
+      if (ev.type === 'list-item-select') list.onListItemSelect(ev)
+      return true
+    }
+
+    // Initially not in selection mode: clicking row body leaves selection untouched
+    assert.equal(list.selectionActive, false)
+    let prevented = false
+    b.onRowActionClick({
+      preventDefault() {
+        prevented = true
+      },
+      stopPropagation() {},
+    })
+    assert.equal(prevented, false)
+    assert.equal(b.selected, false)
+
+    // Clicking Alice's avatar enters selection mode
+    a.onLeadingSelectClick({ stopPropagation() {} })
+    assert.equal(list.selectionActive, true)
+    assert.equal(a.selectionActive, true)
+    assert.equal(b.selectionActive, true)
+
+    // Now clicking Bob's row body toggles Bob and prevents navigation
+    let rowStopped = false
+    b.onRowActionClick({
+      preventDefault() {
+        prevented = true
+      },
+      stopPropagation() {
+        rowStopped = true
+      },
+    })
+    assert.equal(prevented, true)
+    assert.equal(rowStopped, true)
+    assert.equal(b.selected, true)
+    assert.deepEqual(list.value, ['msg-1', 'msg-2'])
+
+    // Clearing selection exits selection mode
+    list.clearSelection()
+    assert.equal(list.selectionActive, false)
+    assert.equal(b.selectionActive, false)
+    assert.deepEqual(list.value, [])
+  })
+
+  it('assigns segmented list-position attributes across groups separated by dividers', () => {
+    const a = createMockListItem('a', 'A')
+    const b = createMockListItem('b', 'B')
+    const divider = { tagName: 'MD-DIVIDER', hasAttribute: () => false }
+    const c = createMockListItem('c', 'C')
+    const { list } = createMockList([a, b, divider, c], { segmented: true })
+
+    assert.equal(a.getAttribute('list-position'), 'first')
+    assert.equal(b.getAttribute('list-position'), 'last')
+    assert.equal(c.getAttribute('list-position'), 'single')
+
+    list.segmented = false
+    list.syncItemPositions()
+    assert.equal(a.getAttribute('list-position'), null)
+  })
+
+  it('syncs slotted md-checkbox and md-switch controls with item.selected', () => {
+    const checkbox = { tagName: 'MD-CHECKBOX', checked: false, tabIndex: 0, setAttribute() {} }
+    const sw = { tagName: 'MD-SWITCH', selected: false, tabIndex: 0, setAttribute() {} }
+    const item = createMockListItem('opt', 'Option', { selected: true })
+    item.selectionMode = 'multi'
+    item.syncSlottedControls([checkbox, sw])
+
+    assert.equal(checkbox.checked, true)
+    assert.equal(checkbox.tabIndex, -1)
+    assert.equal(sw.selected, true)
+    assert.equal(sw.tabIndex, -1)
+  })
+})

@@ -46,18 +46,75 @@
     </script>
 
     <style>
+      body {
+        font-family: 'Google Sans Flex', Roboto, sans-serif;
+        padding: 24px;
+        background: var(--md-sys-color-surface, #fdf8fd);
+        color: var(--md-sys-color-on-surface, #1d1b20);
+      }
+      .nav-bar {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 16px;
+        max-width: 680px;
+        margin-inline: auto;
+      }
+      .nav-bar a {
+        color: var(--md-sys-color-primary, #6750a4);
+        text-decoration: none;
+        font-weight: 500;
+      }
       .demo-container {
-        max-width: 600px;
+        max-width: 680px;
         margin: 24px auto;
-        padding: 16px;
+        padding: 20px;
         background: var(--md-sys-color-surface-container, #f3edf7);
-        border-radius: 16px;
+        border-radius: 20px;
+      }
+      .demo-container h2 {
+        margin: 0 0 6px;
+        font-size: 1.2rem;
+      }
+      .demo-container p {
+        margin: 0 0 16px;
+        font-size: 0.875rem;
+        color: var(--md-sys-color-on-surface-variant, #49454f);
+        line-height: 1.45;
       }
       .avatar {
         width: 40px;
         height: 40px;
         border-radius: 50%;
         object-fit: cover;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 0.9375rem;
+        color: var(--md-sys-color-on-primary-container, #21005d);
+        background: var(--md-sys-color-primary-container, #eaddff);
+      }
+      .status-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+        padding: 8px 14px;
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-high, #ece6f0);
+        font-size: 0.875rem;
+        min-height: 40px;
+        box-sizing: border-box;
+      }
+      .status-bar.active {
+        background: var(--md-sys-color-primary-container, #eaddff);
+        color: var(--md-sys-color-on-primary-container, #21005d);
+      }
+      .status-actions {
+        display: flex;
+        gap: 8px;
       }
     </style>
   </head>
@@ -67,10 +124,149 @@
       import 'material/list/list.js'
       import 'material/list/list-item.js'
       import 'material/icon/icon.js'
+      import 'material/checkbox/checkbox.js'
+      import 'material/radio/radio.js'
+      import 'material/buttons/button.js'
+      import 'material/buttons/icon-button.js'
+      import 'material/divider/divider.js'
     </script>
 
+    <div class="nav-bar">
+      <a href="./index.html">← Back to Demos</a>
+    </div>
+
     <div class="demo-container">
-      <h2>Interactive List Demo</h2>
+      <h2>Avatar Click Multi-Select (<code>selection-trigger="leading"</code>)</h2>
+      <p>
+        Desktop inbox pattern: click any avatar to toggle selection (avatar morphs to a checkmark badge), while clicking
+        the row text still opens the message. Hover an avatar to preview selection.
+      </p>
+
+      <div id="leading-status" class="status-bar">
+        <span id="leading-status-text">0 selected · Last opened: none</span>
+        <div class="status-actions">
+          <md-button id="leading-select-all" color="text" size="extra-small">Select all</md-button>
+          <md-button id="leading-clear" color="text" size="extra-small">Clear</md-button>
+        </div>
+      </div>
+
+      <md-list id="list-leading" selection="multi" selection-trigger="leading" segmented>
+        <md-list-item type="button" value="alice">
+          <img slot="start" class="avatar" src="./images/avatar2.png" alt="Alice" />
+          <div slot="headline">Alice Chen</div>
+          <div slot="supporting-text">Design review notes for M3 Expressive menus</div>
+          <div slot="trailing-supporting-text">9:42 AM</div>
+        </md-list-item>
+        <md-list-item type="button" value="bob">
+          <div slot="start" class="avatar">BM</div>
+          <div slot="headline">Bob Martinez</div>
+          <div slot="supporting-text">Lunch tomorrow? Let's try the new ramen spot.</div>
+          <div slot="trailing-supporting-text">Yesterday</div>
+        </md-list-item>
+        <md-list-item type="button" value="carol">
+          <div
+            slot="start"
+            class="avatar"
+            style="
+              background: var(--md-sys-color-tertiary-container, #ffd8e4);
+              color: var(--md-sys-color-on-tertiary-container, #31111d);
+            ">
+            CK
+          </div>
+          <div slot="headline">Carol Kim</div>
+          <div slot="supporting-text">Updated quarterly roadmap and accessibility checklist</div>
+          <div slot="trailing-supporting-text">Dec 4</div>
+        </md-list-item>
+      </md-list>
+    </div>
+
+    <div class="demo-container">
+      <h2>Avatar Selection Mode (<code>selection-trigger="leading-mode"</code>)</h2>
+      <p>
+        Material 3 Selection pattern: tap an avatar to enter selection mode. Once at least one item is selected, tapping
+        <strong>anywhere</strong> on any row toggles its selection. Deselect all items (or click Clear) to exit
+        selection mode back to normal row actions.
+      </p>
+
+      <div id="mode-status" class="status-bar">
+        <span id="mode-status-text">Normal mode · Click a row to open, or click an avatar to select</span>
+        <div class="status-actions">
+          <md-button id="mode-clear" color="text" size="extra-small" style="display: none">Clear</md-button>
+        </div>
+      </div>
+
+      <md-list id="list-leading-mode" selection="multi" selection-trigger="leading-mode" segmented>
+        <md-list-item type="button" value="photos">
+          <div slot="start" class="avatar">PH</div>
+          <div slot="headline">Weekend Trip Photos</div>
+          <div slot="supporting-text">24 items · Shared album</div>
+        </md-list-item>
+        <md-list-item type="button" value="specs">
+          <div slot="start" class="avatar">SP</div>
+          <div slot="headline">Q4 Product Specs</div>
+          <div slot="supporting-text">Edited 2 hours ago</div>
+        </md-list-item>
+        <md-list-item type="button" value="notes">
+          <div slot="start" class="avatar">MN</div>
+          <div slot="headline">Team Sync Notes</div>
+          <div slot="supporting-text">Edited yesterday</div>
+        </md-list-item>
+      </md-list>
+    </div>
+
+    <div class="demo-container">
+      <h2>Multi-Select List with Checkboxes (<code>selection="multi" segmented</code>)</h2>
+      <p>
+        Primary selection list with <code>role="listbox"</code>, <code>aria-multiselectable="true"</code>, synced
+        checkboxes, and M3 Expressive 16px corner morphing on selected items.
+      </p>
+
+      <md-list id="list-multi-check" selection="multi" segmented aria-label="Notification channels">
+        <md-list-item value="email" selected>
+          <md-checkbox slot="start"></md-checkbox>
+          <div slot="headline">Email notifications</div>
+          <div slot="supporting-text">Daily summary and mentions</div>
+        </md-list-item>
+        <md-list-item value="push" selected>
+          <md-checkbox slot="start"></md-checkbox>
+          <div slot="headline">Push alerts</div>
+          <div slot="supporting-text">Real-time messages on mobile</div>
+        </md-list-item>
+        <md-list-item value="sms">
+          <md-checkbox slot="start"></md-checkbox>
+          <div slot="headline">SMS alerts</div>
+          <div slot="supporting-text">Critical security updates only</div>
+        </md-list-item>
+      </md-list>
+      <p style="margin-top: 12px; margin-bottom: 0">
+        Selected channels: <strong id="multi-check-val">email, push</strong>
+      </p>
+    </div>
+
+    <div class="demo-container">
+      <h2>Single-Select List with Radio Buttons (<code>selection="single" segmented</code>)</h2>
+      <p>Exclusive single selection with synced <code>&lt;md-radio&gt;</code> indicators and shape morphing.</p>
+
+      <md-list id="list-single-radio" selection="single" segmented aria-label="Theme preference">
+        <md-list-item value="system" selected>
+          <md-radio slot="start"></md-radio>
+          <div slot="headline">System default</div>
+          <div slot="supporting-text">Follows your OS light or dark theme</div>
+        </md-list-item>
+        <md-list-item value="light">
+          <md-radio slot="start"></md-radio>
+          <div slot="headline">Light</div>
+        </md-list-item>
+        <md-list-item value="dark">
+          <md-radio slot="start"></md-radio>
+          <div slot="headline">Dark</div>
+        </md-list-item>
+      </md-list>
+      <p style="margin-top: 12px; margin-bottom: 0">Selected theme: <strong id="single-radio-val">system</strong></p>
+    </div>
+
+    <div class="demo-container">
+      <h2>Standard Interactive List</h2>
 
       <md-list>
         <md-list-item type="button">
@@ -79,11 +275,6 @@
 
         <md-list-item type="button">
           <md-icon slot="start">star</md-icon>
-          <div slot="headline">Item with start icon</div>
-        </md-list-item>
-
-        <md-list-item type="button">
-          <div slot="start"><md-icon>star</md-icon></div>
           <div slot="headline">Item with start icon</div>
         </md-list-item>
 
@@ -97,14 +288,6 @@
           <div slot="headline">Two-line item with avatar</div>
           <div slot="supporting-text">This is supporting text for the list item.</div>
           <md-icon slot="end">more_vert</md-icon>
-        </md-list-item>
-
-        <md-list-item type="button">
-          <md-icon slot="start">folder</md-icon>
-          <div slot="headline">Three-line item</div>
-          <div slot="supporting-text">First line of supporting text</div>
-          <div slot="trailing-supporting-text">100+ items</div>
-          <md-icon slot="end">info</md-icon>
         </md-list-item>
 
         <md-list-item type="link" href="https://example.com" target="_blank">
@@ -121,5 +304,74 @@
         </md-list-item>
       </md-list>
     </div>
+
+    <script type="module">
+      // 1. Desktop avatar-click multi-select (leading trigger)
+      const listLeading = document.getElementById('list-leading')
+      const leadingStatus = document.getElementById('leading-status')
+      const leadingStatusText = document.getElementById('leading-status-text')
+      let lastOpened = 'none'
+      const updateLeadingStatus = () => {
+        const vals = listLeading.value
+        leadingStatus.classList.toggle('active', vals.length > 0)
+        leadingStatusText.textContent = `${vals.length} selected${vals.length ? ` (${vals.join(', ')})` : ''} · Last opened: ${lastOpened}`
+      }
+      listLeading.addEventListener('change', updateLeadingStatus)
+      listLeading.querySelectorAll('md-list-item').forEach((item) => {
+        item.addEventListener('click', () => {
+          lastOpened = item.value
+          updateLeadingStatus()
+        })
+      })
+      document.getElementById('leading-select-all').addEventListener('click', () => {
+        listLeading.selectAll()
+        updateLeadingStatus()
+      })
+      document.getElementById('leading-clear').addEventListener('click', () => {
+        listLeading.clearSelection()
+        updateLeadingStatus()
+      })
+
+      // 2. M3 Selection Mode (leading-mode trigger)
+      const listMode = document.getElementById('list-leading-mode')
+      const modeStatus = document.getElementById('mode-status')
+      const modeStatusText = document.getElementById('mode-status-text')
+      const modeClear = document.getElementById('mode-clear')
+      const updateModeStatus = (openedName) => {
+        const vals = listMode.value
+        const active = listMode.selectionActive
+        modeStatus.classList.toggle('active', active)
+        modeClear.style.display = active ? '' : 'none'
+        if (active) {
+          modeStatusText.textContent = `Selection mode: ${vals.length} selected (${vals.join(', ')}) — tap any row to toggle`
+        } else if (openedName) {
+          modeStatusText.textContent = `Opened "${openedName}" · Click an avatar to enter selection mode`
+        } else {
+          modeStatusText.textContent = 'Normal mode · Click a row to open, or click an avatar to select'
+        }
+      }
+      listMode.addEventListener('change', () => updateModeStatus())
+      listMode.querySelectorAll('md-list-item').forEach((item) => {
+        item.addEventListener('click', () => updateModeStatus(item.value))
+      })
+      modeClear.addEventListener('click', () => {
+        listMode.clearSelection()
+        updateModeStatus()
+      })
+
+      // 3. Checkbox multi-select
+      const listMultiCheck = document.getElementById('list-multi-check')
+      const multiCheckVal = document.getElementById('multi-check-val')
+      listMultiCheck.addEventListener('change', (e) => {
+        multiCheckVal.textContent = e.detail.value.length ? e.detail.value.join(', ') : 'None'
+      })
+
+      // 4. Radio single-select
+      const listSingleRadio = document.getElementById('list-single-radio')
+      const singleRadioVal = document.getElementById('single-radio-val')
+      listSingleRadio.addEventListener('change', (e) => {
+        singleRadioVal.textContent = e.detail.value
+      })
+    </script>
   </body>
 </html>

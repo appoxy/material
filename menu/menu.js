@@ -515,6 +515,87 @@ export class Menu extends LitElement {
     baseline: { type: Boolean, reflect: true },
     colorStyle: { type: String, attribute: 'color-style', reflect: true },
     vibrant: { type: Boolean, reflect: true },
+    selection: { type: String, reflect: true },
+    multiselect: { type: Boolean, reflect: true },
+    selectionRequired: { type: Boolean, attribute: 'selection-required', reflect: true },
+    noCheckmark: { type: Boolean, attribute: 'no-checkmark', reflect: true },
+  }
+  #managedSelectionItems = new WeakMap()
+  /**
+   * Normalized selection mode: '', 'single', or 'multi'.
+   */
+  get selectionMode() {
+    if (this.multiselect || this.selection === 'multi' || this.selection === 'multiple') {
+      return 'multi'
+    }
+    if (this.selection === 'single') {
+      return 'single'
+    }
+    return ''
+  }
+  /**
+   * Direct selectable menu items (excludes submenu triggers and link items).
+   */
+  get selectableItems() {
+    return (this.slotItems ?? []).filter(
+      (el) =>
+        (el.hasAttribute?.('md-menu-item') || el.tagName?.toLowerCase() === 'md-menu-item') &&
+        !el.href &&
+        el.type !== 'link',
+    )
+  }
+  /**
+   * Currently selected menu items.
+   */
+  get selectedItems() {
+    return this.selectableItems.filter((item) => item.selected)
+  }
+  /**
+   * Value of the selected item (string in single-select) or values (string[] in multi-select).
+   */
+  get value() {
+    const getItemValue = (item) => item.value || item.typeaheadText || item.textContent?.trim() || ''
+    if (this.selectionMode === 'multi') {
+      return this.selectedItems.map(getItemValue)
+    }
+    const first = this.selectedItems[0]
+    return first ? getItemValue(first) : ''
+  }
+  set value(val) {
+    const getItemValue = (item) => item.value || item.typeaheadText || item.textContent?.trim() || ''
+    const items = this.selectableItems
+    if (this.selectionMode === 'multi') {
+      const targetValues = Array.isArray(val) ? new Set(val) : new Set(val ? [val] : [])
+      for (const item of items) {
+        item.selected = targetValues.has(getItemValue(item))
+      }
+    } else {
+      let matched = false
+      for (const item of items) {
+        const isMatch = !matched && Boolean(val) && getItemValue(item) === val
+        item.selected = isMatch
+        if (isMatch) matched = true
+      }
+    }
+  }
+  /**
+   * Selects all non-disabled selectable items when in multi-select mode.
+   */
+  selectAll() {
+    if (this.selectionMode !== 'multi') return
+    for (const item of this.selectableItems) {
+      if (!item.disabled) {
+        item.selected = true
+      }
+    }
+  }
+  /**
+   * Clears selection on all selectable items.
+   */
+  clearSelection() {
+    for (const item of this.selectableItems) {
+      item.selected = false
+    }
   }
   /**
    * Whether the menu is animating upwards or downwards when opening. This is
@@ -727,6 +808,22 @@ export class Menu extends LitElement {
      */
     this.vibrant = false
     /**
+     * Selection mode: '' (default action menu), 'single', or 'multi' (alias 'multiple').
+     */
+    this.selection = ''
+    /**
+     * Shorthand boolean for selection="multi".
+     */
+    this.multiselect = false
+    /**
+     * When true in multi-select mode, prevents deselecting the last remaining selected item.
+     */
+    this.selectionRequired = false
+    /**
+     * Suppresses automatic checkmark indicators on selectable items.
+     */
+    this.noCheckmark = false
+    /**
      * Whether or not the menu is repositoining due to window / document resize
      */
     this.isRepositioning = false
@@ -738,11 +835,15 @@ export class Menu extends LitElement {
       getPossibleItems: () => this.slotItems,
       isRtl: () => getComputedStyle(this).direction === 'rtl',
       deactivateItem: (item) => {
-        item.selected = false
+        if (!this.selectionMode) {
+          item.selected = false
+        }
         item.tabIndex = -1
       },
       activateItem: (item) => {
-        item.selected = true
+        if (!this.selectionMode) {
+          item.selected = true
+        }
         item.tabIndex = 0
       },
       isNavigableKey: (key) => {
@@ -997,6 +1098,22 @@ export class Menu extends LitElement {
       }
     }
 
+    if (changed.has('multiselect')) {
+      if (this.multiselect) {
+        this.selection = 'multi'
+      } else if (changed.get('multiselect') === true) {
+        if (this.selection === 'multi' || this.selection === 'multiple') {
+          this.selection = ''
+        }
+      }
+    }
+    if (changed.has('selection')) {
+      if (this.selection === 'multiple') {
+        this.selection = 'multi'
+      }
+      this.multiselect = this.selection === 'multi'
+    }
+
     if (!changed.has('open')) {
       return
     }
@@ -1057,6 +1174,7 @@ export class Menu extends LitElement {
   firstUpdated(changedProperties) {
     super.firstUpdated?.(changedProperties)
     this.updateItemPositions()
+    this.syncSelectionItems()
   }
   updated(changedProperties) {
     super.updated?.(changedProperties)
@@ -1069,10 +1187,108 @@ export class Menu extends LitElement {
     ) {
       this.updateItemPositions()
     }
+    if (
+      changedProperties.has('selection') ||
+      changedProperties.has('multiselect') ||
+      changedProperties.has('noCheckmark')
+    ) {
+      this.syncSelectionItems()
+    }
   }
   handleSlotChange(event) {
     this.updateItemPositions()
+    this.syncSelectionItems()
     this.listController.onSlotchange(event)
+  }
+  /**
+   * Propagates single/multi selection role, keep-open behavior, and checkmark settings to child menu items.
+   */
+  syncSelectionItems() {
+    const mode = this.selectionMode
+    const items = this.selectableItems
+    for (const item of items) {
+      const managed = this.#managedSelectionItems.get(item)
+      if (!mode) {
+        if (managed) {
+          if (item.type === managed.type) {
+            item.type = managed.prevType
+          }
+          if (managed.setKeepOpen && !item.hasAttribute?.('keep-open')) {
+            item.keepOpen = managed.prevKeepOpen
+          }
+          if (managed.setNoCheckmark && !item.hasAttribute?.('no-checkmark')) {
+            item.noCheckmark = managed.prevNoCheckmark
+          }
+          this.#managedSelectionItems.delete(item)
+        }
+        continue
+      }
+      const nextType = mode === 'multi' ? 'menuitemcheckbox' : 'menuitemradio'
+      const prevType = managed ? managed.prevType : item.type
+      const prevKeepOpen = managed ? managed.prevKeepOpen : item.keepOpen
+      const prevNoCheckmark = managed ? managed.prevNoCheckmark : item.noCheckmark
+      const explicitKeepOpen = Boolean(item.hasAttribute?.('keep-open'))
+      const explicitNoCheckmark = Boolean(item.hasAttribute?.('no-checkmark'))
+
+      item.type = nextType
+      if (mode === 'multi') {
+        item.keepOpen = true
+      } else if (!explicitKeepOpen) {
+        item.keepOpen = prevKeepOpen
+      }
+      if (!explicitNoCheckmark) {
+        item.noCheckmark = Boolean(this.noCheckmark)
+      }
+      this.#managedSelectionItems.set(item, {
+        type: nextType,
+        prevType,
+        prevKeepOpen,
+        setKeepOpen: mode === 'multi' && !explicitKeepOpen,
+        prevNoCheckmark,
+        setNoCheckmark: !explicitNoCheckmark,
+      })
+    }
+  }
+  /**
+   * Handles selection toggling for single-select and multi-select menus.
+   */
+  onMenuItemSelect(event) {
+    const mode = this.selectionMode
+    if (!mode) return
+    const item = event.detail?.item
+    const items = this.selectableItems
+    if (!item || item.disabled || !items.includes(item)) return
+    event.stopPropagation()
+
+    if (mode === 'multi') {
+      if (this.selectionRequired && item.selected && this.selectedItems.length <= 1) {
+        return
+      }
+      item.selected = !item.selected
+    } else {
+      if (item.selected) {
+        return
+      }
+      for (const other of items) {
+        if (other !== item && other.selected) {
+          other.selected = false
+        }
+      }
+      item.selected = true
+    }
+
+    this.dispatchEvent(
+      new CustomEvent('change', {
+        detail: {
+          item,
+          selected: item.selected,
+          selectedItems: this.selectedItems,
+          value: this.value,
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    )
   }
   /**
    * Updates positional attributes on menu items when in vertical layout.
@@ -1107,6 +1323,7 @@ export class Menu extends LitElement {
   renderMenuItems() {
     return html`<slot
       @close-menu=${this.onCloseMenu}
+      @menu-item-select=${this.onMenuItemSelect}
       @deactivate-items=${this.onDeactivateItems}
       @request-activation=${this.onRequestActivation}
       @deactivate-typeahead=${this.handleDeactivateTypeahead}
