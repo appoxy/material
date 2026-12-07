@@ -315,4 +315,46 @@ describe('md-menu single- and multi-select', () => {
     assert.equal(a.noCheckmark, false)
     assert.equal(b.noCheckmark, true)
   })
+
+  it('retains .value set before menu items are slotted and applies it on slotchange/firstUpdated', () => {
+    const a = createMockMenuItem('a', 'Alpha')
+    const b = createMockMenuItem('b', 'Beta')
+    const menu = new Menu()
+    menu.selection = 'multi'
+    let slotted = []
+    menu.renderRoot = {
+      querySelector(sel) {
+        if (sel === 'slot') return { assignedElements: () => slotted }
+        return null
+      },
+    }
+
+    menu.value = ['b']
+    assert.deepEqual(menu.value, ['b'])
+
+    slotted = [a, b]
+    menu.handleSlotChange()
+    assert.equal(a.selected, false)
+    assert.equal(b.selected, true)
+    assert.deepEqual(menu.value, ['b'])
+  })
+
+  it('clears selected on non-checkable submenu triggers during deactivateItem in selectable menus', () => {
+    const checkable = createMockMenuItem('a', 'Alpha', { selected: true })
+    const submenuTrigger = createMockMenuItem('sub', 'More', { selected: true })
+    const submenuWrapper = {
+      tagName: 'MD-SUB-MENU',
+      hasAttribute: () => false,
+      item: submenuTrigger,
+    }
+    const { menu } = createMockMenu([checkable, submenuWrapper], { selection: 'multi' })
+
+    // Submenu trigger stays non-checkable ('menuitem') while direct item is 'menuitemcheckbox'
+    assert.equal(checkable.menuItemController.isCheckable, true)
+    assert.equal(submenuTrigger.menuItemController.isCheckable, false)
+
+    menu.listController.onDeactivateItems()
+    assert.equal(checkable.selected, true)
+    assert.equal(submenuTrigger.selected, false)
+  })
 })

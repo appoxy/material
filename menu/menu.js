@@ -521,6 +521,8 @@ export class Menu extends LitElement {
     noCheckmark: { type: Boolean, attribute: 'no-checkmark', reflect: true },
   }
   #managedSelectionItems = new WeakMap()
+  #hasPendingValue = false
+  #pendingValue = undefined
   /**
    * Normalized selection mode: '', 'single', or 'multi'.
    */
@@ -554,6 +556,20 @@ export class Menu extends LitElement {
    * Value of the selected item (string in single-select) or values (string[] in multi-select).
    */
   get value() {
+    if (this.#hasPendingValue && this.selectableItems.length === 0) {
+      if (this.selectionMode === 'multi') {
+        return Array.isArray(this.#pendingValue)
+          ? [...this.#pendingValue]
+          : this.#pendingValue
+            ? [String(this.#pendingValue)]
+            : []
+      }
+      return Array.isArray(this.#pendingValue)
+        ? String(this.#pendingValue[0] ?? '')
+        : this.#pendingValue
+          ? String(this.#pendingValue)
+          : ''
+    }
     const getItemValue = (item) => item.value || item.typeaheadText || item.textContent?.trim() || ''
     if (this.selectionMode === 'multi') {
       return this.selectedItems.map(getItemValue)
@@ -562,8 +578,18 @@ export class Menu extends LitElement {
     return first ? getItemValue(first) : ''
   }
   set value(val) {
-    const getItemValue = (item) => item.value || item.typeaheadText || item.textContent?.trim() || ''
     const items = this.selectableItems
+    if (!items.length) {
+      this.#hasPendingValue = true
+      this.#pendingValue = Array.isArray(val) ? [...val] : val
+      return
+    }
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
+    this.#applyValueToItems(val, items)
+  }
+  #applyValueToItems(val, items) {
+    const getItemValue = (item) => item.value || item.typeaheadText || item.textContent?.trim() || ''
     if (this.selectionMode === 'multi') {
       const targetValues = Array.isArray(val) ? new Set(val) : new Set(val ? [val] : [])
       for (const item of items) {
@@ -578,11 +604,22 @@ export class Menu extends LitElement {
       }
     }
   }
+  #applyPendingValue() {
+    if (!this.#hasPendingValue) return
+    const items = this.selectableItems
+    if (!items.length) return
+    const val = this.#pendingValue
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
+    this.#applyValueToItems(val, items)
+  }
   /**
    * Selects all non-disabled selectable items when in multi-select mode.
    */
   selectAll() {
     if (this.selectionMode !== 'multi') return
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
     for (const item of this.selectableItems) {
       if (!item.disabled) {
         item.selected = true
@@ -593,6 +630,8 @@ export class Menu extends LitElement {
    * Clears selection on all selectable items.
    */
   clearSelection() {
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
     for (const item of this.selectableItems) {
       item.selected = false
     }
@@ -835,7 +874,7 @@ export class Menu extends LitElement {
       getPossibleItems: () => this.slotItems,
       isRtl: () => getComputedStyle(this).direction === 'rtl',
       deactivateItem: (item) => {
-        if (!this.selectionMode) {
+        if (!this.selectionMode || !item.menuItemController?.isCheckable) {
           item.selected = false
         }
         item.tabIndex = -1
@@ -1175,6 +1214,7 @@ export class Menu extends LitElement {
     super.firstUpdated?.(changedProperties)
     this.updateItemPositions()
     this.syncSelectionItems()
+    this.#applyPendingValue()
   }
   updated(changedProperties) {
     super.updated?.(changedProperties)
@@ -1198,6 +1238,7 @@ export class Menu extends LitElement {
   handleSlotChange(event) {
     this.updateItemPositions()
     this.syncSelectionItems()
+    this.#applyPendingValue()
     this.listController.onSlotchange(event)
   }
   /**
@@ -1259,6 +1300,8 @@ export class Menu extends LitElement {
     const items = this.selectableItems
     if (!item || item.disabled || !items.includes(item)) return
     event.stopPropagation()
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
 
     if (mode === 'multi') {
       if (this.selectionRequired && item.selected && this.selectedItems.length <= 1) {

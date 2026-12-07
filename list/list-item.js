@@ -323,7 +323,7 @@ export class ListItem extends LitElement {
           <div slot="container">
             ${
               hasRowAction
-                ? isLink
+                ? isLink && !isRowSelectionActive
                   ? html`<a
                       id="row-action"
                       class="row-action"
@@ -368,7 +368,8 @@ export class ListItem extends LitElement {
             aria-checked=${this.selected ? 'true' : 'false'}
             aria-label=${`Select ${label}`}
             ?disabled=${this.disabled}
-            @click=${this.onLeadingSelectClick}>
+            @click=${this.onLeadingSelectClick}
+            @focus=${this.onFocus}>
             <span class="leading-content"><slot name="start" @slotchange=${this.handleSlotChange}></slot></span>
             ${
               this._hasSelectionControl
@@ -525,6 +526,7 @@ export class ListItem extends LitElement {
   }
 
   focus() {
+    if (this.renderRoot?.activeElement) return
     const target = this.renderRoot?.querySelector('#row-action, #leading-select, .list-item')
     target?.focus()
   }

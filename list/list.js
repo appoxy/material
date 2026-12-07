@@ -21,6 +21,8 @@ function normalizeTrigger(trigger) {
  */
 export class List extends LitElement {
   #managedNoCheckmarkItems = new WeakMap()
+  #hasPendingValue = false
+  #pendingValue = undefined
 
   static properties = {
     selection: { type: String, reflect: true },
@@ -68,6 +70,20 @@ export class List extends LitElement {
    * Selected item value (string in single-select) or values (string[] in multi-select).
    */
   get value() {
+    if (this.#hasPendingValue && this.items.length === 0) {
+      if (this.selectionMode === 'multi') {
+        return Array.isArray(this.#pendingValue)
+          ? [...this.#pendingValue]
+          : this.#pendingValue
+            ? [String(this.#pendingValue)]
+            : []
+      }
+      return Array.isArray(this.#pendingValue)
+        ? String(this.#pendingValue[0] ?? '')
+        : this.#pendingValue
+          ? String(this.#pendingValue)
+          : ''
+    }
     const getItemValue = (item) => item.value || item.headlineText || item.textContent?.trim() || ''
     if (this.selectionMode === 'multi') {
       return this.selectedItems.map(getItemValue)
@@ -77,8 +93,20 @@ export class List extends LitElement {
   }
 
   set value(val) {
-    const getItemValue = (item) => item.value || item.headlineText || item.textContent?.trim() || ''
     const items = this.items
+    if (!items.length) {
+      this.#hasPendingValue = true
+      this.#pendingValue = Array.isArray(val) ? [...val] : val
+      return
+    }
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
+    this.#applyValueToItems(val, items)
+    this.syncSelectionState()
+  }
+
+  #applyValueToItems(val, items) {
+    const getItemValue = (item) => item.value || item.headlineText || item.textContent?.trim() || ''
     if (this.selectionMode === 'multi') {
       const targetValues = Array.isArray(val) ? new Set(val) : new Set(val ? [val] : [])
       for (const item of items) {
@@ -92,6 +120,16 @@ export class List extends LitElement {
         if (isMatch) matched = true
       }
     }
+  }
+
+  #applyPendingValue() {
+    if (!this.#hasPendingValue) return
+    const items = this.items
+    if (!items.length) return
+    const val = this.#pendingValue
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
+    this.#applyValueToItems(val, items)
     this.syncSelectionState()
   }
 
@@ -175,6 +213,8 @@ export class List extends LitElement {
     this.syncListAria()
     this.syncItemPositions()
     this.syncSelectionItems()
+    this.#applyPendingValue()
+    this.syncRovingTabIndex()
   }
 
   updated(changed) {
@@ -208,6 +248,7 @@ export class List extends LitElement {
     this.syncListAria()
     this.syncItemPositions()
     this.syncSelectionItems()
+    this.#applyPendingValue()
     this.syncRovingTabIndex()
   }
 
@@ -333,6 +374,8 @@ export class List extends LitElement {
     const items = this.items
     if (!item || item.disabled || !items.includes(item)) return
     event.stopPropagation()
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
 
     if (mode === 'multi') {
       if (this.selectionRequired && item.selected && this.selectedItems.length <= 1) {
@@ -373,6 +416,8 @@ export class List extends LitElement {
    */
   selectAll() {
     if (this.selectionMode !== 'multi') return
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
     for (const item of this.items) {
       if (!item.disabled) {
         item.selected = true
@@ -385,6 +430,8 @@ export class List extends LitElement {
    * Clears selection on all items.
    */
   clearSelection() {
+    this.#hasPendingValue = false
+    this.#pendingValue = undefined
     for (const item of this.items) {
       item.selected = false
     }

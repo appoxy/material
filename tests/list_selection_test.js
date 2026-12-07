@@ -378,4 +378,67 @@ describe('md-list single- and multi-select', () => {
     const cssText = ListItem.styles.map((s) => s.cssText).join('\n')
     assert.match(cssText, /\.leading-selectable \[slot='end'\]::slotted\(\*\)/)
   })
+
+  it('retains .value set before items are slotted and applies it on slotchange/firstUpdated', () => {
+    const a = createMockListItem('a', 'Alpha')
+    const b = createMockListItem('b', 'Beta')
+    const list = new List()
+    list.internals = { role: 'list' }
+    list.selection = 'multi'
+    let slotted = []
+    list.setAttribute = () => {}
+    list.removeAttribute = () => {}
+    list.renderRoot = {
+      querySelector(sel) {
+        if (sel === 'slot') return { assignedElements: () => slotted }
+        return null
+      },
+    }
+
+    // Set .value before items mount
+    list.value = ['b']
+    assert.deepEqual(list.value, ['b'])
+
+    // Items slot in and handleSlotChange applies pending value & focuses selected item
+    slotted = [a, b]
+    list.handleSlotChange()
+    assert.equal(a.selected, false)
+    assert.equal(b.selected, true)
+    assert.deepEqual(list.value, ['b'])
+    assert.equal(list.selectionActive, true)
+    assert.equal(b.tabIndex, 0)
+  })
+
+  it('renders button row-action for links when leading-mode is active and preserves inner focus in focus()', () => {
+    const link = createMockListItem('msg-1', 'Alice', { type: 'link', href: '/alice' })
+    link.selectionMode = 'multi'
+    link.selectionTrigger = 'leading-mode'
+    link.selectionActive = false
+    const inactiveRowAction = link.renderLeadingSelectableItem().values[1]
+    assert.match(inactiveRowAction.strings.join(''), /<a[\s\S]*id="row-action"/)
+
+    link.selectionActive = true
+    const activeRowAction = link.renderLeadingSelectableItem().values[1]
+    assert.match(activeRowAction.strings.join(''), /<button[\s\S]*id="row-action"/)
+    assert.doesNotMatch(activeRowAction.strings.join(''), /<a[\s\S]*id="row-action"/)
+
+    // focus() should not steal focus away when an inner shadow control (like #leading-select) already has focus
+    let rowFocused = false
+    const leadingBtn = { id: 'leading-select' }
+    const rowAction = {
+      focus() {
+        rowFocused = true
+      },
+    }
+    link.renderRoot = {
+      activeElement: leadingBtn,
+      querySelector: () => rowAction,
+    }
+    link.focus()
+    assert.equal(rowFocused, false)
+
+    link.renderRoot.activeElement = null
+    link.focus()
+    assert.equal(rowFocused, true)
+  })
 })
