@@ -336,7 +336,7 @@ export class Select extends selectBaseClass {
     const prevMessage = this.getErrorText()
     this.nativeError = !!invalidEvent
     this.nativeErrorText = this.validationMessage
-    if (prevMessage === this.getErrorText()) {
+    if (this.nativeError && prevMessage === this.getErrorText()) {
       this.field?.reannounceError()
     }
   }
@@ -592,6 +592,7 @@ export class Select extends selectBaseClass {
     // which fire whenever the option element changes (value or selectedIndex)
     // on user interaction.
     let hasSelectedOptionChanged = false
+    const prevValue = this[VALUE]
     if (selectedOptions.length) {
       const [firstSelectedOption] = selectedOptions[0]
       hasSelectedOptionChanged = this.lastSelectedOption !== firstSelectedOption
@@ -603,6 +604,9 @@ export class Select extends selectBaseClass {
       this.lastSelectedOption = null
       this[VALUE] = ''
       this.displayText = ''
+    }
+    if (prevValue !== this[VALUE]) {
+      this.requestUpdate('value', prevValue)
     }
     return hasSelectedOptionChanged
   }
@@ -737,6 +741,7 @@ export class Select extends selectBaseClass {
     return this.value
   }
   formResetCallback() {
+    super.formResetCallback()
     this.reset()
   }
   formStateRestoreCallback(state) {

@@ -14,6 +14,7 @@ const privateCleanupFormListeners = Symbol('privateCleanupFormListeners');
 const privateDoNotReportInvalid = Symbol('privateDoNotReportInvalid');
 const privateIsSelfReportingValidity = Symbol('privateIsSelfReportingValidity');
 const privateCallOnReportValidity = Symbol('privateCallOnReportValidity');
+const privateHasReportedInvalid = Symbol('privateHasReportedInvalid');
 /**
  * Mixes in a callback for constraint validation when validity should be
  * styled and reported to the user.
@@ -47,7 +48,7 @@ const privateCallOnReportValidity = Symbol('privateCallOnReportValidity');
  * @return The provided class with `OnReportValidity` mixed in.
  */
 export function mixinOnReportValidity(base) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     class OnReportValidityElement extends base {
         // Mixins must have a constructor with `...args: any[]`
         // tslint:disable-next-line:no-any
@@ -68,6 +69,10 @@ export function mixinOnReportValidity(base) {
              * control focusing behavior.
              */
             this[_c] = false;
+            /**
+             * Tracks whether an invalid state has been reported and not yet cleared.
+             */
+            this[_d] = false;
             if (isServer) {
                 return;
             }
@@ -110,7 +115,19 @@ export function mixinOnReportValidity(base) {
             this[privateIsSelfReportingValidity] = false;
             return valid;
         }
-        [(_a = privateCleanupFormListeners, _b = privateDoNotReportInvalid, _c = privateIsSelfReportingValidity, privateCallOnReportValidity)](invalidEvent) {
+        setCustomValidity(error) {
+            super.setCustomValidity(error);
+            if (this[privateHasReportedInvalid] && this.checkValidity()) {
+                this[privateCallOnReportValidity](null);
+            }
+        }
+        requestUpdate(name, oldValue, options) {
+            super.requestUpdate(name, oldValue, options);
+            if (this[privateHasReportedInvalid] && this.checkValidity()) {
+                this[privateCallOnReportValidity](null);
+            }
+        }
+        [(_a = privateCleanupFormListeners, _b = privateDoNotReportInvalid, _c = privateIsSelfReportingValidity, _d = privateHasReportedInvalid, privateCallOnReportValidity)](invalidEvent) {
             // Since invalid events do not bubble to parent listeners, and because
             // our invalid listeners are added lazily after other listeners, we can
             // reliably read `defaultPrevented` synchronously without worrying
@@ -119,7 +136,9 @@ export function mixinOnReportValidity(base) {
             if (wasCanceled) {
                 return;
             }
+            this[privateHasReportedInvalid] = false;
             this[onReportValidity](invalidEvent);
+            this[privateHasReportedInvalid] = !!invalidEvent;
             // If an implementation calls invalidEvent.preventDefault() to stop the
             // platform popup from displaying, focusing is also prevented, so we need
             // to manually focus.
@@ -158,6 +177,12 @@ export function mixinOnReportValidity(base) {
             addFormReportValidListener(this, form, () => {
                 this[privateCallOnReportValidity](null);
             }, this[privateCleanupFormListeners].signal);
+        }
+        formResetCallback() {
+            this[privateHasReportedInvalid] = false;
+            if (super.formResetCallback) {
+                super.formResetCallback();
+            }
         }
     }
     return OnReportValidityElement;
