@@ -29,15 +29,9 @@
  * @suppress {visibility}
  */
 
-import { menuItemStyles } from '../menu/menu-item.js'
-import '../internal/focus/focus-ring.js'
-import '../labs/item/item.js'
-import '../internal/ripple/ripple.js'
-import { html, LitElement, nothing } from 'lit'
-import { classMap } from 'lit/directives/class-map.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
-import { queryAssignedElements, queryAssignedNodes } from '../utils/query.js'
 import { MenuItemController } from '../menu/controllers/menuItemController.js'
+import { MenuItem } from '../menu/menu-item.js'
 
 /**
  * @fires close-menu {CustomEvent<{initiator: SelectOption, reason: Reason, itemPath: SelectOption[]}>}
@@ -48,30 +42,21 @@ import { MenuItemController } from '../menu/controllers/menuItemController.js'
  * @fires request-deselection {Event} Requests the parent md-select to deselect
  * this element when `selected` changed to `false`. --bubbles --composed
  */
-export class SelectOption extends LitElement {
+export class SelectOption extends MenuItem {
   static properties = {
-    disabled: { type: Boolean, reflect: true },
     isMenuItem: { type: Boolean, attribute: 'md-menu-item', reflect: true },
-    selected: { type: Boolean },
+    selected: { type: Boolean, reflect: false },
     value: { type: String },
-    typeaheadText: { attribute: 'typeahead-text' },
     displayText: { attribute: 'display-text' },
   }
 
   constructor() {
     super(...arguments)
-    /**
-     * Disables the item and makes it non-selectable and non-interactive.
-     */
-    this.disabled = false
+    this.removeController(this.menuItemController)
     /**
      * READONLY: self-identifies as a menu item and sets its identifying attribute
      */
     this.isMenuItem = true
-    /**
-     * Sets the item in the selected visual state when a submenu is opened.
-     */
-    this.selected = false
     /**
      * Form value of the option.
      */
@@ -90,17 +75,7 @@ export class SelectOption extends LitElement {
       },
       getInteractiveElement: () => this.listItemRoot,
     })
-  }
-  /**
-   * The text that is selectable via typeahead. If not set, defaults to the
-   * innerText of the item slotted into the `"headline"` slot.
-   */
-  get typeaheadText() {
-    return this.selectOptionController.typeaheadText
-  }
-  set typeaheadText(text) {
-    this.selectOptionController.setTypeaheadText(text)
-
+    this.menuItemController = this.selectOptionController
   }
   /**
    * The text that is displayed in the select field when selected. If not set,
@@ -112,102 +87,10 @@ export class SelectOption extends LitElement {
   set displayText(text) {
     this.selectOptionController.setDisplayText(text)
   }
-  render() {
-    return this.renderListItem(html`
-      <md-item>
-        <div slot="container">${this.renderRipple()} ${this.renderFocusRing()}</div>
-        <slot name="start" slot="start"></slot>
-        <slot name="end" slot="end"></slot>
-        ${this.renderBody()}
-      </md-item>
-    `)
-  }
-  /**
-   * Renders the root list item.
-   *
-   * @param content the child content of the list item.
-   */
-  renderListItem(content) {
-    return html`
-      <li
-        id="item"
-        tabindex=${this.disabled ? -1 : 0}
-        role=${this.selectOptionController.role}
-        aria-label=${this.ariaLabel || nothing}
-        aria-selected=${this.ariaSelected || nothing}
-        aria-checked=${this.ariaChecked || nothing}
-        aria-expanded=${this.ariaExpanded || nothing}
-        aria-haspopup=${this.ariaHasPopup || nothing}
-        class="list-item ${classMap(this.getRenderClasses())}"
-        @click=${this.selectOptionController.onClick}
-        @keydown=${this.selectOptionController.onKeydown}>
-        ${content}
-      </li>
-    `
-  }
-  /**
-   * Handles rendering of the ripple element.
-   */
-  renderRipple() {
-    return html` <md-ripple part="ripple" for="item" ?disabled=${this.disabled}></md-ripple>`
-  }
-  /**
-   * Handles rendering of the focus ring.
-   */
-  renderFocusRing() {
-    return html` <md-focus-ring part="focus-ring" for="item" inward></md-focus-ring>`
-  }
-  /**
-   * Classes applied to the list item root.
-   */
-  getRenderClasses() {
-    return {
-      disabled: this.disabled,
-      selected: this.selected,
-    }
-  }
-  /**
-   * Handles rendering the headline and supporting text.
-   */
-  renderBody() {
-    return html`
-      <slot></slot>
-      <slot name="overline" slot="overline"></slot>
-      <slot name="headline" slot="headline"></slot>
-      <slot name="supporting-text" slot="supporting-text"></slot>
-      <slot name="trailing-supporting-text" slot="trailing-supporting-text"></slot>
-    `
-  }
-  focus() {
-    // TODO(b/300334509): needed for some cases where delegatesFocus doesn't
-    // work programmatically like in FF and select-option
-    this.listItemRoot?.focus()
-  }
-
-  get listItemRoot() {
-    return this.renderRoot.querySelector('.list-item')
-  }
-  get headlineElements() {
-
-    return queryAssignedElements(this, { slot: 'headline' })
-  }
-  get supportingTextElements() {
-    return queryAssignedElements(this, { slot: 'supporting-text' })
-  }
-  get defaultElements() {
-    return queryAssignedNodes(this, { slot: '' })
-  }
-
-  static styles = [menuItemStyles]
 }
 ;(() => {
   requestUpdateOnAriaChange(SelectOption)
 })()
-/** @nocollapse */
-SelectOption.shadowRootOptions = {
-  ...LitElement.shadowRootOptions,
-  delegatesFocus: true,
-}
 
 /**
  * Creates an event fired by a SelectOption to request selection from md-select.
@@ -233,25 +116,7 @@ export function createRequestDeselectionEvent() {
  * A controller that provides most functionality and md-select compatibility for
  * an element that implements the SelectOption interface.
  */
-export class SelectOptionController {
-  /**
-   * The recommended role of the select option.
-   */
-  get role() {
-    return this.menuItemController.role
-  }
-  /**
-   * The text that is selectable via typeahead. If not set, defaults to the
-   * innerText of the item slotted into the `"headline"` slot, and if there are
-   * no slotted elements into headline, then it checks the _default_ slot, and
-   * then the `"supporting-text"` slot if nothing is in _default_.
-   */
-  get typeaheadText() {
-    return this.menuItemController.typeaheadText
-  }
-  setTypeaheadText(text) {
-    this.menuItemController.setTypeaheadText(text)
-  }
+export class SelectOptionController extends MenuItemController {
   /**
    * The text that is displayed in the select field when selected. If not set,
    * defaults to the textContent of the item slotted into the `"headline"` slot,
@@ -263,7 +128,7 @@ export class SelectOptionController {
     if (this.internalDisplayText !== null) {
       return this.internalDisplayText
     }
-    return this.menuItemController.typeaheadText
+    return this.typeaheadText
   }
   setDisplayText(text) {
     this.internalDisplayText = text
@@ -273,28 +138,13 @@ export class SelectOptionController {
    * @param config The object that configures this controller's behavior.
    */
   constructor(host, config) {
-    this.host = host
+    super(host, config)
     this.internalDisplayText = null
     this.lastSelected = this.host.selected
     this.firstUpdate = true
-    /**
-     * Bind this click listener to the interactive element. Handles closing the
-     * menu.
-     */
-    this.onClick = () => {
-      this.menuItemController.onClick()
-    }
-    /**
-     * Bind this click listener to the interactive element. Handles closing the
-     * menu.
-     */
-    this.onKeydown = (e) => {
-      this.menuItemController.onKeydown(e)
-    }
-    this.menuItemController = new MenuItemController(host, config)
-    host.addController(this)
   }
   hostUpdate() {
+    super.hostUpdate()
     if (this.lastSelected !== this.host.selected) {
       this.host.ariaSelected = this.host.selected ? 'true' : 'false'
     }
