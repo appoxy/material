@@ -99,9 +99,8 @@ export class Slider extends sliderBaseClass {
   // Note: start aria-* properties are only applied when range=true, which is
   // why they do not need to handle both cases.
   get renderAriaLabelStart() {
-    // Needed for closure conformance
-    const { ariaLabel } = this
-    return this.ariaLabelStart || (ariaLabel && `${ariaLabel} start`) || this.valueLabelStart || String(this.valueStart)
+    const baseLabel = this.ariaLabel || this.getAssociatedLabelText()
+    return this.ariaLabelStart || (baseLabel ? `${baseLabel} start` : '')
   }
   get renderAriaValueTextStart() {
     return this.ariaValueTextStart || this.valueLabelStart || String(this.valueStart)
@@ -110,12 +109,11 @@ export class Slider extends sliderBaseClass {
   // is why it needs to handle `this.range` (while start aria-* properties do
   // not).
   get renderAriaLabelEnd() {
-    // Needed for closure conformance
-    const { ariaLabel } = this
+    const baseLabel = this.ariaLabel || this.getAssociatedLabelText()
     if (this.range) {
-      return this.ariaLabelEnd || (ariaLabel && `${ariaLabel} end`) || this.valueLabelEnd || String(this.valueEnd)
+      return this.ariaLabelEnd || (baseLabel ? `${baseLabel} end` : '')
     }
-    return ariaLabel || this.valueLabel || String(this.value)
+    return baseLabel || ''
   }
   get renderAriaValueTextEnd() {
     if (this.range) {
@@ -201,16 +199,17 @@ export class Slider extends sliderBaseClass {
     this.isRedispatchingEvent = false
     if (!isServer) {
       this.addEventListener('click', (event) => {
-        if (!isActivationClick(event) || !this.inputEnd) {
+        const target = this.inputStart ?? this.inputEnd
+        if (!isActivationClick(event) || !target) {
           return
         }
         this.focus()
-        dispatchActivationClick(this.inputEnd)
+        dispatchActivationClick(target)
       })
     }
   }
   focus() {
-    this.inputEnd?.focus()
+    ;(this.inputStart ?? this.inputEnd)?.focus()
   }
   willUpdate(changed) {
     this.renderValueStart = changed.has('valueStart') ? this.valueStart : this.inputStart?.valueAsNumber
@@ -385,7 +384,7 @@ export class Slider extends sliderBaseClass {
       aria-valuemax=${ariaMax}
       .step=${String(this.step)}
       .value=${String(value)}
-      .tabIndex=${start ? 1 : 0}
+      .tabIndex=${0}
       aria-label=${ariaLabel || nothing}
       aria-valuetext=${ariaValueText} />`
   }

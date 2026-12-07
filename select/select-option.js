@@ -134,7 +134,7 @@ export class SelectOption extends LitElement {
         tabindex=${this.disabled ? -1 : 0}
         role=${this.selectOptionController.role}
         aria-label=${this.ariaLabel || nothing}
-        aria-selected=${this.ariaSelected || nothing}
+        aria-selected=${this.ariaSelected || (this.selected ? 'true' : 'false')}
         aria-checked=${this.ariaChecked || nothing}
         aria-expanded=${this.ariaExpanded || nothing}
         aria-haspopup=${this.ariaHasPopup || nothing}
@@ -295,7 +295,7 @@ export class SelectOptionController {
     host.addController(this)
   }
   hostUpdate() {
-    if (this.lastSelected !== this.host.selected) {
+    if (this.firstUpdate || this.lastSelected !== this.host.selected) {
       this.host.ariaSelected = this.host.selected ? 'true' : 'false'
     }
   }

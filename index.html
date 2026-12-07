@@ -1333,9 +1333,15 @@
 
           <!-- Interactive row: switch, checkbox, chips & snackbar trigger -->
           <div class="preview-row" style="justify-content: space-between">
-            <div style="display: flex; align-items: center; gap: 12px">
-              <md-switch selected icons></md-switch>
-              <md-checkbox checked></md-checkbox>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+              <div style="display: inline-flex; align-items: center; gap: 8px">
+                <md-switch id="hero-notifications-switch" selected icons></md-switch>
+                <label for="hero-notifications-switch" style="cursor: pointer; font-size: 0.85rem">Notifications</label>
+              </div>
+              <div style="display: inline-flex; align-items: center; gap: 6px">
+                <md-checkbox id="hero-sync-checkbox" checked></md-checkbox>
+                <label for="hero-sync-checkbox" style="cursor: pointer; font-size: 0.85rem">Sync</label>
+              </div>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px">
@@ -1764,25 +1770,61 @@ import 'material/indicators/progress.js'</code></pre>
           </div>
           <div class="showcase-preview" style="width: 100%">
             <div class="preview-row" style="width: 100%; justify-content: space-between">
-              <div style="display: flex; align-items: center; gap: 12px">
-                <md-switch selected icons></md-switch>
-                <md-switch></md-switch>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="display: inline-flex; align-items: center; gap: 8px">
+                  <md-switch id="showcase-notifications-switch" selected icons></md-switch>
+                  <label for="showcase-notifications-switch" style="cursor: pointer; font-size: 0.85rem"
+                    >Notifications</label
+                  >
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 8px">
+                  <md-switch id="showcase-dark-theme-switch"></md-switch>
+                  <label for="showcase-dark-theme-switch" style="cursor: pointer; font-size: 0.85rem">Dark theme</label>
+                </div>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px">
-                <md-checkbox checked></md-checkbox>
-                <md-checkbox indeterminate></md-checkbox>
-                <md-radio name="r1" checked></md-radio>
-                <md-radio name="r1"></md-radio>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="display: inline-flex; align-items: center; gap: 6px">
+                  <md-checkbox id="showcase-email-checkbox" checked></md-checkbox>
+                  <label for="showcase-email-checkbox" style="cursor: pointer; font-size: 0.85rem">Email</label>
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 6px">
+                  <md-checkbox id="showcase-select-all-checkbox" indeterminate></md-checkbox>
+                  <label for="showcase-select-all-checkbox" style="cursor: pointer; font-size: 0.85rem"
+                    >Select all</label
+                  >
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Pet preference"
+                  style="display: inline-flex; align-items: center; gap: 10px">
+                  <div style="display: inline-flex; align-items: center; gap: 6px">
+                    <md-radio id="showcase-cats-radio" name="r1" checked></md-radio>
+                    <label for="showcase-cats-radio" style="cursor: pointer; font-size: 0.85rem">Cats</label>
+                  </div>
+                  <div style="display: inline-flex; align-items: center; gap: 6px">
+                    <md-radio id="showcase-dogs-radio" name="r1"></md-radio>
+                    <label for="showcase-dogs-radio" style="cursor: pointer; font-size: 0.85rem">Dogs</label>
+                  </div>
+                </div>
               </div>
             </div>
             <div style="width: 100%; margin-top: 8px">
-              <md-slider value="65" min="0" max="100" labeled style="width: 100%"></md-slider>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 500">
+                <label for="showcase-volume-slider">Volume</label>
+              </div>
+              <md-slider
+                id="showcase-volume-slider"
+                value="65"
+                min="0"
+                max="100"
+                labeled
+                style="width: 100%"></md-slider>
             </div>
           </div>
           <div class="showcase-code">
             <code
-              >&lt;md-switch selected icons&gt;&lt;/md-switch&gt; &lt;md-checkbox checked&gt;&lt;/md-checkbox&gt;
-              &lt;md-slider value="65" labeled&gt;&lt;/md-slider&gt;</code
+              >&lt;md-switch id="s1" selected icons&gt;&lt;/md-switch&gt; &lt;label for="s1"&gt;Notifications&lt;/label&gt;
+              &lt;md-slider id="vol" value="65" labeled&gt;&lt;/md-slider&gt;</code
             >
           </div>
         </div>
