@@ -481,9 +481,18 @@
         playgroundMenu.scrim = e.target.checked
       })
 
-      document.getElementById('btn-open').addEventListener('click', () => playgroundMenu.show())
-      document.getElementById('btn-close').addEventListener('click', () => playgroundMenu.close('button'))
-      document.getElementById('btn-toggle').addEventListener('click', () => playgroundMenu.toggle())
+      const controlButtons = [
+        [document.getElementById('btn-open'), () => playgroundMenu.show()],
+        [document.getElementById('btn-close'), () => playgroundMenu.close('button')],
+        [document.getElementById('btn-toggle'), () => playgroundMenu.toggle()],
+      ]
+      for (const [btn, action] of controlButtons) {
+        btn.addEventListener('mousedown', (e) => e.preventDefault())
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation()
+          action()
+        })
+      }
 
       document.querySelectorAll('md-fab-menu').forEach((menu) => {
         const id = menu.id || menu.getAttribute('variant') || 'fab-menu'

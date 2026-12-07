@@ -85,7 +85,8 @@ export const fabMenuStyles = css`
   }
 
   /* Secondary M3 Expressive color set */
-  :host([variant='secondary']),
+  :host([variant='secondary']:not([color])),
+  :host([variant='secondary'][color='']),
   :host([color='secondary']) {
     --_trigger-container-color: var(
       --md-fab-menu-secondary-container-color,
@@ -114,7 +115,8 @@ export const fabMenuStyles = css`
   }
 
   /* Tertiary M3 Expressive color set */
-  :host([variant='tertiary']),
+  :host([variant='tertiary']:not([color])),
+  :host([variant='tertiary'][color='']),
   :host([color='tertiary']) {
     --_trigger-container-color: var(
       --md-fab-menu-tertiary-container-color,
@@ -143,7 +145,8 @@ export const fabMenuStyles = css`
   }
 
   /* Surface color option */
-  :host([variant='surface']),
+  :host([variant='surface']:not([color])),
+  :host([variant='surface'][color='']),
   :host([color='surface']) {
     --_trigger-container-color: var(
       --md-fab-menu-surface-container-color,
@@ -261,7 +264,7 @@ export const fabMenuStyles = css`
     padding-inline-end: 20px;
   }
 
-  :host([size='large']) .trigger.extended {
+  :host([size='large']:not([open])) .trigger.extended {
     padding-inline-start: 28px;
     padding-inline-end: 28px;
   }

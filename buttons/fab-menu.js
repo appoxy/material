@@ -87,6 +87,7 @@ export class FabMenu extends LitElement {
     this._menuHidden = true
     this._syncingAttr = false
     this._animId = 0
+    this._listenerToken = 0
 
     this.variant = 'primary'
     this.color = undefined
@@ -192,6 +193,9 @@ export class FabMenu extends LitElement {
     if (changed.has('direction') || changed.has('align')) {
       this.syncStaggerIndices()
     }
+    if (changed.has('disabled') && this.disabled && this._isOpen) {
+      this.close('disabled')
+    }
   }
 
   focus(options) {
@@ -209,15 +213,20 @@ export class FabMenu extends LitElement {
   }
 
   attachGlobalListeners() {
-    if (isServer || typeof document === 'undefined') return
+    if (isServer || typeof document === 'undefined' || !this.isConnected) return
     this.detachGlobalListeners()
-    document.addEventListener('click', this.handleDocumentClick, true)
+    const token = ++this._listenerToken
     document.addEventListener('focusin', this.handleDocumentFocusIn)
+    queueMicrotask(() => {
+      if (token !== this._listenerToken || !this._isOpen || !this.isConnected) return
+      document.addEventListener('click', this.handleDocumentClick)
+    })
   }
 
   detachGlobalListeners() {
     if (isServer || typeof document === 'undefined') return
-    document.removeEventListener('click', this.handleDocumentClick, true)
+    this._listenerToken++
+    document.removeEventListener('click', this.handleDocumentClick)
     document.removeEventListener('focusin', this.handleDocumentFocusIn)
   }
 
@@ -315,7 +324,7 @@ export class FabMenu extends LitElement {
     await this.updateComplete
     if (animId !== this._animId) return false
 
-    await this.waitForAnimations([this.menuElement, this.scrimElement, ...this.items], 400)
+    await this.waitForAnimations([this.menuElement, this.scrimElement, ...this.items], 500)
     if (animId !== this._animId) return false
 
     this.dispatchEvent(new Event('opened'))
@@ -483,9 +492,11 @@ export class FabMenu extends LitElement {
     if (!this.open) {
       if (key === 'ArrowDown' || key === 'ArrowUp') {
         event.preventDefault()
-        const opened = await this.show()
+        void this.show()
+        if (!this._isOpen) return
+        await this.updateComplete
         const nextEnabled = this.enabledItems
-        if (opened && nextEnabled.length > 0) {
+        if (this._isOpen && nextEnabled.length > 0) {
           const target = key === 'ArrowUp' ? nextEnabled[nextEnabled.length - 1] : nextEnabled[0]
           target.focus()
         }
