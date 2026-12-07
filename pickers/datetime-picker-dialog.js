@@ -4,6 +4,15 @@ import '../buttons/button.js'
 import './date-picker.js'
 import './time-picker.js'
 
+function getDeepActiveElement() {
+  if (typeof document === 'undefined') return null
+  let active = document.activeElement
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement
+  }
+  return active
+}
+
 export class DateTimePickerDialog extends LitElement {
   static properties = {
     open: { type: Boolean, reflect: true },
@@ -26,16 +35,38 @@ export class DateTimePickerDialog extends LitElement {
     this.format = 12
     this._date = ''
     this._time = ''
+    this._valueOnOpen = ''
+    this._hasOpenSnapshot = false
+    this._returnFocusEl = null
+  }
+
+  willUpdate(changedProperties) {
+    if (changedProperties.has('open') && this.open && !changedProperties.get('open')) {
+      this._captureReturnFocus()
+    }
   }
 
   updated(changedProperties) {
     if (changedProperties.has('open') && this.open) {
+      this._valueOnOpen = this.value
+      this._hasOpenSnapshot = true
+      this._captureReturnFocus()
       this.syncInternalState()
       this.renderRoot?.querySelector('md-date-picker')?.resetView?.(this._date)
     } else if (changedProperties.has('value') && !this.open) {
       // If value changes while closed, also sync (optional, but good practice)
       this.syncInternalState()
     }
+  }
+
+  _captureReturnFocus() {
+    if (this._returnFocusEl) return
+    const active = getDeepActiveElement()
+    if (!active || (typeof document !== 'undefined' && active === document.body)) return
+    if (this.renderRoot && typeof this.renderRoot.contains === 'function' && this.renderRoot.contains(active)) {
+      return
+    }
+    this._returnFocusEl = active
   }
 
   syncInternalState() {
@@ -57,7 +88,13 @@ export class DateTimePickerDialog extends LitElement {
 
   render() {
     return html`
-      <md-dialog ?open=${this.open} @close=${this.handleClose} .quick=${true} class="dialog">
+      <md-dialog
+        ?open=${this.open}
+        @cancel=${this.handleDialogCancel}
+        @close=${this.handleClose}
+        @closed=${this.handleDialogClosed}
+        .quick=${true}
+        class="dialog">
         <div slot="headline">${this.getHeadline()}</div>
         <div slot="content" class="content">${this.renderPickers()}</div>
         <div slot="actions">
@@ -99,7 +136,7 @@ export class DateTimePickerDialog extends LitElement {
           @change=${this.handleDateChange}
           hide-header></md-date-picker>
         <div class="separator"></div>
-        <md-time-picker .value=${this._time} @change=${this.handleTimeChange}></md-time-picker>
+        <md-time-picker .value=${this._time} .format=${this.format} @change=${this.handleTimeChange}></md-time-picker>
       </div>
     `
   }
@@ -150,22 +187,60 @@ export class DateTimePickerDialog extends LitElement {
       this.value = pickerTime
     }
 
+    this._hasOpenSnapshot = false
     this.open = false
     this.dispatchEvent(new Event('change', { bubbles: true }))
     this.dispatchEvent(new Event('confirm', { bubbles: true, composed: true }))
   }
 
+  _revertUncommittedValue() {
+    if (this._hasOpenSnapshot) {
+      this.value = this._valueOnOpen
+      this._hasOpenSnapshot = false
+      this.syncInternalState()
+    }
+  }
+
+  handleDialogCancel(e) {
+    const allowed = this.dispatchEvent(new Event('cancel', { bubbles: true, composed: true, cancelable: true }))
+    if (!allowed) {
+      e.preventDefault()
+      return
+    }
+    this._revertUncommittedValue()
+  }
+
   cancel() {
+    const allowed = this.dispatchEvent(new Event('cancel', { bubbles: true, composed: true, cancelable: true }))
+    if (!allowed) {
+      return
+    }
+    this._revertUncommittedValue()
     this.open = false
-    this.dispatchEvent(new Event('cancel', { bubbles: true, composed: true }))
   }
 
   handleClose() {
+    this._hasOpenSnapshot = false
     this.open = false
     this.dispatchEvent(new Event('close', { bubbles: true, composed: true }))
   }
 
+  handleDialogClosed() {
+    const target = this._returnFocusEl
+    this._returnFocusEl = null
+    if (!target || target.isConnected === false) return
+    const current = getDeepActiveElement()
+    const focusLost =
+      !current ||
+      (typeof document !== 'undefined' && current === document.body) ||
+      (this.renderRoot && typeof this.renderRoot.contains === 'function' && this.renderRoot.contains(current))
+    if (focusLost) {
+      target.focus?.()
+    }
+  }
+
   show() {
+    this._captureReturnFocus()
     this.open = true
   }
 

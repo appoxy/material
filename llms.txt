@@ -393,7 +393,7 @@ customElements.define('profile-form', ProfileForm)
 ### 15. Pickers (`<md-date-picker>`, `<md-time-picker>`, `<md-datetime-picker-dialog>`)
 - **Import**:
   - `import 'material/pickers/date-picker.js'` — inline calendar (`value="YYYY-MM-DD"`, `min`, `max`, `hide-header`; fires `change`, `input`)
-  - `import 'material/pickers/time-picker.js'` — inline clock dial (`value="HH:MM"`, `format="12"` or `"24"`; fires `change`, `input`)
+  - `import 'material/pickers/time-picker.js'` — inline clock dial & numeric keyboard input (`value="HH:MM"`, `format="12"` or `"24"`, `input-mode="dial"` or `"input"`; fires `change`, `input`)
   - `import 'material/pickers/datetime-picker-dialog.js'` — modal dialog (`type="date" | "time" | "datetime-local"`, `value`, `min`, `max`, `format`; methods `show()`, `close()`; fires `confirm`, `cancel`, `change`, `close`)
 - **Tip**: `<md-text-field type="date | time | datetime-local">` automatically embeds `<md-datetime-picker-dialog>` with a trigger button.
 

@@ -161,10 +161,11 @@ Use `<md-datetime-picker-dialog type="datetime-local">` to allow selecting both 
 
 #### Properties & Attributes
 
-| Property | Attribute | Type     | Default   | Description                                |
-| -------- | --------- | -------- | --------- | ------------------------------------------ |
-| `value`  | `value`   | `string` | `'00:00'` | Selected time in 24-hour `HH:MM` format.   |
-| `format` | `format`  | `number` | `12`      | Time format display: `12` (AM/PM) or `24`. |
+| Property    | Attribute    | Type     | Default   | Description                                              |
+| ----------- | ------------ | -------- | --------- | -------------------------------------------------------- |
+| `value`     | `value`      | `string` | `'00:00'` | Selected time in 24-hour `HH:MM` format.                 |
+| `format`    | `format`     | `number` | `12`      | Time format display: `12` (AM/PM) or `24`.               |
+| `inputMode` | `input-mode` | `string` | `'dial'`  | Active entry mode: `'dial'` (clock) or `'input'` (text). |
 
 #### Events
 
