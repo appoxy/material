@@ -196,7 +196,7 @@ export const menuItemStyles = css`
       var(--md-sys-typescale-label-small-weight, var(--md-ref-typeface-weight-medium, 500))
     );
   }
-  :is([slot='start'], [slot='end'])::slotted(*) {
+  :is([slot='start'], [slot='end'])::slotted(:not(md-checkbox, md-radio, md-switch)) {
     fill: currentColor;
     font-size: var(--md-menu-item-icon-size, 20px);
     width: var(--md-menu-item-icon-size, 20px);
@@ -214,6 +214,25 @@ export const menuItemStyles = css`
   :is([slot='start'], [slot='end'])::slotted(md-icon) {
     --md-icon-size: var(--md-menu-item-icon-size, 20px);
     font-size: var(--md-menu-item-icon-size, 20px);
+  }
+  :is([slot='start'], [slot='end'])::slotted(:is(md-checkbox, md-radio, md-switch)) {
+    flex-shrink: 0;
+  }
+  .list-item.checkable :is([slot='start'], [slot='end'])::slotted(:is(md-checkbox, md-radio, md-switch, input)) {
+    pointer-events: none;
+  }
+  .selection-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--md-menu-item-icon-size, 20px);
+    height: var(--md-menu-item-icon-size, 20px);
+    flex-shrink: 0;
+  }
+  .selection-indicator svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
   }
   [slot='start'] {
     color: var(--md-menu-item-leading-icon-color, var(--md-sys-color-on-surface-variant, #49454f));
@@ -261,20 +280,46 @@ export const menuItemStyles = css`
   }
 `
 
+const SELECTION_CONTROL_SELECTOR = 'md-checkbox, md-radio, md-switch, input[type="checkbox"], input[type="radio"]'
+
+const CHECKMARK_SVG = html`<svg viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M9.55 18 3.85 12.3l1.425-1.425L9.55 15.15l9.175-9.175L20.15 7.4Z" />
+</svg>`
+
+function findSelectionControls(elements) {
+  const controls = []
+  for (const el of elements) {
+    if (!el) continue
+    if (el.matches?.(SELECTION_CONTROL_SELECTOR)) {
+      controls.push(el)
+    } else if (el.querySelectorAll) {
+      controls.push(...el.querySelectorAll(SELECTION_CONTROL_SELECTOR))
+    }
+  }
+  return controls
+}
+
 /**
  * @fires close-menu {CustomEvent<{initiator: SelectOption, reason: Reason, itemPath: SelectOption[]}>}
  * Closes the encapsulating menu on closable interaction. --bubbles --composed
+ * @fires menu-item-select {CustomEvent<{item: MenuItem, originalEvent: Event}>}
+ * Fired when a checkable menu item (`menuitemcheckbox` or `menuitemradio`) is activated. --bubbles --composed
  */
 export class MenuItem extends LitElement {
   static properties = {
     disabled: { type: Boolean, reflect: true },
     type: { type: String },
+    value: { type: String },
     href: { type: String },
     target: { type: String },
     keepOpen: { type: Boolean, attribute: 'keep-open' },
     selected: { type: Boolean, reflect: true },
+    noCheckmark: { type: Boolean, attribute: 'no-checkmark', reflect: true },
     menuItemController: { type: MenuItemController },
     typeaheadText: { type: String, attribute: 'typeahead-text' },
+    _hasStartContent: { state: true },
+    _hasEndContent: { state: true },
+    _hasSelectionControl: { state: true },
   }
 
   constructor() {
@@ -285,8 +330,13 @@ export class MenuItem extends LitElement {
     this.disabled = false
     /**
      * Sets the behavior and role of the menu item, defaults to "menuitem".
+     * Supported values: "menuitem", "menuitemcheckbox", "menuitemradio", "option", "button", "link".
      */
     this.type = 'menuitem'
+    /**
+     * Optional value associated with this item when used in selectable menus.
+     */
+    this.value = ''
     /**
      * Sets the underlying `HTMLAnchorElement`'s `href` resource attribute.
      */
@@ -301,9 +351,16 @@ export class MenuItem extends LitElement {
      */
     this.keepOpen = false
     /**
-     * Sets the item in the selected visual state when a submenu is opened.
+     * Sets the item in the selected state.
      */
     this.selected = false
+    /**
+     * Suppresses the automatic checkmark indicator in checkable (`menuitemcheckbox`/`menuitemradio`) mode.
+     */
+    this.noCheckmark = false
+    this._hasStartContent = false
+    this._hasEndContent = false
+    this._hasSelectionControl = false
     this.menuItemController = new MenuItemController(this, {
       getHeadlineElements: () => {
         return this.headlineElements
@@ -328,31 +385,90 @@ export class MenuItem extends LitElement {
     this.menuItemController.setTypeaheadText(text)
   }
 
-  // listItemRoot: { type: HTMLElement, query: '.list-item' },
-  // headlineElements: { type: Array, query: 'slot[name="headline"]' },
-  // supportingTextElements: { type: Array, query: 'slot[name="supporting-text"]' },
-  // defaultElements: { type: Array, query: 'slot' },
   get listItemRoot() {
     return this.renderRoot.querySelector('.list-item')
   }
   get headlineElements() {
-    // return this.renderRoot.querySelectorAll('slot[name="headline"]')
     return queryAssignedElements(this, { slot: 'headline' })
   }
   get supportingTextElements() {
-    // return this.renderRoot.querySelectorAll('slot[name="supporting-text"]')
     return queryAssignedElements(this, { slot: 'supporting-text' })
   }
   get defaultElements() {
     return queryAssignedNodes(this, { slot: '' })
   }
 
+  firstUpdated(changed) {
+    super.firstUpdated?.(changed)
+    this.syncSlottedContent()
+  }
+
+  updated(changed) {
+    super.updated?.(changed)
+    if (changed.has('selected') || changed.has('type') || changed.has('disabled')) {
+      this.syncSlottedControls()
+    }
+  }
+
+  handleSlotChange() {
+    this.syncSlottedContent()
+  }
+
+  syncSlottedContent() {
+    const startEls = queryAssignedElements(this, { slot: 'start' })
+    const endEls = queryAssignedElements(this, { slot: 'end' })
+    this._hasStartContent = startEls.length > 0
+    this._hasEndContent = endEls.length > 0
+    const controls = findSelectionControls([...startEls, ...endEls])
+    this._hasSelectionControl = controls.length > 0
+    this.syncSlottedControls(controls)
+  }
+
+  syncSlottedControls(controls) {
+    if (!this.menuItemController.isCheckable) return
+    const list =
+      controls ??
+      findSelectionControls([
+        ...queryAssignedElements(this, { slot: 'start' }),
+        ...queryAssignedElements(this, { slot: 'end' }),
+      ])
+    for (const control of list) {
+      const tag = control.tagName?.toLowerCase()
+      if (tag === 'md-switch') {
+        control.selected = Boolean(this.selected)
+      } else {
+        control.checked = Boolean(this.selected)
+      }
+      control.tabIndex = -1
+      control.setAttribute?.('aria-hidden', 'true')
+    }
+  }
+
   render() {
+    const isCheckable = this.menuItemController.isCheckable
+    const showAutoCheckmark = isCheckable && !this.noCheckmark && !this._hasSelectionControl
+    const showLeadingCheckmark = showAutoCheckmark && !this._hasStartContent
+    const showTrailingCheckmark = showAutoCheckmark && this._hasStartContent && !this._hasEndContent
+
     return this.renderListItem(html`
       <md-item>
         <div slot="container">${this.renderRipple()} ${this.renderFocusRing()}</div>
-        <slot name="start" slot="start"></slot>
-        <slot name="end" slot="end"></slot>
+        ${
+          showLeadingCheckmark
+            ? html`<span class="selection-indicator" slot="start" aria-hidden="true">
+                ${this.selected ? CHECKMARK_SVG : nothing}
+                <slot name="start" @slotchange=${this.handleSlotChange}></slot>
+              </span>`
+            : html`<slot name="start" slot="start" @slotchange=${this.handleSlotChange}></slot>`
+        }
+        ${
+          showTrailingCheckmark
+            ? html`<span class="selection-indicator trailing" slot="end" aria-hidden="true">
+                ${this.selected ? CHECKMARK_SVG : nothing}
+                <slot name="end" @slotchange=${this.handleSlotChange}></slot>
+              </span>`
+            : html`<slot name="end" slot="end" @slotchange=${this.handleSlotChange}></slot>`
+        }
         ${this.renderBody()}
       </md-item>
     `)
@@ -377,9 +493,10 @@ export class MenuItem extends LitElement {
         tag = literal`li`
         break
     }
-    // TODO(b/265339866): announce "button"/"link" inside of a list item. Until
-    // then all are "menuitem" roles for correct announcement.
     const target = isAnchor && !!this.target ? this.target : nothing
+    const ariaChecked = this.menuItemController.isCheckable
+      ? this.ariaChecked || (this.selected ? 'true' : 'false')
+      : this.ariaChecked || nothing
     return staticHtml`
       <${tag}
         id="item"
@@ -387,7 +504,8 @@ export class MenuItem extends LitElement {
         role=${this.menuItemController.role}
         aria-label=${this.ariaLabel || nothing}
         aria-selected=${this.ariaSelected || nothing}
-        aria-checked=${this.ariaChecked || nothing}
+        aria-checked=${ariaChecked}
+        aria-disabled=${this.disabled ? 'true' : nothing}
         aria-expanded=${this.ariaExpanded || nothing}
         aria-haspopup=${this.ariaHasPopup || nothing}
         class="list-item ${classMap(this.getRenderClasses())}"
@@ -417,6 +535,7 @@ export class MenuItem extends LitElement {
     return {
       disabled: this.disabled,
       selected: this.selected,
+      checkable: this.menuItemController.isCheckable,
     }
   }
   /**
