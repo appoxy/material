@@ -416,11 +416,15 @@ describe('md-list single- and multi-select', () => {
     link.selectionActive = false
     const inactiveRowAction = link.renderLeadingSelectableItem().values[1]
     assert.match(inactiveRowAction.strings.join(''), /<a[\s\S]*id="row-action"/)
+    assert.match(inactiveRowAction.strings.join(''), /<md-ripple[\s\S]*for="row-action"/)
+    assert.match(inactiveRowAction.strings.join(''), /<md-focus-ring[\s\S]*for="row-action"/)
 
     link.selectionActive = true
     const activeRowAction = link.renderLeadingSelectableItem().values[1]
     assert.match(activeRowAction.strings.join(''), /<button[\s\S]*id="row-action"/)
     assert.doesNotMatch(activeRowAction.strings.join(''), /<a[\s\S]*id="row-action"/)
+    assert.match(activeRowAction.strings.join(''), /<md-ripple[\s\S]*for="row-action"/)
+    assert.match(activeRowAction.strings.join(''), /<md-focus-ring[\s\S]*for="row-action"/)
 
     // focus() should not steal focus away when an inner shadow control (like #leading-select) already has focus
     let rowFocused = false

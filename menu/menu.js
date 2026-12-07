@@ -1302,6 +1302,9 @@ export class Menu extends LitElement {
     event.stopPropagation()
     this.#hasPendingValue = false
     this.#pendingValue = undefined
+    for (const menuItem of this.items) {
+      menuItem.tabIndex = menuItem === item ? 0 : -1
+    }
 
     if (mode === 'multi') {
       if (this.selectionRequired && item.selected && this.selectedItems.length <= 1) {

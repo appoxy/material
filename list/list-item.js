@@ -325,35 +325,35 @@ export class ListItem extends LitElement {
               hasRowAction
                 ? isLink && !isRowSelectionActive
                   ? html`<a
-                      id="row-action"
-                      class="row-action"
-                      href=${this.isDisabled ? nothing : this.href}
-                      target=${this.isDisabled ? nothing : target}
-                      tabindex=${this.isDisabled ? -1 : nothing}
-                      aria-disabled=${this.isDisabled ? 'true' : nothing}
-                      aria-label=${label}
-                      @click=${this.onRowActionClick}
-                      @focus=${this.onFocus}></a>`
+                        id="row-action"
+                        class="row-action"
+                        href=${this.isDisabled ? nothing : this.href}
+                        target=${this.isDisabled ? nothing : target}
+                        tabindex=${this.isDisabled ? -1 : nothing}
+                        aria-disabled=${this.isDisabled ? 'true' : nothing}
+                        aria-label=${label}
+                        @click=${this.onRowActionClick}
+                        @focus=${this.onFocus}></a>
+                      <md-ripple part="ripple" for="row-action" ?disabled=${this.isDisabled}></md-ripple>
+                      <md-focus-ring
+                        @visibility-changed=${this.onFocusRingVisibilityChanged}
+                        part="focus-ring"
+                        for="row-action"
+                        inward></md-focus-ring>`
                   : html`<button
-                      id="row-action"
-                      type="button"
-                      class="row-action"
-                      ?disabled=${this.isDisabled}
-                      aria-label=${label}
-                      @click=${this.onRowActionClick}
-                      @focus=${this.onFocus}></button>`
-                : nothing
-            }
-            ${
-              hasRowAction
-                ? html`
-                    <md-ripple part="ripple" for="row-action" ?disabled=${this.isDisabled}></md-ripple>
-                    <md-focus-ring
-                      @visibility-changed=${this.onFocusRingVisibilityChanged}
-                      part="focus-ring"
-                      for="row-action"
-                      inward></md-focus-ring>
-                  `
+                        id="row-action"
+                        type="button"
+                        class="row-action"
+                        ?disabled=${this.isDisabled}
+                        aria-label=${label}
+                        @click=${this.onRowActionClick}
+                        @focus=${this.onFocus}></button>
+                      <md-ripple part="ripple" for="row-action" ?disabled=${this.isDisabled}></md-ripple>
+                      <md-focus-ring
+                        @visibility-changed=${this.onFocusRingVisibilityChanged}
+                        part="focus-ring"
+                        for="row-action"
+                        inward></md-focus-ring>`
                 : nothing
             }
           </div>

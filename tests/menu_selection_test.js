@@ -357,4 +357,19 @@ describe('md-menu single- and multi-select', () => {
     assert.equal(checkable.selected, true)
     assert.equal(submenuTrigger.selected, false)
   })
+
+  it('updates roving tabIndex to the clicked item on multi-select activation', () => {
+    const a = createMockMenuItem('a', 'Alpha')
+    const b = createMockMenuItem('b', 'Beta')
+    const c = createMockMenuItem('c', 'Gamma')
+    a.tabIndex = 0
+    b.tabIndex = -1
+    c.tabIndex = -1
+    const { menu } = createMockMenu([a, b, c], { selection: 'multi' })
+
+    menu.onMenuItemSelect({ detail: { item: c }, stopPropagation() {} })
+    assert.equal(a.tabIndex, -1)
+    assert.equal(b.tabIndex, -1)
+    assert.equal(c.tabIndex, 0)
+  })
 })
