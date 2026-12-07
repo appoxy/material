@@ -108,6 +108,7 @@ export class FabMenu extends LitElement {
     this.handleKeydown = this.handleKeydown.bind(this)
     this.handleDocumentClick = this.handleDocumentClick.bind(this)
     this.handleDocumentFocusIn = this.handleDocumentFocusIn.bind(this)
+    this.handleDocumentKeydown = this.handleDocumentKeydown.bind(this)
   }
 
   get open() {
@@ -218,6 +219,7 @@ export class FabMenu extends LitElement {
     this.detachGlobalListeners()
     const token = ++this._listenerToken
     document.addEventListener('focusin', this.handleDocumentFocusIn)
+    document.addEventListener('keydown', this.handleDocumentKeydown)
     this._clickListenerTimer = setTimeout(() => {
       this._clickListenerTimer = undefined
       if (token !== this._listenerToken || !this._isOpen || !this.isConnected) return
@@ -234,6 +236,7 @@ export class FabMenu extends LitElement {
     }
     document.removeEventListener('click', this.handleDocumentClick)
     document.removeEventListener('focusin', this.handleDocumentFocusIn)
+    document.removeEventListener('keydown', this.handleDocumentKeydown)
   }
 
   syncStaggerIndices() {
@@ -467,6 +470,14 @@ export class FabMenu extends LitElement {
       return
     }
     this.close('focus-out', { restoreFocus: false })
+  }
+
+  handleDocumentKeydown(event) {
+    if (!this._isOpen || this.disabled || event.defaultPrevented) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      this.close('escape', { restoreFocus: true, fromPointer: false })
+    }
   }
 
   async handleKeydown(event) {

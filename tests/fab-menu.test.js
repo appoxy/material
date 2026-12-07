@@ -690,6 +690,13 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
           shadowActiveId: menu.shadowRoot.activeElement?.id,
         }
 
+        // Reopen with focus outside menu (on document.body) and press Escape on document -> closes
+        await menu.show()
+        document.activeElement?.blur?.()
+        press(document.body, 'Escape')
+        await menu.updateComplete
+        const openAfterDocEscape = menu.open
+
         // Reopen and press Tab -> closes without pulling focus back to #trigger
         await menu.show()
         menu.items[0].focus()
@@ -706,6 +713,7 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
           afterWrapUp,
           afterHome,
           afterEscape,
+          openAfterDocEscape,
           openAfterTab,
           activeAfterTab,
         }
@@ -723,6 +731,7 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
       focusRestoredToMenu: true,
       shadowActiveId: 'trigger',
     })
+    assert.equal(kbRes.openAfterDocEscape, false)
     assert.equal(kbRes.openAfterTab, false)
     assert.equal(kbRes.activeAfterTab, 'k0')
   })
