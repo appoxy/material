@@ -811,6 +811,312 @@ const CIRCULAR_WAVY_MAX_PROGRESS = 0.87
 const CIRCULAR_WAVY_STEP_INTERVAL_MS = 1500
 const CIRCULAR_WAVY_STEP_DURATION_MS = 300
 
+// --- Module-Level Multiplexed Wavy Ticker & Shared Observers ---
+const _activeWavyProgress = new Set()
+const _docHiddenProgress = new Set()
+const _cssHiddenProgress = new Set()
+const _observedVisibilityProgress = new Set()
+const _observedResizeProgress = new Set()
+
+let _sharedWavyRafId = 0
+let _cssHiddenWakeTimerId = 0
+let _visibilityDoc = null
+let _sharedIo = null
+let _sharedIoCtor = null
+let _sharedIoSupportsTrackVisibility = false
+let _sharedRo = null
+let _sharedRoCtor = null
+
+function _isConnectedHost(el) {
+  return el.isConnected === true || (el.isConnected === undefined && el._connected === true)
+}
+
+function _isDocumentHiddenFor(el) {
+  if (typeof window === 'undefined' || !_isConnectedHost(el)) return false
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden'
+}
+
+function _isHostCssHidden(el) {
+  if (typeof window === 'undefined' || !_isConnectedHost(el)) return false
+  if (typeof el.checkVisibility === 'function') {
+    return !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+  }
+  if (typeof window.getComputedStyle !== 'function') return false
+  let node = el
+  while (node) {
+    if (node.nodeType === 9) break
+    if (node.nodeType === 11) {
+      node = node.host || null
+      continue
+    }
+    const cs = window.getComputedStyle(node)
+    if (
+      cs &&
+      (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse' ||
+        (cs.opacity !== undefined && cs.opacity !== '' && Number(cs.opacity) === 0))
+    ) {
+      return true
+    }
+    if (node.assignedSlot) {
+      node = node.assignedSlot
+    } else if (node.parentElement) {
+      node = node.parentElement
+    } else {
+      const root = typeof node.getRootNode === 'function' ? node.getRootNode() : null
+      node = root && root !== node ? root.host || null : null
+    }
+  }
+  return false
+}
+
+function _isInitiallyOutsideViewport(el) {
+  if (typeof window === 'undefined' || !_isConnectedHost(el)) return false
+  if (typeof el.getBoundingClientRect !== 'function') return false
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  if (!(vw > 0 && vh > 0)) return false
+  const rect = el.getBoundingClientRect()
+  if (!(rect.width > 0 || rect.height > 0)) return false
+  return rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw
+}
+
+function _ensureVisibilityChangeListener() {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
+  if (_visibilityDoc === document) return
+  if (_visibilityDoc && typeof _visibilityDoc.removeEventListener === 'function') {
+    _visibilityDoc.removeEventListener('visibilitychange', _onDocumentVisibilityChange)
+  }
+  _visibilityDoc = document
+  document.addEventListener('visibilitychange', _onDocumentVisibilityChange)
+}
+
+function _maybeRemoveVisibilityChangeListener() {
+  if (
+    _visibilityDoc &&
+    _observedVisibilityProgress.size === 0 &&
+    _activeWavyProgress.size === 0 &&
+    _docHiddenProgress.size === 0 &&
+    _cssHiddenProgress.size === 0
+  ) {
+    if (typeof _visibilityDoc.removeEventListener === 'function') {
+      _visibilityDoc.removeEventListener('visibilitychange', _onDocumentVisibilityChange)
+    }
+    _visibilityDoc = null
+  }
+}
+
+function _stopCssHiddenWakeTimer() {
+  if (_cssHiddenWakeTimerId && typeof clearInterval === 'function') {
+    clearInterval(_cssHiddenWakeTimerId)
+  }
+  _cssHiddenWakeTimerId = 0
+}
+
+function _needsCssWakeTimer(el) {
+  return !(_observedVisibilityProgress.has(el) && _sharedIoSupportsTrackVisibility)
+}
+
+function _syncCssHiddenWakeTimer() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    _stopCssHiddenWakeTimer()
+    return
+  }
+  let needsTimer = false
+  for (const el of _cssHiddenProgress) {
+    if (_needsCssWakeTimer(el)) {
+      needsTimer = true
+      break
+    }
+  }
+  if (!needsTimer) {
+    _stopCssHiddenWakeTimer()
+    return
+  }
+  if (!_cssHiddenWakeTimerId && typeof setInterval === 'function') {
+    _cssHiddenWakeTimerId = setInterval(_pollCssHiddenProgress, 250)
+  }
+}
+
+function _trackCssHiddenProgress(el) {
+  _cssHiddenProgress.add(el)
+  _ensureVisibilityChangeListener()
+  _syncCssHiddenWakeTimer()
+}
+
+function _untrackHiddenProgress(el) {
+  _docHiddenProgress.delete(el)
+  if (_cssHiddenProgress.delete(el)) {
+    _syncCssHiddenWakeTimer()
+  }
+}
+
+function _pollCssHiddenProgress() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    _stopCssHiddenWakeTimer()
+    return
+  }
+  for (const el of [..._cssHiddenProgress]) {
+    if (!_isConnectedHost(el) || el._isOffscreen || el.shape !== 'wavy' || el.type === 'linear') {
+      _cssHiddenProgress.delete(el)
+      continue
+    }
+    if (!_isHostCssHidden(el)) {
+      _cssHiddenProgress.delete(el)
+      el._updateWavyAnimationState()
+    }
+  }
+  _syncCssHiddenWakeTimer()
+}
+
+function _onDocumentVisibilityChange() {
+  if (typeof document === 'undefined') return
+  if (document.visibilityState === 'hidden') {
+    _stopCssHiddenWakeTimer()
+    for (const el of [..._activeWavyProgress]) {
+      if (typeof window !== 'undefined' && _isConnectedHost(el)) {
+        _docHiddenProgress.add(el)
+        el._stopWavyAnimation()
+      }
+    }
+  } else {
+    for (const el of [..._docHiddenProgress]) {
+      _docHiddenProgress.delete(el)
+      if (_isConnectedHost(el) && !el._isOffscreen) {
+        el._updateWavyAnimationState()
+      }
+    }
+    for (const el of [..._cssHiddenProgress]) {
+      if (!_isConnectedHost(el) || el._isOffscreen || el.shape !== 'wavy' || el.type === 'linear') {
+        _cssHiddenProgress.delete(el)
+      } else if (!_isHostCssHidden(el)) {
+        _cssHiddenProgress.delete(el)
+        el._updateWavyAnimationState()
+      }
+    }
+    _syncCssHiddenWakeTimer()
+  }
+}
+
+function _tickWavyProgress(ts) {
+  _sharedWavyRafId = 0
+  for (const el of [..._activeWavyProgress]) {
+    if (!el._wavyAnimationActive || el._isOffscreen || el.shape !== 'wavy' || el.type === 'linear') {
+      _activeWavyProgress.delete(el)
+      el._wavyAnimationActive = false
+      el._wavyRafId = 0
+      continue
+    }
+    if (_isDocumentHiddenFor(el)) {
+      _activeWavyProgress.delete(el)
+      el._wavyAnimationActive = false
+      el._wavyRafId = 0
+      _docHiddenProgress.add(el)
+      _ensureVisibilityChangeListener()
+      continue
+    }
+    if (_isHostCssHidden(el)) {
+      _activeWavyProgress.delete(el)
+      el._wavyAnimationActive = false
+      el._wavyRafId = 0
+      _trackCssHiddenProgress(el)
+      continue
+    }
+    el._stepWavyFrame(ts)
+  }
+  if (_activeWavyProgress.size > 0 && typeof requestAnimationFrame !== 'undefined') {
+    _sharedWavyRafId = requestAnimationFrame(_tickWavyProgress)
+    for (const el of _activeWavyProgress) {
+      el._wavyRafId = _sharedWavyRafId
+    }
+  }
+}
+
+function _handleProgressIntersections(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (!target || !_observedVisibilityProgress.has(target)) continue
+    target._hasIoEntry = true
+    target._ioOffscreen = !entry.isIntersecting
+    target._isOffscreen = target._cvSkipped || target._ioOffscreen
+    if (target._isOffscreen) {
+      _untrackHiddenProgress(target)
+      target._updateWavyAnimationState()
+    } else if (entry.isVisible === false && _isHostCssHidden(target)) {
+      target._stopWavyAnimation()
+      if (target.indeterminate || target.clampedFraction > 0) {
+        _trackCssHiddenProgress(target)
+      }
+    } else {
+      target._updateWavyAnimationState()
+    }
+  }
+}
+
+function _observeProgressVisibility(el) {
+  if (typeof document === 'undefined' || typeof IntersectionObserver === 'undefined') return
+  if (!_sharedIo || _sharedIoCtor !== IntersectionObserver) {
+    let io
+    try {
+      io = new IntersectionObserver(_handleProgressIntersections, {
+        rootMargin: '0px',
+        trackVisibility: true,
+        delay: 100,
+      })
+    } catch {
+      io = new IntersectionObserver(_handleProgressIntersections, {
+        rootMargin: '0px',
+      })
+    }
+    _sharedIo = io
+    _sharedIoCtor = IntersectionObserver
+    _sharedIoSupportsTrackVisibility = Boolean(io.trackVisibility)
+    _observedVisibilityProgress.clear()
+  }
+  if (!_observedVisibilityProgress.has(el)) {
+    _observedVisibilityProgress.add(el)
+    el._hasIoEntry = false
+    _sharedIo.observe(el)
+  }
+  _ensureVisibilityChangeListener()
+}
+
+function _unobserveProgressVisibility(el) {
+  if (_observedVisibilityProgress.delete(el) && _sharedIo) {
+    _sharedIo.unobserve(el)
+  }
+  el._hasIoEntry = false
+}
+
+function _handleProgressResizes(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (target && _observedResizeProgress.has(target) && target.type !== 'linear') {
+      target._syncCircularMetrics()
+    }
+  }
+}
+
+function _observeProgressResize(el) {
+  if (typeof ResizeObserver === 'undefined') return
+  if (!_sharedRo || _sharedRoCtor !== ResizeObserver) {
+    _sharedRo = new ResizeObserver(_handleProgressResizes)
+    _sharedRoCtor = ResizeObserver
+    _observedResizeProgress.clear()
+  }
+  if (!_observedResizeProgress.has(el)) {
+    _observedResizeProgress.add(el)
+    _sharedRo.observe(el)
+  }
+}
+
+function _unobserveProgressResize(el) {
+  if (_observedResizeProgress.delete(el) && _sharedRo) {
+    _sharedRo.unobserve(el)
+  }
+}
+
 /**
  * Material Design 3 Progress Indicator (`<md-progress>`).
  *
@@ -880,8 +1186,9 @@ export class Progress extends LitElement {
     this._wavyTrackEl = null
     this._customTrackAnim = null
     this._customTrackKey = ''
-    this._resizeObserver = null
-    this._intersectionObserver = null
+    this._connected = false
+    this._hasIoEntry = false
+    this._listeningContentVisibility = false
     this._cvSkipped = false
     this._ioOffscreen = false
     this._isOffscreen = false
@@ -906,11 +1213,20 @@ export class Progress extends LitElement {
     return Math.max(0, Math.min(1, this.buffer / this.max))
   }
 
+  _primeInitialOffscreenState() {
+    if (this.shape === 'wavy' && this.type !== 'linear' && !this._hasIoEntry && _isInitiallyOutsideViewport(this)) {
+      this._ioOffscreen = true
+      this._isOffscreen = true
+    }
+  }
+
   connectedCallback() {
+    this._connected = true
     super.connectedCallback()
     this._setupResizeObserver()
-    this._setupVisibilityObserver()
+    this._syncVisibilityObserver()
     if (this.hasUpdated) {
+      this._primeInitialOffscreenState()
       this._syncCircularMetrics()
       this._updateWavyAnimationState()
       this._syncCustomCircularTrackAnimation()
@@ -918,6 +1234,7 @@ export class Progress extends LitElement {
   }
 
   firstUpdated() {
+    this._primeInitialOffscreenState()
     this._syncCircularMetrics()
     this._updateWavyAnimationState()
     this._syncCustomCircularTrackAnimation()
@@ -928,6 +1245,8 @@ export class Progress extends LitElement {
       this._wavyPathEl = null
       this._wavyTrackEl = null
       this._setupResizeObserver()
+      this._syncVisibilityObserver()
+      this._primeInitialOffscreenState()
       this._syncCircularMetrics()
       this._updateWavyAnimationState()
     } else if (changedProperties.has('value') || changedProperties.has('max')) {
@@ -937,39 +1256,44 @@ export class Progress extends LitElement {
   }
 
   disconnectedCallback() {
+    this._connected = false
     super.disconnectedCallback()
     this._stopWavyAnimation()
+    _untrackHiddenProgress(this)
     this._stopCustomCircularTrackAnimation()
     this._teardownResizeObserver()
     this._teardownVisibilityObserver()
+    _maybeRemoveVisibilityChangeListener()
+  }
+
+  _needsVisibilityObserver() {
+    return _isConnectedHost(this) && this.shape === 'wavy' && this.type !== 'linear'
+  }
+
+  _syncVisibilityObserver() {
+    if (this._needsVisibilityObserver()) {
+      this._setupVisibilityObserver()
+    } else {
+      this._teardownVisibilityObserver()
+    }
   }
 
   _setupVisibilityObserver() {
-    if (typeof document === 'undefined') return
-    if ('oncontentvisibilityautostatechange' in this) {
+    if (typeof document === 'undefined' || !this._needsVisibilityObserver()) return
+    if ('oncontentvisibilityautostatechange' in this && !this._listeningContentVisibility) {
       this.addEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+      this._listeningContentVisibility = true
     }
-    if (typeof IntersectionObserver !== 'undefined' && !this._intersectionObserver) {
-      this._intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[entries.length - 1]
-          if (!entry) return
-          this._ioOffscreen = !entry.isIntersecting
-          this._isOffscreen = this._cvSkipped || this._ioOffscreen
-          this._updateWavyAnimationState()
-        },
-        { rootMargin: '200px' },
-      )
-      this._intersectionObserver.observe(this)
-    }
+    _observeProgressVisibility(this)
   }
 
   _teardownVisibilityObserver() {
-    this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
-    if (this._intersectionObserver) {
-      this._intersectionObserver.disconnect()
-      this._intersectionObserver = null
+    if (this._listeningContentVisibility) {
+      this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+      this._listeningContentVisibility = false
     }
+    _unobserveProgressVisibility(this)
+    _untrackHiddenProgress(this)
     this._cvSkipped = false
     this._ioOffscreen = false
     this._isOffscreen = false
@@ -1042,24 +1366,15 @@ export class Progress extends LitElement {
   }
 
   _setupResizeObserver() {
-    if (this.type === 'linear') {
+    if (this.type === 'linear' || !_isConnectedHost(this)) {
       this._teardownResizeObserver()
       return
     }
-    if (this._resizeObserver || typeof ResizeObserver === 'undefined') {
-      return
-    }
-    this._resizeObserver = new ResizeObserver(() => {
-      this._syncCircularMetrics()
-    })
-    this._resizeObserver.observe(this)
+    _observeProgressResize(this)
   }
 
   _teardownResizeObserver() {
-    if (this._resizeObserver) {
-      this._resizeObserver.disconnect()
-      this._resizeObserver = null
-    }
+    _unobserveProgressResize(this)
   }
 
   _syncCircularMetrics() {
@@ -1152,50 +1467,73 @@ export class Progress extends LitElement {
 
   _updateWavyAnimationState() {
     if (this._isOffscreen) {
+      _untrackHiddenProgress(this)
       this._stopWavyAnimation()
       return
     }
     if (this.shape === 'wavy' && this.type !== 'linear' && (this.indeterminate || this.clampedFraction > 0)) {
       if (this.indeterminate || this._waveDurationMs > 0) {
+        if (_isDocumentHiddenFor(this)) {
+          this._stopWavyAnimation()
+          _docHiddenProgress.add(this)
+          _ensureVisibilityChangeListener()
+          return
+        }
+        if (_isHostCssHidden(this)) {
+          this._stopWavyAnimation()
+          _trackCssHiddenProgress(this)
+          return
+        }
         this._startWavyAnimation()
       } else {
+        _untrackHiddenProgress(this)
         this._stopWavyAnimation()
         this._wavyPhase = 0
         this._renderWavyCircularFrame(this._prefersReducedMotion())
       }
     } else {
+      _untrackHiddenProgress(this)
       this._stopWavyAnimation()
     }
+  }
+
+  _stepWavyFrame(ts) {
+    if (!this._wavyAnimationActive) return
+    if (this._wavyLastTs === 0) this._wavyLastTs = ts
+    const rawDt = Math.min((ts - this._wavyLastTs) / 1000, 0.1)
+    this._wavyLastTs = ts
+
+    const reduced = this._prefersReducedMotion()
+    const dtSec = Math.max(0, rawDt)
+    const effectiveWaveDurationMs =
+      this._waveDurationMs <= 0 ? 0 : reduced ? Math.max(6000, this._waveDurationMs) : this._waveDurationMs
+
+    if (effectiveWaveDurationMs > 0) {
+      this._wavyPhase = (this._wavyPhase + ((dtSec * 1000) / effectiveWaveDurationMs) * TWO_PI) % TWO_PI
+    }
+    this._wavyElapsedMs = (this._wavyElapsedMs + dtSec * 1000) % CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS
+
+    this._renderWavyCircularFrame(reduced)
   }
 
   _startWavyAnimation() {
     if (this._wavyAnimationActive || typeof requestAnimationFrame === 'undefined') {
       return
     }
+    if (this._isOffscreen || _isDocumentHiddenFor(this) || _isHostCssHidden(this)) {
+      return
+    }
     this._wavyAnimationActive = true
     this._wavyLastTs = 0
-
-    const loop = (ts) => {
-      if (!this._wavyAnimationActive) return
-      if (this._wavyLastTs === 0) this._wavyLastTs = ts
-      const rawDt = Math.min((ts - this._wavyLastTs) / 1000, 0.1)
-      this._wavyLastTs = ts
-
-      const reduced = this._prefersReducedMotion()
-      const dtSec = Math.max(0, rawDt)
-      const effectiveWaveDurationMs =
-        this._waveDurationMs <= 0 ? 0 : reduced ? Math.max(6000, this._waveDurationMs) : this._waveDurationMs
-
-      if (effectiveWaveDurationMs > 0) {
-        this._wavyPhase = (this._wavyPhase + ((dtSec * 1000) / effectiveWaveDurationMs) * TWO_PI) % TWO_PI
-      }
-      this._wavyElapsedMs = (this._wavyElapsedMs + dtSec * 1000) % CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS
-
-      this._renderWavyCircularFrame(reduced)
-      this._wavyRafId = requestAnimationFrame(loop)
+    _untrackHiddenProgress(this)
+    if (_isConnectedHost(this)) {
+      _ensureVisibilityChangeListener()
     }
-
-    this._wavyRafId = requestAnimationFrame(loop)
+    _activeWavyProgress.add(this)
+    if (!_sharedWavyRafId) {
+      _sharedWavyRafId = requestAnimationFrame(_tickWavyProgress)
+    }
+    this._wavyRafId = _sharedWavyRafId
   }
 
   _renderWavyCircularFrame(reduced = false) {
@@ -1250,10 +1588,15 @@ export class Progress extends LitElement {
   }
 
   _stopWavyAnimation() {
+    const wasActive = _activeWavyProgress.delete(this)
+    const hadRaf = Boolean(this._wavyRafId)
     this._wavyAnimationActive = false
-    if (this._wavyRafId && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(this._wavyRafId)
-      this._wavyRafId = 0
+    this._wavyRafId = 0
+    if ((wasActive || hadRaf) && _activeWavyProgress.size === 0 && _sharedWavyRafId) {
+      if (typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(_sharedWavyRafId)
+      }
+      _sharedWavyRafId = 0
     }
   }
 

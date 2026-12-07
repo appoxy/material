@@ -202,6 +202,310 @@ const _reducedMotionMql =
   typeof window !== 'undefined' ? (window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null) : null
 const _forcedColorsMql = typeof window !== 'undefined' ? (window.matchMedia?.('(forced-colors: active)') ?? null) : null
 
+// --- Module-Level Multiplexed Ticker & Shared Observers ---
+const _activeLoaders = new Set()
+const _docHiddenLoaders = new Set()
+const _cssHiddenLoaders = new Set()
+const _observedVisibilityLoaders = new Set()
+const _observedResizeLoaders = new Set()
+
+let _sharedRafId = 0
+let _cssHiddenWakeTimerId = 0
+let _visibilityDoc = null
+let _sharedIo = null
+let _sharedIoCtor = null
+let _sharedIoSupportsTrackVisibility = false
+let _sharedRo = null
+let _sharedRoCtor = null
+
+function _isConnectedHost(el) {
+  return el.isConnected === true || (el.isConnected === undefined && el._connected === true)
+}
+
+function _isDocumentHiddenFor(el) {
+  if (typeof window === 'undefined' || !_isConnectedHost(el)) return false
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden'
+}
+
+function _isHostCssHidden(el) {
+  if (typeof window === 'undefined' || !_isConnectedHost(el)) return false
+  if (typeof el.checkVisibility === 'function') {
+    return !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+  }
+  if (typeof window.getComputedStyle !== 'function') return false
+  let node = el
+  while (node) {
+    if (node.nodeType === 9) break
+    if (node.nodeType === 11) {
+      node = node.host || null
+      continue
+    }
+    const cs = window.getComputedStyle(node)
+    if (
+      cs &&
+      (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse' ||
+        (cs.opacity !== undefined && cs.opacity !== '' && Number(cs.opacity) === 0))
+    ) {
+      return true
+    }
+    if (node.assignedSlot) {
+      node = node.assignedSlot
+    } else if (node.parentElement) {
+      node = node.parentElement
+    } else {
+      const root = typeof node.getRootNode === 'function' ? node.getRootNode() : null
+      node = root && root !== node ? root.host || null : null
+    }
+  }
+  return false
+}
+
+function _isInitiallyOutsideViewport(el) {
+  if (typeof window === 'undefined' || !_isConnectedHost(el)) return false
+  if (typeof el.getBoundingClientRect !== 'function') return false
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  if (!(vw > 0 && vh > 0)) return false
+  const rect = el.getBoundingClientRect()
+  if (!(rect.width > 0 || rect.height > 0)) return false
+  return rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw
+}
+
+function _ensureVisibilityChangeListener() {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
+  if (_visibilityDoc === document) return
+  if (_visibilityDoc && typeof _visibilityDoc.removeEventListener === 'function') {
+    _visibilityDoc.removeEventListener('visibilitychange', _onDocumentVisibilityChange)
+  }
+  _visibilityDoc = document
+  document.addEventListener('visibilitychange', _onDocumentVisibilityChange)
+}
+
+function _maybeRemoveVisibilityChangeListener() {
+  if (
+    _visibilityDoc &&
+    _observedVisibilityLoaders.size === 0 &&
+    _activeLoaders.size === 0 &&
+    _docHiddenLoaders.size === 0 &&
+    _cssHiddenLoaders.size === 0
+  ) {
+    if (typeof _visibilityDoc.removeEventListener === 'function') {
+      _visibilityDoc.removeEventListener('visibilitychange', _onDocumentVisibilityChange)
+    }
+    _visibilityDoc = null
+  }
+}
+
+function _stopCssHiddenWakeTimer() {
+  if (_cssHiddenWakeTimerId && typeof clearInterval === 'function') {
+    clearInterval(_cssHiddenWakeTimerId)
+  }
+  _cssHiddenWakeTimerId = 0
+}
+
+function _needsCssWakeTimer(loader) {
+  return !(_observedVisibilityLoaders.has(loader) && _sharedIoSupportsTrackVisibility)
+}
+
+function _syncCssHiddenWakeTimer() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    _stopCssHiddenWakeTimer()
+    return
+  }
+  let needsTimer = false
+  for (const loader of _cssHiddenLoaders) {
+    if (_needsCssWakeTimer(loader)) {
+      needsTimer = true
+      break
+    }
+  }
+  if (!needsTimer) {
+    _stopCssHiddenWakeTimer()
+    return
+  }
+  if (!_cssHiddenWakeTimerId && typeof setInterval === 'function') {
+    _cssHiddenWakeTimerId = setInterval(_pollCssHiddenLoaders, 250)
+  }
+}
+
+function _trackCssHiddenLoader(loader) {
+  _cssHiddenLoaders.add(loader)
+  _ensureVisibilityChangeListener()
+  _syncCssHiddenWakeTimer()
+}
+
+function _untrackHiddenLoader(loader) {
+  _docHiddenLoaders.delete(loader)
+  if (_cssHiddenLoaders.delete(loader)) {
+    _syncCssHiddenWakeTimer()
+  }
+}
+
+function _pollCssHiddenLoaders() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    _stopCssHiddenWakeTimer()
+    return
+  }
+  for (const loader of [..._cssHiddenLoaders]) {
+    if (!_isConnectedHost(loader) || loader.paused || loader._isOffscreen) {
+      _cssHiddenLoaders.delete(loader)
+      continue
+    }
+    if (!_isHostCssHidden(loader)) {
+      _cssHiddenLoaders.delete(loader)
+      loader.startAnimation()
+    }
+  }
+  _syncCssHiddenWakeTimer()
+}
+
+function _onDocumentVisibilityChange() {
+  if (typeof document === 'undefined') return
+  if (document.visibilityState === 'hidden') {
+    _stopCssHiddenWakeTimer()
+    for (const loader of [..._activeLoaders]) {
+      if (typeof window !== 'undefined' && _isConnectedHost(loader)) {
+        _docHiddenLoaders.add(loader)
+        loader.stopAnimation()
+      }
+    }
+  } else {
+    for (const loader of [..._docHiddenLoaders]) {
+      _docHiddenLoaders.delete(loader)
+      if (_isConnectedHost(loader) && !loader.paused && !loader._isOffscreen) {
+        loader.startAnimation()
+      }
+    }
+    for (const loader of [..._cssHiddenLoaders]) {
+      if (!_isConnectedHost(loader) || loader.paused || loader._isOffscreen) {
+        _cssHiddenLoaders.delete(loader)
+      } else if (!_isHostCssHidden(loader)) {
+        _cssHiddenLoaders.delete(loader)
+        loader.startAnimation()
+      }
+    }
+    _syncCssHiddenWakeTimer()
+  }
+}
+
+function _tickLoaders(ts) {
+  _sharedRafId = 0
+  const reduced = Boolean(_reducedMotionMql?.matches)
+  for (const loader of [..._activeLoaders]) {
+    if (loader.paused || loader._isOffscreen) {
+      _activeLoaders.delete(loader)
+      loader.rafId = 0
+      continue
+    }
+    if (_isDocumentHiddenFor(loader)) {
+      _activeLoaders.delete(loader)
+      loader.rafId = 0
+      _docHiddenLoaders.add(loader)
+      _ensureVisibilityChangeListener()
+      continue
+    }
+    if (_isHostCssHidden(loader)) {
+      _activeLoaders.delete(loader)
+      loader.rafId = 0
+      _trackCssHiddenLoader(loader)
+      continue
+    }
+    loader._stepFrame(ts, reduced)
+  }
+  if (_activeLoaders.size > 0 && typeof requestAnimationFrame !== 'undefined') {
+    _sharedRafId = requestAnimationFrame(_tickLoaders)
+    for (const loader of _activeLoaders) {
+      loader.rafId = _sharedRafId
+    }
+  }
+}
+
+function _handleLoadingIntersections(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (!target || !_observedVisibilityLoaders.has(target)) continue
+    target._hasIoEntry = true
+    target._ioOffscreen = !entry.isIntersecting
+    target._isOffscreen = target._cvSkipped || target._ioOffscreen
+    if (target._isOffscreen) {
+      _untrackHiddenLoader(target)
+      target.stopAnimation()
+    } else if (entry.isVisible === false && _isHostCssHidden(target)) {
+      target.stopAnimation()
+      if (!target.paused) {
+        _trackCssHiddenLoader(target)
+      }
+    } else if (!target.paused) {
+      target.startAnimation()
+    }
+  }
+}
+
+function _observeLoadingVisibility(loader) {
+  if (typeof document === 'undefined' || typeof IntersectionObserver === 'undefined') return
+  if (!_sharedIo || _sharedIoCtor !== IntersectionObserver) {
+    let io
+    try {
+      io = new IntersectionObserver(_handleLoadingIntersections, {
+        rootMargin: '0px',
+        trackVisibility: true,
+        delay: 100,
+      })
+    } catch {
+      io = new IntersectionObserver(_handleLoadingIntersections, {
+        rootMargin: '0px',
+      })
+    }
+    _sharedIo = io
+    _sharedIoCtor = IntersectionObserver
+    _sharedIoSupportsTrackVisibility = Boolean(io.trackVisibility)
+    _observedVisibilityLoaders.clear()
+  }
+  if (!_observedVisibilityLoaders.has(loader)) {
+    _observedVisibilityLoaders.add(loader)
+    loader._hasIoEntry = false
+    _sharedIo.observe(loader)
+  }
+  _ensureVisibilityChangeListener()
+}
+
+function _unobserveLoadingVisibility(loader) {
+  if (_observedVisibilityLoaders.delete(loader) && _sharedIo) {
+    _sharedIo.unobserve(loader)
+  }
+  loader._hasIoEntry = false
+}
+
+function _handleLoadingResizes(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (target && _observedResizeLoaders.has(target) && target._explicitSize == null) {
+      target._syncCanvasSize()
+    }
+  }
+}
+
+function _observeLoadingResize(loader) {
+  if (typeof ResizeObserver === 'undefined') return
+  if (!_sharedRo || _sharedRoCtor !== ResizeObserver) {
+    _sharedRo = new ResizeObserver(_handleLoadingResizes)
+    _sharedRoCtor = ResizeObserver
+    _observedResizeLoaders.clear()
+  }
+  if (!_observedResizeLoaders.has(loader)) {
+    _observedResizeLoaders.add(loader)
+    _sharedRo.observe(loader)
+  }
+}
+
+function _unobserveLoadingResize(loader) {
+  if (_observedResizeLoaders.delete(loader) && _sharedRo) {
+    _sharedRo.unobserve(loader)
+  }
+}
+
 // --- Animator State Machine ---
 const DURATION_PER_SHAPE_MS = 650
 const CONSTANT_ROTATION_DEG = 50
@@ -365,8 +669,9 @@ export class Loading extends LitElement {
     this.resolvedColor = '#6750a4'
     this.resolvedContainerColor = '#eaddff'
     this.frameCount = 0
-    this._resizeObserver = null
-    this._intersectionObserver = null
+    this._connected = false
+    this._listeningContentVisibility = false
+    this._hasIoEntry = false
     this._cvSkipped = false
     this._ioOffscreen = false
     this._isOffscreen = false
@@ -374,6 +679,7 @@ export class Loading extends LitElement {
       this._cvSkipped = Boolean(e.skipped)
       this._isOffscreen = this._cvSkipped || this._ioOffscreen
       if (this._isOffscreen) {
+        _untrackHiddenLoader(this)
         this.stopAnimation()
       } else if (!this.paused) {
         this.startAnimation()
@@ -389,6 +695,7 @@ export class Loading extends LitElement {
     const old = this.size
     const parsed = value === null || value === undefined || value === '' ? null : Number(value)
     this._explicitSize = Number.isFinite(parsed) && parsed > 0 ? parsed : null
+    this._syncResizeObserver()
     this.requestUpdate('size', old)
   }
 
@@ -470,73 +777,98 @@ export class Loading extends LitElement {
     }
   }
 
+  _stepFrame(ts, reduced) {
+    this.animator.speed = this.speed * (reduced ? 0.25 : 1)
+    this.animator.paused = this.paused
+    this.animator.update(ts)
+
+    this.frameCount++
+    if (this.frameCount % 60 === 0) {
+      this.updateResolvedColors()
+    }
+
+    this._drawCurrentFrame()
+  }
+
   startAnimation() {
     if (this.paused || this._isOffscreen) return
-    if (this.rafId || typeof requestAnimationFrame === 'undefined') return
+    if (_isDocumentHiddenFor(this)) {
+      _docHiddenLoaders.add(this)
+      _ensureVisibilityChangeListener()
+      return
+    }
+    if (_isHostCssHidden(this)) {
+      _trackCssHiddenLoader(this)
+      return
+    }
+    if (this.rafId || _activeLoaders.has(this) || typeof requestAnimationFrame === 'undefined') return
     const canvas = this.renderRoot?.querySelector('#canvas')
     if (!canvas) return
     if (!this.ctx) {
       this._syncCanvasSize()
     }
     this.animator.lastTs = 0
-
-    const loop = (ts) => {
-      const reduced = Boolean(_reducedMotionMql?.matches)
-      this.animator.speed = this.speed * (reduced ? 0.25 : 1)
-      this.animator.paused = this.paused
-      this.animator.update(ts)
-
-      this.frameCount++
-      if (this.frameCount % 60 === 0) {
-        this.updateResolvedColors()
-      }
-
-      this._drawCurrentFrame()
-      this.rafId = requestAnimationFrame(loop)
+    _untrackHiddenLoader(this)
+    if (_isConnectedHost(this)) {
+      _ensureVisibilityChangeListener()
     }
-    this.rafId = requestAnimationFrame(loop)
+    _activeLoaders.add(this)
+    if (!_sharedRafId) {
+      _sharedRafId = requestAnimationFrame(_tickLoaders)
+    }
+    this.rafId = _sharedRafId
   }
 
   stopAnimation() {
-    if (this.rafId && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(this.rafId)
-      this.rafId = 0
+    const wasActive = _activeLoaders.delete(this)
+    const hadRaf = Boolean(this.rafId)
+    this.rafId = 0
+    if ((wasActive || hadRaf) && _activeLoaders.size === 0 && _sharedRafId) {
+      if (typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(_sharedRafId)
+      }
+      _sharedRafId = 0
+    }
+  }
+
+  _syncResizeObserver() {
+    if (_isConnectedHost(this) && this._explicitSize == null) {
+      _observeLoadingResize(this)
+    } else {
+      _unobserveLoadingResize(this)
+    }
+  }
+
+  _primeInitialOffscreenState() {
+    if (!this._hasIoEntry && _isInitiallyOutsideViewport(this)) {
+      this._ioOffscreen = true
+      this._isOffscreen = true
     }
   }
 
   connectedCallback() {
+    this._connected = true
     super.connectedCallback()
-    if (typeof ResizeObserver !== 'undefined' && !this._resizeObserver) {
-      this._resizeObserver = new ResizeObserver(() => {
-        if (this._explicitSize == null) {
-          this._syncCanvasSize()
+    if (this._explicitSize == null && typeof this.getAttribute === 'function') {
+      const sizeAttr = this.getAttribute('size')
+      if (sizeAttr !== null && sizeAttr !== '') {
+        const parsed = Number(sizeAttr)
+        if (Number.isFinite(parsed) && parsed > 0) {
+          this._explicitSize = parsed
         }
-      })
-      this._resizeObserver.observe(this)
+      }
     }
+    this._syncResizeObserver()
     if (typeof document !== 'undefined') {
-      if ('oncontentvisibilityautostatechange' in this) {
+      if ('oncontentvisibilityautostatechange' in this && !this._listeningContentVisibility) {
         this.addEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+        this._listeningContentVisibility = true
       }
-      if (typeof IntersectionObserver !== 'undefined' && !this._intersectionObserver) {
-        this._intersectionObserver = new IntersectionObserver(
-          (entries) => {
-            const entry = entries[entries.length - 1]
-            if (!entry) return
-            this._ioOffscreen = !entry.isIntersecting
-            this._isOffscreen = this._cvSkipped || this._ioOffscreen
-            if (this._isOffscreen) {
-              this.stopAnimation()
-            } else if (!this.paused) {
-              this.startAnimation()
-            }
-          },
-          { rootMargin: '200px' },
-        )
-        this._intersectionObserver.observe(this)
-      }
+      _observeLoadingVisibility(this)
+      _ensureVisibilityChangeListener()
     }
     if (this.hasUpdated) {
+      this._primeInitialOffscreenState()
       this.updateResolvedColors()
       if (this.paused) {
         this._drawCurrentFrame()
@@ -547,26 +879,27 @@ export class Loading extends LitElement {
   }
 
   disconnectedCallback() {
+    this._connected = false
     super.disconnectedCallback()
     this.stopAnimation()
-    if (this._resizeObserver) {
-      this._resizeObserver.disconnect()
-      this._resizeObserver = null
+    _untrackHiddenLoader(this)
+    _unobserveLoadingResize(this)
+    if (this._listeningContentVisibility) {
+      this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+      this._listeningContentVisibility = false
     }
-    this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
-    if (this._intersectionObserver) {
-      this._intersectionObserver.disconnect()
-      this._intersectionObserver = null
-    }
+    _unobserveLoadingVisibility(this)
     this._cvSkipped = false
     this._ioOffscreen = false
     this._isOffscreen = false
+    _maybeRemoveVisibilityChangeListener()
   }
 
   firstUpdated() {
     if (this._explicitSize != null) {
       this.style.setProperty('--_size', `${this._explicitSize}px`)
     }
+    this._primeInitialOffscreenState()
     this.updateResolvedColors()
     this._syncCanvasSize()
     if (!this.paused) {
@@ -581,6 +914,7 @@ export class Loading extends LitElement {
       this.updateResolvedColors()
     }
     if (changedProperties.has('size')) {
+      this._syncResizeObserver()
       if (this._explicitSize != null) {
         this.style.setProperty('--_size', `${this._explicitSize}px`)
       } else {
@@ -592,6 +926,7 @@ export class Loading extends LitElement {
     }
     if (changedProperties.has('paused')) {
       if (this.paused) {
+        _untrackHiddenLoader(this)
         this.stopAnimation()
         this._drawCurrentFrame()
       } else {
