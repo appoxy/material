@@ -88,6 +88,7 @@ export class FabMenu extends LitElement {
     this._syncingAttr = false
     this._animId = 0
     this._listenerToken = 0
+    this._clickListenerTimer = undefined
 
     this.variant = 'primary'
     this.color = undefined
@@ -217,15 +218,20 @@ export class FabMenu extends LitElement {
     this.detachGlobalListeners()
     const token = ++this._listenerToken
     document.addEventListener('focusin', this.handleDocumentFocusIn)
-    queueMicrotask(() => {
+    this._clickListenerTimer = setTimeout(() => {
+      this._clickListenerTimer = undefined
       if (token !== this._listenerToken || !this._isOpen || !this.isConnected) return
       document.addEventListener('click', this.handleDocumentClick)
-    })
+    }, 0)
   }
 
   detachGlobalListeners() {
     if (isServer || typeof document === 'undefined') return
     this._listenerToken++
+    if (this._clickListenerTimer !== undefined) {
+      clearTimeout(this._clickListenerTimer)
+      this._clickListenerTimer = undefined
+    }
     document.removeEventListener('click', this.handleDocumentClick)
     document.removeEventListener('focusin', this.handleDocumentFocusIn)
   }
@@ -290,7 +296,7 @@ export class FabMenu extends LitElement {
    * @return {Promise<boolean>} Whether the menu opened.
    */
   async show() {
-    if (this.disabled) {
+    if (this.disabled || this.hasAttribute('disabled')) {
       this._syncingAttr = true
       this.removeAttribute('open')
       this._syncingAttr = false
@@ -341,7 +347,6 @@ export class FabMenu extends LitElement {
    */
   async close(reason = '', options = {}) {
     if (!this._isOpen) {
-      this.removeAttribute('data-closing')
       this._syncingAttr = true
       this.removeAttribute('open')
       this._syncingAttr = false

@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
@@ -97,9 +97,24 @@ export async function startServer() {
       return
     }
 
-    const safeRel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.(\/|\\|$))+/, '')
+    let decodedPath
+    try {
+      decodedPath = decodeURIComponent(url.pathname)
+    } catch {
+      res.writeHead(400)
+      res.end('Bad request')
+      return
+    }
+
+    const safeRel = normalize(decodedPath).replace(/^(\.\.(\/|\\|$))+/, '')
     const filePath = resolve(REPO_ROOT, '.' + safeRel)
-    if (!filePath.startsWith(REPO_ROOT) || !existsSync(filePath) || statSync(filePath).isDirectory()) {
+    const relFromRoot = relative(REPO_ROOT, filePath)
+    if (
+      relFromRoot.startsWith('..') ||
+      isAbsolute(relFromRoot) ||
+      !existsSync(filePath) ||
+      statSync(filePath).isDirectory()
+    ) {
       res.writeHead(404)
       res.end('Not found')
       return

@@ -111,7 +111,7 @@ export class FabMenuItem extends LitElement {
   }
 
   handleIconSlotChange(event) {
-    const assigned = event.target?.assignedNodes?.({ flatten: true }) ?? []
+    const assigned = event.target?.assignedNodes?.() ?? []
     this.hasIconSlot = assigned.some(
       (node) => node.nodeType === 1 || (node.nodeType === 3 && node.textContent.trim().length > 0),
     )

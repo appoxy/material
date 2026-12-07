@@ -475,8 +475,18 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
         const detached = document.createElement('md-fab-menu')
         detached.quick = true
         detached.open = true
-        await Promise.resolve()
+        await new Promise((r) => setTimeout(r, 0))
         document.addEventListener = origAdd
+
+        // Declarative open + disabled (open before disabled) stays closed with zero spurious events
+        const odEvents = []
+        fixture.insertAdjacentHTML('beforeend', '<md-fab-menu id="od" open disabled quick></md-fab-menu>')
+        const odMenu = fixture.querySelector('#od')
+        for (const ev of ['open', 'opened', 'close', 'closed']) {
+          odMenu.addEventListener(ev, () => odEvents.push(ev))
+        }
+        await odMenu.updateComplete
+        const openDisabledState = { open: odMenu.open, hasOpenAttr: odMenu.hasAttribute('open'), events: odEvents }
 
         return {
           log,
@@ -491,6 +501,7 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
           disabledOpenResult,
           openAfterDisableWhileOpen,
           detachedAdds,
+          openDisabledState,
         }
       })()`,
     )
@@ -506,6 +517,7 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
     assert.equal(lifecycle.disabledOpenResult, false)
     assert.equal(lifecycle.openAfterDisableWhileOpen, false)
     assert.equal(lifecycle.detachedAdds, 0)
+    assert.deepEqual(lifecycle.openDisabledState, { open: false, hasOpenAttr: false, events: [] })
     assert.deepEqual(lifecycle.log, [
       'open',
       'open',
@@ -575,6 +587,20 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
         await menu.updateComplete
         const openAfterNormal = menu.open
 
+        // Removing a slotted icon when icon prop is also set, then clearing icon prop restores .no-icon
+        fixture.insertAdjacentHTML(
+          'beforeend',
+          '<md-fab-menu-item id="i-dyn" icon="star" label="Dyn"><md-icon slot="icon">bolt</md-icon></md-fab-menu-item>',
+        )
+        const dynItem = fixture.querySelector('#i-dyn')
+        await dynItem.updateComplete
+        dynItem.querySelector('[slot="icon"]').remove()
+        await new Promise((r) => setTimeout(r, 0))
+        dynItem.icon = ''
+        await dynItem.updateComplete
+        const dynNoIcon = dynItem.shadowRoot.querySelector('#item').classList.contains('no-icon')
+        const dynIconEmpty = dynItem.shadowRoot.querySelector('.icon').classList.contains('empty')
+
         return {
           activations,
           openAfterDisabled,
@@ -582,6 +608,8 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
           linkMeta,
           openAfterPreventedLink,
           openAfterNormal,
+          dynNoIcon,
+          dynIconEmpty,
         }
       })()`,
     )
@@ -597,6 +625,8 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
     })
     assert.equal(itemRes.openAfterPreventedLink, true)
     assert.equal(itemRes.openAfterNormal, false)
+    assert.equal(itemRes.dynNoIcon, true)
+    assert.equal(itemRes.dynIconEmpty, true)
     assert.deepEqual(itemRes.activations, [
       { index: 0, value: 'pin', label: 'Pin', keepOpen: true },
       { index: 2, value: 'spec', label: 'Spec Link', keepOpen: false },
@@ -731,10 +761,18 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
 
         // Reopen and click outside -> closes with reason 'outside-click'
         await menu.show()
+        await new Promise((r) => setTimeout(r, 0))
         fixture.querySelector('#outside').click()
         await menu.updateComplete
         const reasonAfterOutside = closeReason
         const closedAfterOutside = !menu.open
+
+        // Prepare an external opener button WITHOUT stopPropagation() for trusted CDP mouse click check
+        const extBtn = document.createElement('button')
+        extBtn.id = 'ext-opener'
+        extBtn.textContent = 'Open'
+        extBtn.addEventListener('click', () => menu.show())
+        fixture.prepend(extBtn)
 
         // RTL check
         fixture.setAttribute('dir', 'rtl')
@@ -742,8 +780,10 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
         await menu.updateComplete
         await menu.show()
         const rtlOriginX = menu.items[0].style.getPropertyValue('--_item-origin-x')
+        await menu.close('reset')
         fixture.removeAttribute('dir')
 
+        const extRect = extBtn.getBoundingClientRect()
         return {
           opensDownwardGap: Math.round(firstItemRect.top - triggerRect.bottom),
           alignedStart: Math.abs(firstItemRect.left - triggerRect.left) <= 1,
@@ -753,9 +793,15 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
           closedAfterOutside,
           reasonAfterOutside,
           rtlOriginX,
+          extPoint: { x: extRect.left + extRect.width / 2, y: extRect.top + extRect.height / 2 },
         }
       })()`,
     )
+
+    // Real trusted click on an external opener without stopPropagation() must not self-close
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...layoutRes.extPoint, button: 'left', clickCount: 1 }, sessionId)
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...layoutRes.extPoint, button: 'left', clickCount: 1 }, sessionId)
+    const openAfterTrustedExternalClick = await cdp.evaluate(sessionId, `document.getElementById('sc').open`)
 
     assert.equal(layoutRes.opensDownwardGap, 8)
     assert.equal(layoutRes.alignedStart, true)
@@ -765,6 +811,7 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
     assert.equal(layoutRes.closedAfterOutside, true)
     assert.equal(layoutRes.reasonAfterOutside, 'outside-click')
     assert.equal(layoutRes.rtlOriginX, 'left')
+    assert.equal(openAfterTrustedExternalClick, true)
     assert.deepEqual(pageErrors, [])
   })
 
@@ -790,7 +837,10 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
           closedReason = e.detail?.reason || ''
         })
         const closePromise = menu.close('animated')
+        // Redundant close() mid-transition must keep data-closing and elevated z-index
+        await menu.close('redundant')
         const closingZIndex = getComputedStyle(menu).zIndex
+        const hasClosingAttr = menu.hasAttribute('data-closing')
         await closePromise
         const closedZIndex = getComputedStyle(menu).zIndex
         const hiddenAfterClose = getComputedStyle(menu.shadowRoot.querySelector('#menu')).display === 'none'
@@ -829,6 +879,7 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
           declarativeOpen,
           staggerIndices,
           closingZIndex,
+          hasClosingAttr,
           closedZIndex,
           hiddenAfterClose,
           openedFired,
@@ -843,6 +894,7 @@ describe('Material 3 Expressive FAB Menu — Live DOM, Specs, Events & Accessibi
     assert.equal(animRes.declarativeOpen, true)
     assert.deepEqual(animRes.staggerIndices, ['2', '1', '0'])
     assert.equal(animRes.closingZIndex, '900')
+    assert.equal(animRes.hasClosingAttr, true)
     assert.equal(animRes.closedZIndex, 'auto')
     assert.equal(animRes.hiddenAfterClose, true)
     assert.equal(animRes.openedFired, true)
