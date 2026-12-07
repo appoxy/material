@@ -2,6 +2,14 @@
 
 See demo for how these look in real life.
 
+## Import
+
+```js
+import 'material/slider/slider.js'
+```
+
+## Usage
+
 ```html
 <md-slider @change="${this.changed}" labeled></md-slider>
 <!-- stepped values -->
