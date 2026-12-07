@@ -5,6 +5,7 @@
  */
 
 import '../internal/elevation/elevation.js'
+import '../internal/focus/focus-ring.js'
 import '../divider/divider.js'
 import '../buttons/icon-button.js'
 import '../icon/icon.js'
@@ -266,23 +267,70 @@ const styles = css`
     pointer-events: none;
   }
 
-  /* Drag Handle (32dp x 4dp pill in 48dp touch target) */
+  .sheet > md-focus-ring {
+    z-index: 2;
+    --md-focus-ring-shape: 0px;
+    border-radius: inherit;
+  }
+
+  /* Drag Handle (32dp x 4dp pill in centered pill button with 48dp touch target) */
   .drag-handle-container {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    height: 48px;
-    min-height: 48px;
+    align-self: center;
+    appearance: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 10px auto;
+    width: 64px;
+    height: 28px;
+    min-height: 28px;
+    border-radius: 9999px;
     flex-shrink: 0;
+    color: inherit;
+    font: inherit;
+    outline: none;
     cursor: grab;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms linear;
+  }
+
+  .drag-handle-container::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(64px, 100%);
+    height: 48px;
+    transform: translate(-50%, -50%);
+  }
+
+  .drag-handle-container md-focus-ring {
+    --md-focus-ring-shape: 9999px;
+  }
+
+  .drag-handle-container:hover {
+    background-color: color-mix(in srgb, var(--_drag-handle-color) 8%, transparent);
+  }
+
+  .drag-handle-container:focus-visible {
+    background-color: color-mix(in srgb, var(--_drag-handle-color) 12%, transparent);
   }
 
   .drag-handle-container:active {
     cursor: grabbing;
+    background-color: color-mix(in srgb, var(--_drag-handle-color) 12%, transparent);
+  }
+
+  .drag-handle-container:hover .drag-handle,
+  .drag-handle-container:focus-visible .drag-handle {
+    opacity: 0.6;
   }
 
   .drag-handle {
@@ -291,6 +339,7 @@ const styles = css`
     border-radius: 2px;
     background-color: var(--_drag-handle-color);
     opacity: 0.4;
+    pointer-events: none;
   }
 
   /* Header (Back button, Headline, Close button) */
@@ -455,9 +504,258 @@ const styles = css`
     width: 100%;
     justify-content: var(--_actions-justify);
   }
+
+  @media (forced-colors: active) {
+    .sheet {
+      outline: 2px solid WindowText;
+    }
+
+    .drag-handle-container:focus-visible {
+      outline: 2px solid ButtonText;
+      outline-offset: 2px;
+    }
+  }
 `
 
 const SIDE_POSITIONS = new Set(['end', 'side', 'start', 'right', 'left'])
+const DRAG_CLICK_SUPPRESS_PX = 6
+const INERT_EXEMPT_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META', 'NOSCRIPT', 'MD-SNACKBAR'])
+const NATIVE_FOCUSABLE_TAGS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'])
+const DEFAULT_MODAL_ROOT = {}
+const MODAL_INERT_STATES = new WeakMap()
+
+function getModalRoot(sheet) {
+  if (sheet.ownerDocument && typeof sheet.ownerDocument === 'object') {
+    return sheet.ownerDocument
+  }
+  const rootNode = typeof sheet.getRootNode === 'function' ? sheet.getRootNode() : null
+  if (rootNode && rootNode !== sheet && typeof rootNode === 'object') {
+    return rootNode
+  }
+  if (typeof document !== 'undefined' && document && typeof document === 'object') {
+    return document
+  }
+  let top = sheet
+  while (top?.parentNode || top?.parentElement) {
+    top = top.parentNode ?? top.parentElement
+  }
+  return top && top !== sheet && typeof top === 'object' ? top : DEFAULT_MODAL_ROOT
+}
+
+function getModalInertState(root) {
+  let state = MODAL_INERT_STATES.get(root)
+  if (!state) {
+    state = { stack: [], managed: new Map() }
+    MODAL_INERT_STATES.set(root, state)
+  }
+  return state
+}
+
+function isExemptFromInert(el) {
+  const tag = typeof el?.tagName === 'string' ? el.tagName.toUpperCase() : ''
+  return INERT_EXEMPT_TAGS.has(tag)
+}
+
+function collectOutsideSiblings(sheet) {
+  const siblings = new Set()
+  const doc = sheet.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
+  const stopBody = doc?.body ?? null
+  const stopDocEl = doc?.documentElement ?? null
+
+  let current = sheet
+  while (current && current !== stopBody && current !== stopDocEl) {
+    const parent = current.parentNode ?? current.parentElement
+    if (!parent) break
+    const children = parent.children
+    if (children) {
+      for (let i = 0; i < children.length; i++) {
+        const sibling = children[i]
+        if (sibling && sibling !== current && !isExemptFromInert(sibling)) {
+          siblings.add(sibling)
+        }
+      }
+    }
+    const isShadow =
+      (typeof ShadowRoot !== 'undefined' && parent instanceof ShadowRoot) ||
+      Boolean(parent.host && parent.nodeType === 11)
+    if (isShadow) {
+      current = parent.host
+    } else if (parent === stopBody || parent === stopDocEl) {
+      break
+    } else {
+      current = parent
+    }
+  }
+  return siblings
+}
+
+function syncModalInert(state) {
+  for (let i = state.stack.length - 1; i >= 0; i--) {
+    const candidate = state.stack[i]
+    if ((!candidate.isOpen && !candidate.isOpening) || !candidate.isModal) {
+      state.stack.splice(i, 1)
+    }
+  }
+
+  const topSheet = state.stack[state.stack.length - 1]
+  const nextInert = topSheet ? collectOutsideSiblings(topSheet) : new Set()
+
+  for (const [el, wasInert] of state.managed.entries()) {
+    if (!nextInert.has(el)) {
+      if (!wasInert) {
+        el.inert = false
+        el.removeAttribute?.('inert')
+      }
+      state.managed.delete(el)
+    }
+  }
+
+  for (const el of nextInert) {
+    if (!state.managed.has(el)) {
+      const wasInert = Boolean(el.inert || el.hasAttribute?.('inert'))
+      state.managed.set(el, wasInert)
+    }
+    el.inert = true
+    el.setAttribute?.('inert', '')
+  }
+}
+
+function activateModalInert(sheet) {
+  const root = getModalRoot(sheet)
+  sheet._modalInertRoot = root
+  const state = getModalInertState(root)
+  const existingIdx = state.stack.indexOf(sheet)
+  if (existingIdx !== -1) {
+    state.stack.splice(existingIdx, 1)
+  }
+  state.stack.push(sheet)
+  syncModalInert(state)
+}
+
+function deactivateModalInert(sheet) {
+  const root = sheet._modalInertRoot ?? getModalRoot(sheet)
+  sheet._modalInertRoot = null
+  const state = MODAL_INERT_STATES.get(root)
+  if (!state) return
+  const idx = state.stack.indexOf(sheet)
+  if (idx !== -1) {
+    state.stack.splice(idx, 1)
+  }
+  syncModalInert(state)
+}
+
+function isTopmostModalSheet(sheet) {
+  const root = sheet._modalInertRoot ?? getModalRoot(sheet)
+  const state = MODAL_INERT_STATES.get(root)
+  if (!state || state.stack.length === 0) return true
+  return state.stack[state.stack.length - 1] === sheet
+}
+
+function getDeepActiveElement(root = typeof document !== 'undefined' ? document : null) {
+  let active = root?.activeElement ?? null
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement
+  }
+  return active
+}
+
+function isNodeDisabledOrHidden(el) {
+  if (!el) return true
+  if (el.hidden === true || el.hasAttribute?.('hidden')) return true
+  if (el.inert === true || el.hasAttribute?.('inert')) return true
+  if (el.getAttribute?.('aria-hidden') === 'true') return true
+  if (el.disabled === true || el.hasAttribute?.('disabled')) return true
+  if (el.style?.display === 'none' || el.style?.visibility === 'hidden') return true
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.getComputedStyle === 'function' &&
+    typeof Element !== 'undefined' &&
+    el instanceof Element
+  ) {
+    const cs = window.getComputedStyle(el)
+    if (cs.display === 'none' || cs.visibility === 'hidden') return true
+  }
+  return false
+}
+
+function getExplicitTabIndex(el) {
+  const raw = el.getAttribute?.('tabindex')
+  if (raw !== null && raw !== undefined && raw !== '') {
+    const parsed = Number(raw)
+    if (!Number.isNaN(parsed)) return parsed
+  }
+  return null
+}
+
+function isElementTabbable(el) {
+  const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : ''
+  if (tag === 'SLOT') return false
+  if (tag === 'INPUT' && (el.type === 'hidden' || el.getAttribute?.('type') === 'hidden')) {
+    return false
+  }
+  const explicit = getExplicitTabIndex(el)
+  if (explicit !== null) {
+    return explicit >= 0
+  }
+  if (typeof el.tabIndex === 'number') {
+    return el.tabIndex >= 0
+  }
+  if (NATIVE_FOCUSABLE_TAGS.has(tag)) {
+    return typeof el.focus === 'function'
+  }
+  if (tag === 'A' || tag === 'AREA') {
+    return Boolean(el.href || el.hasAttribute?.('href')) && typeof el.focus === 'function'
+  }
+  return false
+}
+
+function collectTabbablesFromNode(node, out, seen) {
+  if (!node || seen.has(node) || isNodeDisabledOrHidden(node)) return
+  seen.add(node)
+
+  const tag = typeof node.tagName === 'string' ? node.tagName.toUpperCase() : ''
+  if (tag === 'SLOT' || typeof node.assignedElements === 'function') {
+    const assigned = typeof node.assignedElements === 'function' ? node.assignedElements() : []
+    const slotItems = assigned.length > 0 ? assigned : (node.children ?? [])
+    for (let i = 0; i < slotItems.length; i++) {
+      collectTabbablesFromNode(slotItems[i], out, seen)
+    }
+    return
+  }
+
+  if (node.shadowRoot) {
+    const explicit = getExplicitTabIndex(node)
+    const propNegative =
+      explicit === null &&
+      typeof node.tabIndex === 'number' &&
+      node.tabIndex < 0 &&
+      Boolean(node.hasAttribute?.('tabindex'))
+    if ((explicit !== null && explicit < 0) || propNegative) {
+      return
+    }
+    const before = out.length
+    const shadowChildren = node.shadowRoot.children ?? []
+    for (let i = 0; i < shadowChildren.length; i++) {
+      collectTabbablesFromNode(shadowChildren[i], out, seen)
+    }
+    if (out.length === before && !node.shadowRoot.delegatesFocus && isElementTabbable(node)) {
+      out.push(node)
+    }
+    return
+  }
+
+  if (isElementTabbable(node)) {
+    out.push(node)
+    if (NATIVE_FOCUSABLE_TAGS.has(tag)) {
+      return
+    }
+  }
+
+  const children = node.children ?? []
+  for (let i = 0; i < children.length; i++) {
+    collectTabbablesFromNode(children[i], out, seen)
+  }
+}
 
 /**
  * Material 3 Sheet component supporting both Bottom Sheets and Side Sheets.
@@ -588,6 +886,7 @@ export class Sheet extends LitElement {
     this.hasCloseSlot = false
 
     this.prevActiveElement = null
+    this._modalInertRoot = null
     this._animId = 0
     this._springTimeout = null
 
@@ -599,10 +898,14 @@ export class Sheet extends LitElement {
     this.dragCurrentX = 0
     this.dragCurrentY = 0
     this.dragStartTime = 0
+    this._maxDragDistance = 0
+    this._suppressHandleClick = false
+    this._suppressHandleClickUntil = 0
 
     this.handleKeydown = this.handleKeydown.bind(this)
     this.handleSubmit = this.handleSubmit.bind(this)
     this.handleHandlePointerDown = this.handleHandlePointerDown.bind(this)
+    this.handleHandleClick = this.handleHandleClick.bind(this)
     this.handleHeaderPointerDown = this.handleHeaderPointerDown.bind(this)
     this.handlePointerMove = this.handlePointerMove.bind(this)
     this.handlePointerUp = this.handlePointerUp.bind(this)
@@ -662,6 +965,17 @@ export class Sheet extends LitElement {
     this.cleanupListeners()
   }
 
+  updated(changed) {
+    super.updated(changed)
+    if (this.isOpen && !this.isClosing && (changed.has('modal') || changed.has('type') || changed.has('inline'))) {
+      if (this.isModal) {
+        activateModalInert(this)
+      } else {
+        deactivateModalInert(this)
+      }
+    }
+  }
+
   /**
    * Opens the sheet and fires a cancelable `open` event.
    * After the entrance animation finishes, an `opened` event is fired.
@@ -689,10 +1003,16 @@ export class Sheet extends LitElement {
     await this.updateComplete
     if (animId !== this._animId) return
 
-    if (this.isModal && !isServer) {
+    if (typeof document !== 'undefined') {
       this.prevActiveElement = document.activeElement
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.removeEventListener('keydown', this.handleKeydown)
       window.addEventListener('keydown', this.handleKeydown)
+    }
+    if (this.isModal) {
+      activateModalInert(this)
+      this.focusContent()
     }
 
     if (this.scroller) {
@@ -766,7 +1086,7 @@ export class Sheet extends LitElement {
 
     this.isOpening = false
     this.dispatchEvent(new Event('opened'))
-    if (this.isModal) {
+    if (this.isModal && !this.isFocusInsideSheet()) {
       this.focusContent()
     }
   }
@@ -784,6 +1104,7 @@ export class Sheet extends LitElement {
       this._animId++
       this.isOpening = false
       this.removeAttribute('open')
+      this.cleanupListeners()
       return
     }
     const resolvedReturnValue = returnValue ?? ''
@@ -847,17 +1168,18 @@ export class Sheet extends LitElement {
       scrim.style.opacity = ''
     }
 
+    const shouldRestoreFocus = wasModal || this.isFocusInsideSheet()
     this.isOpen = false
     this.isClosing = false
     this.removeAttribute('open')
     this.cleanupListeners()
 
-    if (wasModal && this.prevActiveElement && typeof this.prevActiveElement.focus === 'function') {
+    if (shouldRestoreFocus && this.prevActiveElement && typeof this.prevActiveElement.focus === 'function') {
       try {
         this.prevActiveElement.focus({ preventScroll: true })
       } catch {}
-      this.prevActiveElement = null
     }
+    this.prevActiveElement = null
 
     this.dispatchEvent(
       new CustomEvent('closed', {
@@ -871,24 +1193,102 @@ export class Sheet extends LitElement {
       clearTimeout(this._springTimeout)
       this._springTimeout = null
     }
-    if (!isServer) {
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       window.removeEventListener('keydown', this.handleKeydown)
     }
+    deactivateModalInert(this)
+  }
+
+  getTabbableElements() {
+    const out = []
+    const seen = new Set()
+    const rootContainer = this.sheet ?? this.renderRoot
+    const shadowChildren = rootContainer?.children ?? []
+    for (let i = 0; i < shadowChildren.length; i++) {
+      collectTabbablesFromNode(shadowChildren[i], out, seen)
+    }
+    // Fallback for test environments where renderRoot does not expose a full shadow DOM tree
+    if (out.length === 0 && this.children) {
+      for (let i = 0; i < this.children.length; i++) {
+        collectTabbablesFromNode(this.children[i], out, seen)
+      }
+    }
+    return out
+  }
+
+  isFocusInsideSheet(active = getDeepActiveElement()) {
+    if (!active) return false
+    const docActive = typeof document !== 'undefined' ? document.activeElement : null
+    if (docActive === this || active === this || active === this.sheet) return true
+    if (typeof this.contains === 'function' && ((docActive && this.contains(docActive)) || this.contains(active))) {
+      return true
+    }
+    if (typeof this.renderRoot?.contains === 'function' && this.renderRoot.contains(active)) {
+      return true
+    }
+    let current = active
+    while (current) {
+      if (current === this || current === this.sheet || current === this.renderRoot) {
+        return true
+      }
+      current = current.parentNode ?? current.parentElement ?? current.host ?? null
+    }
+    return false
+  }
+
+  isEventOrFocusInsideSheet(e) {
+    if (typeof e?.composedPath === 'function') {
+      const path = e.composedPath()
+      if (
+        path.includes(this) ||
+        (this.sheet && path.includes(this.sheet)) ||
+        (this.renderRoot && path.includes(this.renderRoot))
+      ) {
+        return true
+      }
+    }
+    const target = e?.target
+    if (target) {
+      if (target === this || target === this.sheet) return true
+      if (typeof this.contains === 'function' && this.contains(target)) return true
+      if (typeof this.renderRoot?.contains === 'function' && this.renderRoot.contains(target)) return true
+      let current = target
+      while (current) {
+        if (current === this || current === this.sheet || current === this.renderRoot) {
+          return true
+        }
+        current = current.parentNode ?? current.parentElement ?? current.host ?? null
+      }
+    }
+    return this.isFocusInsideSheet()
   }
 
   focusContent() {
-    const autofocusEl = this.querySelector('[autofocus]')
-    if (autofocusEl && typeof autofocusEl.focus === 'function') {
+    const autofocusEl = this.querySelector?.('[autofocus]')
+    if (autofocusEl && !isNodeDisabledOrHidden(autofocusEl) && typeof autofocusEl.focus === 'function') {
       autofocusEl.focus({ preventScroll: true })
       return
     }
-    const closeBtn = this.renderRoot.querySelector('.close-button-wrapper.visible md-icon-button')
-    if (closeBtn && typeof closeBtn.focus === 'function') {
+    const closeBtn =
+      this.renderRoot?.querySelector?.('.close-button-wrapper.visible .close-btn') ??
+      this.renderRoot?.querySelector?.('.close-button-wrapper.visible md-icon-button') ??
+      this.renderRoot?.querySelector?.('.close-btn')
+    if (closeBtn && !isNodeDisabledOrHidden(closeBtn) && typeof closeBtn.focus === 'function') {
       closeBtn.focus({ preventScroll: true })
       return
     }
+    const dragHandle = this.renderRoot?.querySelector?.('.drag-handle-container')
+    if (dragHandle && !isNodeDisabledOrHidden(dragHandle) && typeof dragHandle.focus === 'function') {
+      dragHandle.focus({ preventScroll: true })
+      return
+    }
+    const firstTabbable = this.getTabbableElements()[0]
+    if (firstTabbable && typeof firstTabbable.focus === 'function') {
+      firstTabbable.focus({ preventScroll: true })
+      return
+    }
     const focusable = this.sheet
-    if (focusable) {
+    if (focusable && typeof focusable.focus === 'function') {
       focusable.focus({ preventScroll: true })
     }
   }
@@ -902,11 +1302,56 @@ export class Sheet extends LitElement {
   }
 
   handleKeydown(e) {
-    if (e.defaultPrevented || !this.isOpen || !this.isModal) return
-    if (e.key === 'Escape') {
+    if (e.defaultPrevented || !this.isOpen || this.isClosing || this.inert || this.hasAttribute?.('inert')) return
+
+    if (this.isModal) {
+      if (!isTopmostModalSheet(this)) return
+
+      if (e.key === 'Escape') {
+        const cancelEvent = new Event('cancel', { cancelable: true })
+        this.dispatchEvent(cancelEvent)
+        if (!cancelEvent.defaultPrevented) {
+          e.preventDefault?.()
+          e.stopPropagation?.()
+          this.close('escape')
+        }
+        return
+      }
+
+      if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const tabbables = this.getTabbableElements()
+        if (tabbables.length === 0) {
+          e.preventDefault?.()
+          this.sheet?.focus?.({ preventScroll: true })
+          return
+        }
+
+        const first = tabbables[0]
+        const last = tabbables[tabbables.length - 1]
+        const active = getDeepActiveElement()
+        const inside = this.isFocusInsideSheet(active)
+        const idx = tabbables.indexOf(active)
+
+        if (e.shiftKey) {
+          if (!inside || active === this.sheet || idx === 0 || active === first) {
+            e.preventDefault?.()
+            last.focus({ preventScroll: true })
+          }
+        } else if (!inside || active === this.sheet || idx === tabbables.length - 1 || active === last) {
+          e.preventDefault?.()
+          first.focus({ preventScroll: true })
+        }
+      }
+      return
+    }
+
+    // Standard (non-modal) sheet: dismiss on Escape only when focus is inside the sheet
+    if (e.key === 'Escape' && this.isEventOrFocusInsideSheet(e)) {
       const cancelEvent = new Event('cancel', { cancelable: true })
       this.dispatchEvent(cancelEvent)
       if (!cancelEvent.defaultPrevented) {
+        e.preventDefault?.()
+        e.stopPropagation?.()
         this.close('escape')
       }
     }
@@ -940,6 +1385,19 @@ export class Sheet extends LitElement {
     this.beginPointerTracking(e, false)
   }
 
+  handleHandleClick(e) {
+    if (this._suppressHandleClick && e?.detail !== 0 && performance.now() <= this._suppressHandleClickUntil) {
+      this._suppressHandleClick = false
+      this._suppressHandleClickUntil = 0
+      e?.preventDefault?.()
+      e?.stopPropagation?.()
+      return
+    }
+    this._suppressHandleClick = false
+    this._suppressHandleClickUntil = 0
+    this.close('close')
+  }
+
   // Side sheet header touch-swipe gesture (threshold-gated so buttons/selection work normally)
   handleHeaderPointerDown(e) {
     if (e.pointerType === 'mouse') return
@@ -967,6 +1425,9 @@ export class Sheet extends LitElement {
     this.dragCurrentX = e.clientX
     this.dragCurrentY = e.clientY
     this.dragStartTime = performance.now()
+    this._maxDragDistance = 0
+    this._suppressHandleClick = false
+    this._suppressHandleClickUntil = 0
     this.dragPending = waitThreshold
     this.isDragging = !waitThreshold
 
@@ -995,6 +1456,10 @@ export class Sheet extends LitElement {
     this.dragCurrentY = e.clientY
     const rawDx = this.dragCurrentX - this.dragStartX
     const rawDy = this.dragCurrentY - this.dragStartY
+    const moveDistance = Math.hypot(rawDx, rawDy)
+    if (moveDistance > this._maxDragDistance) {
+      this._maxDragDistance = moveDistance
+    }
     const resolvedSide = this.getResolvedSide()
 
     if (this.dragPending) {
@@ -1056,6 +1521,15 @@ export class Sheet extends LitElement {
 
   async handlePointerUp(e) {
     const wasDragging = this.isDragging
+    const endX = typeof e?.clientX === 'number' ? e.clientX : this.dragCurrentX
+    const endY = typeof e?.clientY === 'number' ? e.clientY : this.dragCurrentY
+    const rawDx = endX - this.dragStartX
+    const rawDy = endY - this.dragStartY
+    const totalMove = Math.max(this._maxDragDistance, Math.hypot(rawDx, rawDy))
+    if (e?.type === 'pointercancel' || totalMove >= DRAG_CLICK_SUPPRESS_PX) {
+      this._suppressHandleClick = true
+      this._suppressHandleClickUntil = performance.now() + 400
+    }
     this.cleanupPointerTarget(e.currentTarget, e.pointerId)
     if (!wasDragging) return
 
@@ -1063,8 +1537,6 @@ export class Sheet extends LitElement {
     if (!sheet) return
 
     const resolvedSide = this.getResolvedSide()
-    const rawDx = this.dragCurrentX - this.dragStartX
-    const rawDy = this.dragCurrentY - this.dragStartY
     const distance =
       resolvedSide === 'bottom'
         ? Math.max(0, rawDy)
@@ -1082,6 +1554,16 @@ export class Sheet extends LitElement {
         await this.close('drag')
         return
       }
+    }
+
+    if (distance === 0) {
+      sheet.style.transition = ''
+      sheet.style.transform = ''
+      if (this.scrim) {
+        this.scrim.style.transition = ''
+        this.scrim.style.opacity = ''
+      }
+      return
     }
 
     // Spring back to open position
@@ -1175,19 +1657,23 @@ export class Sheet extends LitElement {
         aria-label=${ariaLabel || (!hasHeadlineText ? 'Sheet' : nothing)}
         tabindex="-1">
         <md-elevation part="elevation"></md-elevation>
+        <md-focus-ring part="focus-ring" inward></md-focus-ring>
         <div class="surface">
           ${
             showDragHandle
               ? html`
-                  <div
+                  <button
+                    type="button"
                     class="drag-handle-container"
                     part="drag-handle"
+                    aria-label=${this.closeLabel || 'Close sheet'}
                     @pointerdown=${this.handleHandlePointerDown}
-                    aria-hidden="true">
+                    @click=${this.handleHandleClick}>
+                    <md-focus-ring></md-focus-ring>
                     <slot name="drag-handle">
                       <div class="drag-handle"></div>
                     </slot>
-                  </div>
+                  </button>
                 `
               : nothing
           }

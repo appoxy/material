@@ -1,0 +1,671 @@
+/**
+ * @license
+ * Copyright 2026 Material Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+
+// Lit provides server-side HTMLElement stubs, while customElements.define is browser-only.
+globalThis.customElements ??= {
+  registry: new Map(),
+  define(name, ctor) {
+    this.registry.set(name, ctor)
+  },
+  get(name) {
+    return this.registry.get(name)
+  },
+}
+
+const { Sheet } = await import('../sheet/sheet.js')
+const { FocusRing } = await import('../internal/focus/focus-ring.js')
+
+/**
+ * Parses top-level CSS rules from Lit CSSResult styles into selector -> declarations map.
+ * @param {Array<{cssText: string}>} styles
+ * @return {Map<string, Record<string, string>>}
+ */
+function parseTopLevelRules(styles) {
+  const cssText = styles
+    .map((s) => s.cssText)
+    .join('\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+
+  const rules = new Map()
+  const withoutAtRules = cssText.replace(/@media[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+  const ruleRegex = /([^{}]+)\{([^{}]*)\}/g
+
+  for (const match of withoutAtRules.matchAll(ruleRegex)) {
+    const selector = match[1].trim().replace(/\s+/g, ' ')
+    const body = match[2]
+    const decls = rules.get(selector) ?? {}
+    for (const part of body.split(';')) {
+      const colonIdx = part.indexOf(':')
+      if (colonIdx === -1) continue
+      const prop = part.slice(0, colonIdx).trim()
+      const value = part.slice(colonIdx + 1).trim()
+      if (prop) {
+        decls[prop] = value
+      }
+    }
+    rules.set(selector, decls)
+  }
+  return rules
+}
+
+/**
+ * Flatten a Lit TemplateResult (and nested TemplateResults) into an HTML+values preview string.
+ */
+function renderTemplateToString(result) {
+  if (result === null || result === undefined || typeof result === 'symbol') return ''
+  if (typeof result !== 'object') return String(result)
+  if (Array.isArray(result)) return result.map(renderTemplateToString).join('')
+  if (Array.isArray(result.strings)) {
+    let out = ''
+    for (let i = 0; i < result.strings.length; i++) {
+      out += result.strings[i]
+      if (i < result.values.length) {
+        out += renderTemplateToString(result.values[i])
+      }
+    }
+    return out
+  }
+  return ''
+}
+
+function makeMockElement(tagName, opts = {}) {
+  const attrs = new Map(Object.entries(opts.attrs ?? {}))
+  const listeners = new Map()
+  const el = {
+    tagName: tagName.toUpperCase(),
+    inert: Boolean(opts.inert ?? attrs.has('inert')),
+    hidden: Boolean(opts.hidden ?? false),
+    disabled: Boolean(opts.disabled ?? false),
+    tabIndex: opts.tabIndex ?? (['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(tagName.toUpperCase()) ? 0 : -1),
+    style: { ...(opts.style ?? {}) },
+    children: [],
+    parentNode: null,
+    parentElement: null,
+    shadowRoot: opts.shadowRoot ?? null,
+    setAttribute(name, value) {
+      attrs.set(name, String(value))
+      if (name === 'inert') this.inert = true
+    },
+    getAttribute(name) {
+      return attrs.has(name) ? attrs.get(name) : null
+    },
+    hasAttribute(name) {
+      return attrs.has(name)
+    },
+    removeAttribute(name) {
+      attrs.delete(name)
+      if (name === 'inert') this.inert = false
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set())
+      listeners.get(type).add(fn)
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn)
+    },
+    setPointerCapture() {},
+    releasePointerCapture() {},
+    focus() {
+      if (globalThis.document) {
+        globalThis.document.activeElement = this
+      }
+      if (this.parentShadowRoot) {
+        this.parentShadowRoot.activeElement = this
+      }
+    },
+    contains(target) {
+      if (target === this) return true
+      return this.children.some((c) => (typeof c.contains === 'function' ? c.contains(target) : c === target))
+    },
+  }
+  if (opts.children) {
+    for (const child of opts.children) {
+      child.parentNode = el
+      child.parentElement = el
+      el.children.push(child)
+    }
+  }
+  return el
+}
+
+function setupMockDomEnvironment() {
+  const hadDoc = 'document' in globalThis
+  const prevDoc = globalThis.document
+  const hadWin = 'window' in globalThis
+  const prevWin = globalThis.window
+
+  const windowListeners = new Map()
+  const body = makeMockElement('body')
+  const doc = {
+    documentElement: makeMockElement('html', { children: [body] }),
+    body,
+    activeElement: body,
+  }
+  const win = {
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, new Set())
+      windowListeners.get(type).add(fn)
+    },
+    removeEventListener(type, fn) {
+      windowListeners.get(type)?.delete(fn)
+    },
+    dispatchKeydown(eventInit) {
+      let defaultPrevented = false
+      const ev = {
+        key: '',
+        shiftKey: false,
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        get defaultPrevented() {
+          return defaultPrevented
+        },
+        preventDefault() {
+          defaultPrevented = true
+        },
+        stopPropagation() {},
+        ...eventInit,
+      }
+      for (const fn of [...(windowListeners.get('keydown') ?? [])]) {
+        fn(ev)
+      }
+      return ev
+    },
+  }
+
+  globalThis.document = doc
+  globalThis.window = win
+
+  return {
+    doc,
+    body,
+    win,
+    windowListeners,
+    restore() {
+      if (hadDoc) {
+        globalThis.document = prevDoc
+      } else {
+        delete globalThis.document
+      }
+      if (hadWin) {
+        globalThis.window = prevWin
+      } else {
+        delete globalThis.window
+      }
+    },
+  }
+}
+
+function createSheetInstance({
+  position = 'bottom',
+  modal = true,
+  hasDragHandle,
+  hasCloseButton,
+  slottedChildren = [],
+  autofocusEl = null,
+} = {}) {
+  const sheetEl = new Sheet()
+  sheetEl.inert = false
+  sheetEl.quick = true
+  sheetEl.position = position
+  sheetEl.modal = modal
+  if (hasDragHandle !== undefined) sheetEl.hasDragHandle = hasDragHandle
+  if (hasCloseButton !== undefined) sheetEl.hasCloseButton = hasCloseButton
+
+  const attrs = new Map()
+  sheetEl.setAttribute = (k, v) => {
+    attrs.set(k, String(v))
+    if (k === 'inert') sheetEl.inert = true
+  }
+  sheetEl.getAttribute = (k) => (attrs.has(k) ? attrs.get(k) : null)
+  sheetEl.hasAttribute = (k) => attrs.has(k)
+  sheetEl.removeAttribute = (k) => {
+    attrs.delete(k)
+    if (k === 'inert') sheetEl.inert = false
+  }
+
+  Object.defineProperty(sheetEl, 'updateComplete', {
+    configurable: true,
+    get: () => Promise.resolve(true),
+  })
+
+  const dragHandleBtn = sheetEl.hasDragHandle ? makeMockElement('button') : null
+  const closeBtn = sheetEl.hasCloseButton ? makeMockElement('button') : null
+  const defaultSlot = {
+    tagName: 'SLOT',
+    children: [],
+    assignedElements: () => slottedChildren,
+  }
+
+  const surfaceChildren = []
+  if (dragHandleBtn) surfaceChildren.push(dragHandleBtn)
+  if (closeBtn) surfaceChildren.push(closeBtn)
+  surfaceChildren.push(defaultSlot)
+
+  const surface = makeMockElement('div', { children: surfaceChildren })
+  const innerSheet = makeMockElement('div', { attrs: { tabindex: '-1' }, children: [surface] })
+  const scrim = sheetEl.isModal ? makeMockElement('div') : null
+  const scroller = { scrollTop: 25 }
+
+  for (const child of slottedChildren) {
+    child.parentNode = sheetEl
+    child.parentElement = sheetEl
+  }
+  sheetEl.children = slottedChildren
+  sheetEl.contains = (target) => {
+    if (target === sheetEl) return true
+    return slottedChildren.some((c) => (typeof c.contains === 'function' ? c.contains(target) : c === target))
+  }
+  sheetEl.querySelector = (sel) => {
+    if (sel === '[autofocus]') return autofocusEl
+    return null
+  }
+
+  const events = []
+  const listeners = new Map()
+  sheetEl.addEventListener = (type, fn) => {
+    if (!listeners.has(type)) listeners.set(type, new Set())
+    listeners.get(type).add(fn)
+  }
+  sheetEl.removeEventListener = (type, fn) => {
+    listeners.get(type)?.delete(fn)
+  }
+  sheetEl.dispatchEvent = (ev) => {
+    events.push(ev)
+    for (const fn of [...(listeners.get(ev.type) ?? [])]) {
+      fn(ev)
+    }
+    return !ev.defaultPrevented
+  }
+
+  sheetEl.renderRoot = {
+    children: scrim ? [scrim, innerSheet] : [innerSheet],
+    contains(target) {
+      return innerSheet.contains(target) || target === scrim
+    },
+    querySelector(sel) {
+      if (sel === '.sheet') return innerSheet
+      if (sel === '.scrim') return scrim
+      if (sel === '.content-scroller') return scroller
+      if (sel === '.drag-handle-container') return dragHandleBtn
+      if (
+        sel === '.close-btn' ||
+        sel === '.close-button-wrapper.visible .close-btn' ||
+        sel === '.close-button-wrapper.visible md-icon-button'
+      ) {
+        return closeBtn
+      }
+      return null
+    },
+  }
+
+  return { sheetEl, innerSheet, scrim, scroller, dragHandleBtn, closeBtn, events }
+}
+
+describe('md-sheet focus trap, inert management, and drag-handle button', () => {
+  const rules = parseTopLevelRules(Sheet.styles)
+  const rawCss = Sheet.styles.map((s) => s.cssText).join('\n')
+
+  it('registers md-sheet and md-focus-ring custom elements and defines forced-colors and handle button styles', () => {
+    assert.equal(globalThis.customElements.get('md-sheet'), Sheet)
+    assert.equal(globalThis.customElements.get('md-focus-ring'), FocusRing)
+
+    const sheetFocusRing = rules.get('.sheet > md-focus-ring')
+    assert.ok(sheetFocusRing, 'expected .sheet > md-focus-ring rule')
+    assert.equal(sheetFocusRing['border-radius'], 'inherit')
+
+    const handleRule = rules.get('.drag-handle-container')
+    assert.ok(handleRule, 'expected .drag-handle-container button rule')
+    assert.equal(handleRule['appearance'], 'none')
+    assert.equal(handleRule['border'], 'none')
+    assert.equal(handleRule['background'], 'transparent')
+
+    const handleFocusRing = rules.get('.drag-handle-container md-focus-ring')
+    assert.ok(handleFocusRing, 'expected .drag-handle-container md-focus-ring rule')
+    assert.equal(handleFocusRing['--md-focus-ring-shape'], '9999px')
+
+    assert.match(rawCss, /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.sheet\s*\{\s*outline:\s*2px solid WindowText;/)
+  })
+
+  it('renders inward md-focus-ring on .sheet and accessible <button type="button"> for .drag-handle-container', () => {
+    const el = new Sheet()
+    el.headline = 'Modal Bottom Sheet'
+    const markup = renderTemplateToString(el.render())
+
+    assert.match(markup, /<md-focus-ring[^>]*part="focus-ring"[^>]*inward><\/md-focus-ring>/)
+    assert.match(markup, /<button[\s\S]*?type="button"[\s\S]*?class="drag-handle-container"/)
+    assert.doesNotMatch(markup, /class="drag-handle-container"[\s\S]*?aria-hidden="true"/)
+    assert.match(markup, /class="drag-handle-container"[\s\S]*?aria-label=Close/)
+    assert.match(markup, /class="drag-handle-container"[\s\S]*?<md-focus-ring><\/md-focus-ring>/)
+
+    el.closeLabel = ''
+    const fallbackMarkup = renderTemplateToString(el.render())
+    assert.match(fallbackMarkup, /class="drag-handle-container"[\s\S]*?aria-label=Close sheet/)
+
+    el.closeLabel = 'Dismiss filters'
+    const customMarkup = renderTemplateToString(el.render())
+    assert.match(customMarkup, /class="drag-handle-container"[\s\S]*?aria-label=Dismiss filters/)
+  })
+
+  it('marks outside siblings inert on modal open, preserves pre-existing inert state, handles stacked modals, and cleans up on close or disconnect', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const triggerBtn = makeMockElement('button')
+      const mainContent = makeMockElement('main', { children: [triggerBtn] })
+      const preInertAside = makeMockElement('aside', { inert: true, attrs: { inert: '' } })
+      const snackbar = makeMockElement('md-snackbar')
+
+      const { sheetEl: sheet1, dragHandleBtn: handle1 } = createSheetInstance()
+      const { sheetEl: sheet2, dragHandleBtn: handle2 } = createSheetInstance()
+
+      for (const node of [mainContent, preInertAside, snackbar, sheet1, sheet2]) {
+        node.parentNode = env.body
+        node.parentElement = env.body
+        env.body.children.push(node)
+      }
+
+      triggerBtn.focus()
+      assert.equal(env.doc.activeElement, triggerBtn)
+
+      await sheet1.show()
+      assert.equal(sheet1.open, true)
+      assert.equal(mainContent.inert, true)
+      assert.equal(mainContent.hasAttribute('inert'), true)
+      assert.equal(preInertAside.inert, true)
+      assert.equal(snackbar.inert, false, 'md-snackbar stays exempt from sibling inert')
+      assert.equal(sheet1.inert, false)
+      assert.equal(sheet2.inert, true)
+      assert.equal(env.doc.activeElement, handle1)
+
+      // Open stacked second modal sheet: sheet1 becomes inert while sheet2 becomes interactive
+      await sheet2.show()
+      assert.equal(mainContent.inert, true)
+      assert.equal(sheet1.inert, true)
+      assert.equal(sheet2.inert, false)
+      assert.equal(env.doc.activeElement, handle2)
+
+      // Close stacked sheet2: mainContent stays inert because sheet1 is still open, and sheet1 is un-inerted
+      await sheet2.close('done')
+      assert.equal(sheet2.open, false)
+      assert.equal(mainContent.inert, true)
+      assert.equal(sheet1.inert, false)
+      assert.equal(sheet2.inert, true)
+
+      // Close sheet1: mainContent and sheet2 are restored to non-inert, preInertAside stays inert, focus returns to triggerBtn
+      await sheet1.close('done')
+      assert.equal(sheet1.open, false)
+      assert.equal(mainContent.inert, false)
+      assert.equal(mainContent.hasAttribute('inert'), false)
+      assert.equal(sheet2.inert, false)
+      assert.equal(preInertAside.inert, true)
+      assert.equal(preInertAside.hasAttribute('inert'), true)
+      assert.equal(env.doc.activeElement, triggerBtn)
+
+      // Re-open sheet1 and simulate DOM removal (disconnectedCallback) while open
+      await sheet1.show()
+      assert.equal(mainContent.inert, true)
+      sheet1.parentNode = null
+      sheet1.parentElement = null
+      sheet1.disconnectedCallback()
+      assert.equal(mainContent.inert, false)
+      assert.equal(preInertAside.inert, true)
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('wraps Tab and Shift+Tab across shadow and slotted controls including delegatesFocus custom elements', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      // Create a delegatesFocus custom element mock (like md-button) plus disabled/hidden controls to skip
+      const innerCancelBtn = makeMockElement('button')
+      const cancelShadow = {
+        delegatesFocus: true,
+        activeElement: null,
+        children: [innerCancelBtn],
+      }
+      innerCancelBtn.parentShadowRoot = cancelShadow
+      const mdCancel = makeMockElement('md-button', { tabIndex: -1, shadowRoot: cancelShadow })
+
+      const hiddenBtn = makeMockElement('button', { style: { display: 'none' } })
+      const disabledBtn = makeMockElement('button', { disabled: true })
+      const rovingInactiveItem = makeMockElement('md-list-item', {
+        attrs: { tabindex: '-1' },
+        tabIndex: -1,
+        shadowRoot: { delegatesFocus: true, children: [makeMockElement('button')] },
+      })
+      const doneBtn = makeMockElement('button')
+
+      const { sheetEl, dragHandleBtn } = createSheetInstance({
+        slottedChildren: [mdCancel, hiddenBtn, disabledBtn, rovingInactiveItem, doneBtn],
+      })
+      sheetEl.parentNode = env.body
+      sheetEl.parentElement = env.body
+      env.body.children.push(sheetEl)
+
+      await sheetEl.show()
+      assert.deepEqual(sheetEl.getTabbableElements(), [dragHandleBtn, innerCancelBtn, doneBtn])
+      assert.equal(env.doc.activeElement, dragHandleBtn)
+
+      // Shift+Tab from first tabbable (dragHandleBtn) wraps to last tabbable (doneBtn)
+      const shiftTabFromFirst = env.win.dispatchKeydown({ key: 'Tab', shiftKey: true })
+      assert.equal(shiftTabFromFirst.defaultPrevented, true)
+      assert.equal(env.doc.activeElement, doneBtn)
+
+      // Forward Tab from last tabbable (doneBtn) wraps to first tabbable (dragHandleBtn)
+      const tabFromLast = env.win.dispatchKeydown({ key: 'Tab', shiftKey: false })
+      assert.equal(tabFromLast.defaultPrevented, true)
+      assert.equal(env.doc.activeElement, dragHandleBtn)
+
+      // Tab from middle element does not intercept native Tab movement
+      env.doc.activeElement = mdCancel
+      cancelShadow.activeElement = innerCancelBtn
+      const tabFromMiddle = env.win.dispatchKeydown({ key: 'Tab', shiftKey: false })
+      assert.equal(tabFromMiddle.defaultPrevented, false)
+
+      await sheetEl.close()
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('dismisses non-modal standard sheets on Escape when focus is inside without setting sibling inert or trapping Tab', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const outsideBtn = makeMockElement('button')
+      const insideBtn = makeMockElement('button')
+      const { sheetEl } = createSheetInstance({
+        modal: false,
+        slottedChildren: [insideBtn],
+      })
+
+      for (const node of [outsideBtn, sheetEl]) {
+        node.parentNode = env.body
+        node.parentElement = env.body
+        env.body.children.push(node)
+      }
+
+      outsideBtn.focus()
+      await sheetEl.show()
+      assert.equal(sheetEl.open, true)
+      assert.equal(outsideBtn.inert, false, 'standard sheet must not mark outside siblings inert')
+
+      // Escape while focus is outside standard sheet should leave it open
+      env.win.dispatchKeydown({ key: 'Escape', target: outsideBtn })
+      assert.equal(sheetEl.open, true)
+
+      // Tab at last control inside standard sheet must not be trapped
+      insideBtn.focus()
+      const tabEv = env.win.dispatchKeydown({ key: 'Tab', target: insideBtn })
+      assert.equal(tabEv.defaultPrevented, false)
+
+      // Escape while focus is inside standard sheet dismisses it with returnValue 'escape'
+      env.win.dispatchKeydown({ key: 'Escape', target: insideBtn })
+      await Promise.resolve()
+      await Promise.resolve()
+      assert.equal(sheetEl.open, false)
+      assert.equal(sheetEl.returnValue, 'escape')
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('focuses [autofocus], .close-btn, .drag-handle-container, first tabbable child, then .sheet in priority order', () => {
+    const env = setupMockDomEnvironment()
+    try {
+      // 1. [autofocus] wins over close button and drag handle
+      const autoInput = makeMockElement('input')
+      const s1 = createSheetInstance({
+        hasCloseButton: true,
+        hasDragHandle: true,
+        slottedChildren: [autoInput],
+        autofocusEl: autoInput,
+      })
+      s1.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, autoInput)
+
+      // 2. .close-btn wins when no [autofocus]
+      const s2 = createSheetInstance({
+        position: 'end',
+        hasCloseButton: true,
+        hasDragHandle: true,
+      })
+      s2.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, s2.closeBtn)
+
+      // 3. .drag-handle-container wins on bottom sheets without .close-btn
+      const actionBtn = makeMockElement('button')
+      const s3 = createSheetInstance({
+        hasCloseButton: false,
+        hasDragHandle: true,
+        slottedChildren: [actionBtn],
+      })
+      s3.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, s3.dragHandleBtn)
+
+      // 4. First tabbable child wins when neither .close-btn nor .drag-handle-container is shown
+      const firstChildBtn = makeMockElement('button')
+      const s4 = createSheetInstance({
+        hasCloseButton: false,
+        hasDragHandle: false,
+        slottedChildren: [firstChildBtn],
+      })
+      s4.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, firstChildBtn)
+
+      // 5. Fallback to this.sheet when no interactive controls exist
+      const s5 = createSheetInstance({
+        hasCloseButton: false,
+        hasDragHandle: false,
+        slottedChildren: [],
+      })
+      s5.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, s5.innerSheet)
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('dismisses on drag-handle click (< 6px) and suppresses post-drag click after spring-back (>= 6px)', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const { sheetEl, dragHandleBtn } = createSheetInstance()
+      sheetEl.parentNode = env.body
+      sheetEl.parentElement = env.body
+      env.body.children.push(sheetEl)
+
+      await sheetEl.show()
+      assert.equal(sheetEl.open, true)
+
+      // Spring-back drag of 24px (>= 6px, <= 96px) must NOT close and must suppress trailing click
+      sheetEl.handleHandlePointerDown({
+        button: 0,
+        pointerType: 'mouse',
+        pointerId: 1,
+        clientX: 200,
+        clientY: 100,
+        currentTarget: dragHandleBtn,
+      })
+      // Ensure velocity stays below flick threshold by backdating dragStartTime
+      sheetEl.dragStartTime = performance.now() - 500
+      sheetEl.handlePointerMove({
+        pointerId: 1,
+        clientX: 200,
+        clientY: 124,
+        currentTarget: dragHandleBtn,
+      })
+      await sheetEl.handlePointerUp({
+        type: 'pointerup',
+        pointerId: 1,
+        clientX: 200,
+        clientY: 124,
+        currentTarget: dragHandleBtn,
+      })
+      assert.equal(sheetEl.open, true, '24px slow drag springs back without closing')
+
+      let clickPrevented = false
+      sheetEl.handleHandleClick({
+        detail: 1,
+        preventDefault() {
+          clickPrevented = true
+        },
+        stopPropagation() {},
+      })
+      assert.equal(clickPrevented, true, 'post-drag click event must be suppressed')
+      assert.equal(sheetEl.open, true)
+      sheetEl.cleanupListeners()
+
+      // Tap with minor 3px jitter (< 6px) allows click dismissal
+      sheetEl.handleHandlePointerDown({
+        button: 0,
+        pointerType: 'mouse',
+        pointerId: 2,
+        clientX: 200,
+        clientY: 100,
+        currentTarget: dragHandleBtn,
+      })
+      sheetEl.handlePointerMove({
+        pointerId: 2,
+        clientX: 200,
+        clientY: 103,
+        currentTarget: dragHandleBtn,
+      })
+      await sheetEl.handlePointerUp({
+        type: 'pointerup',
+        pointerId: 2,
+        clientX: 200,
+        clientY: 103,
+        currentTarget: dragHandleBtn,
+      })
+      sheetEl.handleHandleClick({
+        detail: 1,
+        preventDefault() {},
+        stopPropagation() {},
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+      assert.equal(sheetEl.open, false)
+      assert.equal(sheetEl.returnValue, 'close')
+
+      // Keyboard click (detail === 0) dismisses cleanly
+      await sheetEl.show()
+      assert.equal(sheetEl.open, true)
+      sheetEl.handleHandleClick({
+        detail: 0,
+        preventDefault() {},
+        stopPropagation() {},
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+      assert.equal(sheetEl.open, false)
+      assert.equal(sheetEl.returnValue, 'close')
+    } finally {
+      env.restore()
+    }
+  })
+})
