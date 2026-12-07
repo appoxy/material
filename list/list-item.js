@@ -129,7 +129,7 @@ export class ListItem extends LitElement {
   }
 
   get isDisabled() {
-    return this.disabled && this.type !== 'link'
+    return this.disabled && (this.type !== 'link' || this.isSelectable)
   }
 
   get isSelectable() {
@@ -150,7 +150,15 @@ export class ListItem extends LitElement {
     const lightHeadline = this.querySelector?.('[slot="headline"]')?.textContent?.trim()
     if (lightHeadline) return lightHeadline
     const defaultNodes = queryAssignedNodes(this, { slot: '' })
-    return defaultNodes
+    const assignedText = defaultNodes
+      .map((node) => node.textContent?.trim())
+      .filter(Boolean)
+      .join(' ')
+    if (assignedText) return assignedText
+    const lightDefaultNodes = Array.from(this.childNodes ?? []).filter(
+      (node) => node.nodeType === 3 || (node.nodeType === 1 && !node.getAttribute?.('slot')),
+    )
+    return lightDefaultNodes
       .map((node) => node.textContent?.trim())
       .filter(Boolean)
       .join(' ')
@@ -184,6 +192,10 @@ export class ListItem extends LitElement {
     this.syncSlottedContent()
   }
 
+  handleBodySlotChange() {
+    this.requestUpdate()
+  }
+
   syncSlottedContent() {
     const startEls = queryAssignedElements(this, { slot: 'start' })
     const endEls = queryAssignedElements(this, { slot: 'end' })
@@ -196,13 +208,13 @@ export class ListItem extends LitElement {
   }
 
   syncSlottedControls(controls) {
+    if (!this.isSelectable) return
     const list =
       controls ??
       findSelectionControls([
         ...queryAssignedElements(this, { slot: 'start' }),
         ...queryAssignedElements(this, { slot: 'end' }),
       ])
-    const manageControl = this.isSelectable
     for (const control of list) {
       const tag = control.tagName?.toLowerCase()
       if (tag === 'md-switch') {
@@ -210,10 +222,8 @@ export class ListItem extends LitElement {
       } else {
         control.checked = Boolean(this.selected)
       }
-      if (manageControl) {
-        control.tabIndex = -1
-        control.setAttribute?.('aria-hidden', 'true')
-      }
+      control.tabIndex = -1
+      control.setAttribute?.('aria-hidden', 'true')
     }
   }
 
@@ -317,8 +327,10 @@ export class ListItem extends LitElement {
                   ? html`<a
                       id="row-action"
                       class="row-action"
-                      href=${this.href}
-                      target=${target}
+                      href=${this.isDisabled ? nothing : this.href}
+                      target=${this.isDisabled ? nothing : target}
+                      tabindex=${this.isDisabled ? -1 : nothing}
+                      aria-disabled=${this.isDisabled ? 'true' : nothing}
                       aria-label=${label}
                       @click=${this.onRowActionClick}
                       @focus=${this.onFocus}></a>`
@@ -443,7 +455,11 @@ export class ListItem extends LitElement {
   }
 
   onRowActionClick(event) {
-    if (this.disabled) return
+    if (this.disabled) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
     if (this.selectionTrigger === 'leading-mode' && this.selectionActive) {
       event.preventDefault()
       event.stopPropagation()
@@ -492,9 +508,9 @@ export class ListItem extends LitElement {
    */
   renderBody() {
     return html`
-      <slot></slot>
+      <slot @slotchange=${this.handleBodySlotChange}></slot>
       <slot name="overline" slot="overline"></slot>
-      <slot name="headline" slot="headline"></slot>
+      <slot name="headline" slot="headline" @slotchange=${this.handleBodySlotChange}></slot>
       <slot name="supporting-text" slot="supporting-text"></slot>
       <slot name="trailing-supporting-text" slot="trailing-supporting-text"></slot>
     `
@@ -655,7 +671,7 @@ export class ListItem extends LitElement {
         border-radius: inherit;
         outline: none;
       }
-      .leading-selectable [slot='end'] {
+      .leading-selectable [slot='end']::slotted(*) {
         position: relative;
         z-index: 2;
       }

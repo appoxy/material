@@ -260,16 +260,122 @@ describe('md-list single- and multi-select', () => {
     assert.equal(a.getAttribute('list-position'), null)
   })
 
-  it('syncs slotted md-checkbox and md-switch controls with item.selected', () => {
-    const checkbox = { tagName: 'MD-CHECKBOX', checked: false, tabIndex: 0, setAttribute() {} }
-    const sw = { tagName: 'MD-SWITCH', selected: false, tabIndex: 0, setAttribute() {} }
+  it('syncs slotted md-checkbox and md-switch controls with item.selected only when selectable', () => {
+    const checkbox = { tagName: 'MD-CHECKBOX', checked: true, tabIndex: 0, setAttribute() {} }
+    const sw = { tagName: 'MD-SWITCH', selected: true, tabIndex: 0, setAttribute() {} }
+    const nonSelectable = createMockListItem('opt', 'Option', { selected: false })
+    nonSelectable.syncSlottedControls([checkbox, sw])
+
+    // Non-selectable list items must not clobber slotted control state or tabIndex
+    assert.equal(checkbox.checked, true)
+    assert.equal(checkbox.tabIndex, 0)
+    assert.equal(sw.selected, true)
+    assert.equal(sw.tabIndex, 0)
+
     const item = createMockListItem('opt', 'Option', { selected: true })
     item.selectionMode = 'multi'
+    checkbox.checked = false
+    sw.selected = false
     item.syncSlottedControls([checkbox, sw])
 
     assert.equal(checkbox.checked, true)
     assert.equal(checkbox.tabIndex, -1)
     assert.equal(sw.selected, true)
     assert.equal(sw.tabIndex, -1)
+  })
+
+  it('restores reflected no-checkmark state on list items when toggled or leaving selection mode', () => {
+    const a = createMockListItem('a', 'Alpha')
+    const b = createMockListItem('b', 'Beta')
+    b.setAttribute('no-checkmark', '')
+    b.noCheckmark = true
+
+    // Simulate Lit reflect: true on ListItem.noCheckmark
+    const syncReflectedAttr = (item) => {
+      if (item.noCheckmark) item.setAttribute('no-checkmark', '')
+      else item.removeAttribute('no-checkmark')
+    }
+
+    const { list } = createMockList([a, b], { selection: 'multi', noCheckmark: true })
+    syncReflectedAttr(a)
+    assert.equal(a.noCheckmark, true)
+    assert.equal(a.hasAttribute('no-checkmark'), true)
+    assert.equal(b.noCheckmark, true)
+
+    // Toggling list.noCheckmark back to false must clear parent-managed item without touching explicit item
+    list.noCheckmark = false
+    list.syncSelectionItems()
+    syncReflectedAttr(a)
+    assert.equal(a.noCheckmark, false)
+    assert.equal(b.noCheckmark, true)
+
+    // Re-enabling then exiting selection mode restores parent-managed item
+    list.noCheckmark = true
+    list.syncSelectionItems()
+    syncReflectedAttr(a)
+    assert.equal(a.noCheckmark, true)
+
+    list.selection = ''
+    list.multiselect = false
+    list.syncSelectionItems()
+    assert.equal(a.noCheckmark, false)
+    assert.equal(b.noCheckmark, true)
+  })
+
+  it('treats disabled links as disabled in selectable lists and blocks row navigation', () => {
+    const link = createMockListItem('l1', 'Link', { type: 'link', href: '/docs', disabled: true })
+    assert.equal(link.isDisabled, false)
+
+    link.selectionMode = 'multi'
+    assert.equal(link.isDisabled, true)
+
+    let prevented = false
+    let stopped = false
+    link.onRowActionClick({
+      preventDefault() {
+        prevented = true
+      },
+      stopPropagation() {
+        stopped = true
+      },
+    })
+    assert.equal(prevented, true)
+    assert.equal(stopped, true)
+  })
+
+  it('refreshes roving tabIndex when selection mode toggles dynamically', () => {
+    const a = createMockListItem('a', 'Alpha')
+    const b = createMockListItem('b', 'Beta', { selected: true })
+    a.tabIndex = -1
+    b.tabIndex = -1
+    const { list } = createMockList([a, b])
+    list.handleSlotChange()
+    assert.equal(a.tabIndex, -1)
+    assert.equal(b.tabIndex, -1)
+
+    // Switching to multi-select activates the selected item for keyboard focus
+    list.selection = 'multi'
+    list.updated(new Map([['selection', '']]))
+    assert.equal(a.tabIndex, -1)
+    assert.equal(b.tabIndex, 0)
+
+    // Turning selection off clears tabIndex on non-interactive type="text" items
+    list.selection = ''
+    list.multiselect = false
+    list.updated(new Map([['selection', 'multi']]))
+    assert.equal(a.tabIndex, -1)
+    assert.equal(b.tabIndex, -1)
+  })
+
+  it('derives headlineText from default-slot light DOM nodes and stacks trailing slotted controls above row-action', () => {
+    const item = createMockListItem('u1', '')
+    item.childNodes = [
+      { nodeType: 1, getAttribute: (n) => (n === 'slot' ? 'start' : null), textContent: 'AV' },
+      { nodeType: 3, textContent: '  Alice Chen  ' },
+    ]
+    assert.equal(item.headlineText, 'Alice Chen')
+
+    const cssText = ListItem.styles.map((s) => s.cssText).join('\n')
+    assert.match(cssText, /\.leading-selectable \[slot='end'\]::slotted\(\*\)/)
   })
 })

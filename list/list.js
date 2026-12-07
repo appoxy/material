@@ -20,6 +20,8 @@ function normalizeTrigger(trigger) {
  * Dispatched when item selection changes.
  */
 export class List extends LitElement {
+  #managedNoCheckmarkItems = new WeakMap()
+
   static properties = {
     selection: { type: String, reflect: true },
     multiselect: { type: Boolean, reflect: true },
@@ -177,15 +179,14 @@ export class List extends LitElement {
 
   updated(changed) {
     super.updated?.(changed)
-    if (
-      changed.has('selection') ||
-      changed.has('multiselect') ||
-      changed.has('selectionTrigger') ||
-      changed.has('noCheckmark') ||
-      changed.has('selectionActive')
-    ) {
+    const selectionChanged =
+      changed.has('selection') || changed.has('multiselect') || changed.has('selectionTrigger')
+    if (selectionChanged || changed.has('noCheckmark') || changed.has('selectionActive')) {
       this.syncListAria()
       this.syncSelectionItems()
+    }
+    if (selectionChanged) {
+      this.syncRovingTabIndex()
     }
     if (changed.has('segmented')) {
       this.syncItemPositions()
@@ -203,14 +204,23 @@ export class List extends LitElement {
     `
   }
 
-  handleSlotChange(event) {
+  handleSlotChange() {
     this.syncListAria()
     this.syncItemPositions()
     this.syncSelectionItems()
-    this.listController.onSlotchange(event)
+    this.syncRovingTabIndex()
+  }
+
+  syncRovingTabIndex() {
+    const items = this.items
+    for (const item of items) {
+      if (!this.listController.isActivatable(item) && item.tabIndex > -1) {
+        item.tabIndex = -1
+      }
+    }
+    this.listController.onSlotchange()
     // Per M3 Lists accessibility, initial focus in a selection listbox lands on the selected item if one exists.
     if (this.selectionMode && this.normalizedTrigger === 'item') {
-      const items = this.items
       const firstSelected = items.find((item) => !item.disabled && item.selected)
       if (firstSelected) {
         for (const item of items) {
@@ -253,9 +263,25 @@ export class List extends LitElement {
       item.selectionMode = mode
       item.selectionTrigger = trigger
       item.selectionActive = active
-      if (!item.hasAttribute?.('no-checkmark')) {
+      const managed = this.#managedNoCheckmarkItems.get(item)
+      if (!mode) {
+        if (managed) {
+          if (managed.setNoCheckmark) {
+            item.noCheckmark = managed.prevNoCheckmark
+          }
+          this.#managedNoCheckmarkItems.delete(item)
+        }
+        continue
+      }
+      const prevNoCheckmark = managed ? managed.prevNoCheckmark : item.noCheckmark
+      const explicitNoCheckmark = managed ? !managed.setNoCheckmark : Boolean(item.hasAttribute?.('no-checkmark'))
+      if (!explicitNoCheckmark) {
         item.noCheckmark = Boolean(this.noCheckmark)
       }
+      this.#managedNoCheckmarkItems.set(item, {
+        prevNoCheckmark,
+        setNoCheckmark: !explicitNoCheckmark,
+      })
     }
   }
 

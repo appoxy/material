@@ -425,13 +425,13 @@ export class MenuItem extends LitElement {
   }
 
   syncSlottedControls(controls) {
+    if (!this.menuItemController.isCheckable) return
     const list =
       controls ??
       findSelectionControls([
         ...queryAssignedElements(this, { slot: 'start' }),
         ...queryAssignedElements(this, { slot: 'end' }),
       ])
-    const isCheckable = this.menuItemController.isCheckable
     for (const control of list) {
       const tag = control.tagName?.toLowerCase()
       if (tag === 'md-switch') {
@@ -439,10 +439,8 @@ export class MenuItem extends LitElement {
       } else {
         control.checked = Boolean(this.selected)
       }
-      if (isCheckable) {
-        control.tabIndex = -1
-        control.setAttribute?.('aria-hidden', 'true')
-      }
+      control.tabIndex = -1
+      control.setAttribute?.('aria-hidden', 'true')
     }
   }
 

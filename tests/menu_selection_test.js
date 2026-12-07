@@ -254,4 +254,65 @@ describe('md-menu single- and multi-select', () => {
       true,
     )
   })
+
+  it('does not overwrite slotted checkbox or switch state on non-checkable menu items', () => {
+    const checkbox = { tagName: 'MD-CHECKBOX', checked: true, tabIndex: 0, setAttribute() {} }
+    const sw = { tagName: 'MD-SWITCH', selected: true, tabIndex: 0, setAttribute() {} }
+    const item = createMockMenuItem('action', 'Toggle', { selected: false })
+    item.syncSlottedControls([checkbox, sw])
+
+    assert.equal(checkbox.checked, true)
+    assert.equal(checkbox.tabIndex, 0)
+    assert.equal(sw.selected, true)
+    assert.equal(sw.tabIndex, 0)
+
+    item.type = 'menuitemcheckbox'
+    item.selected = true
+    checkbox.checked = false
+    sw.selected = false
+    item.syncSlottedControls([checkbox, sw])
+
+    assert.equal(checkbox.checked, true)
+    assert.equal(checkbox.tabIndex, -1)
+    assert.equal(sw.selected, true)
+    assert.equal(sw.tabIndex, -1)
+  })
+
+  it('restores reflected no-checkmark state when toggled on menu or when leaving selection mode', () => {
+    const a = createMockMenuItem('a', 'Alpha')
+    const b = createMockMenuItem('b', 'Beta')
+    b.setAttribute('no-checkmark', '')
+    b.noCheckmark = true
+
+    // Simulate Lit reflect: true on MenuItem.noCheckmark
+    const syncReflectedAttr = (item) => {
+      if (item.noCheckmark) item.setAttribute('no-checkmark', '')
+      else item.removeAttribute('no-checkmark')
+    }
+
+    const { menu } = createMockMenu([a, b], { selection: 'multi', noCheckmark: true })
+    syncReflectedAttr(a)
+    assert.equal(a.noCheckmark, true)
+    assert.equal(a.hasAttribute('no-checkmark'), true)
+    assert.equal(b.noCheckmark, true)
+
+    // Toggling menu.noCheckmark back to false restores parent-managed item without altering explicit item
+    menu.noCheckmark = false
+    menu.syncSelectionItems()
+    syncReflectedAttr(a)
+    assert.equal(a.noCheckmark, false)
+    assert.equal(b.noCheckmark, true)
+
+    // Re-enabling then turning selection off restores parent-managed item
+    menu.noCheckmark = true
+    menu.syncSelectionItems()
+    syncReflectedAttr(a)
+    assert.equal(a.noCheckmark, true)
+
+    menu.selection = ''
+    menu.multiselect = false
+    menu.syncSelectionItems()
+    assert.equal(a.noCheckmark, false)
+    assert.equal(b.noCheckmark, true)
+  })
 })

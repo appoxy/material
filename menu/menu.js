@@ -1216,7 +1216,7 @@ export class Menu extends LitElement {
           if (managed.setKeepOpen && !item.hasAttribute?.('keep-open')) {
             item.keepOpen = managed.prevKeepOpen
           }
-          if (managed.setNoCheckmark && !item.hasAttribute?.('no-checkmark')) {
+          if (managed.setNoCheckmark) {
             item.noCheckmark = managed.prevNoCheckmark
           }
           this.#managedSelectionItems.delete(item)
@@ -1228,7 +1228,7 @@ export class Menu extends LitElement {
       const prevKeepOpen = managed ? managed.prevKeepOpen : item.keepOpen
       const prevNoCheckmark = managed ? managed.prevNoCheckmark : item.noCheckmark
       const explicitKeepOpen = Boolean(item.hasAttribute?.('keep-open'))
-      const explicitNoCheckmark = Boolean(item.hasAttribute?.('no-checkmark'))
+      const explicitNoCheckmark = managed ? !managed.setNoCheckmark : Boolean(item.hasAttribute?.('no-checkmark'))
 
       item.type = nextType
       if (mode === 'multi') {
