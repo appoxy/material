@@ -25,7 +25,6 @@ import { css, html, LitElement, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { literal, html as staticHtml } from 'lit/static-html.js'
 import { MenuItemController } from './controllers/menuItemController.js'
-import { queryAssignedElements, queryAssignedNodes } from '../utils/query.js'
 
 export const menuItemStyles = css`
   :host {
@@ -336,15 +335,13 @@ export class MenuItem extends LitElement {
     return this.renderRoot.querySelector('.list-item')
   }
   get headlineElements() {
-    // return this.renderRoot.querySelectorAll('slot[name="headline"]')
-    return queryAssignedElements(this, { slot: 'headline' })
+    return this.renderRoot?.querySelector('slot[name="headline"]')?.assignedElements() ?? []
   }
   get supportingTextElements() {
-    // return this.renderRoot.querySelectorAll('slot[name="supporting-text"]')
-    return queryAssignedElements(this, { slot: 'supporting-text' })
+    return this.renderRoot?.querySelector('slot[name="supporting-text"]')?.assignedElements() ?? []
   }
   get defaultElements() {
-    return queryAssignedNodes(this, { slot: '' })
+    return this.renderRoot?.querySelector('slot:not([name])')?.assignedNodes() ?? []
   }
 
   render() {
