@@ -68,7 +68,7 @@ Connected Button Group:
 
 ## Floating Action Button - FAB
 
-[Material 3 Floating Action Button](https://m3.material.io/components/floating-action-button/overview)]
+[Material 3 Floating Action Button](https://m3.material.io/components/floating-action-button/overview)
 
 ```html
 <md-fab class="fabBottom" variant="primary" href="#">
