@@ -16,6 +16,7 @@ export { styles as toolbarStyles } from './toolbar-styles.js'
 const FOCUSABLE_TAGS = new Set([
   'MD-ICON-BUTTON',
   'MD-BUTTON',
+  'MD-SPLIT-BUTTON',
   'MD-FAB',
   'MD-CHIP',
   'MD-FILTER-CHIP',
@@ -25,6 +26,10 @@ const FOCUSABLE_TAGS = new Set([
   'MD-SWITCH',
   'MD-CHECKBOX',
   'MD-RADIO',
+  'MD-SELECT',
+  'MD-SLIDER',
+  'MD-TEXT-FIELD',
+  'MD-SEARCH',
   'BUTTON',
   'INPUT',
   'SELECT',
@@ -54,12 +59,15 @@ const NON_TEXT_INPUT_TYPES = new Set([
   'hidden',
   'image',
   'radio',
-  'range',
   'reset',
   'submit',
 ])
 
-function isTextEditableElement(el) {
+const ARROW_KEY_CONSUMING_TAGS = new Set(['TEXTAREA', 'SELECT', 'MD-TEXT-FIELD', 'MD-SEARCH', 'MD-SELECT', 'MD-SLIDER'])
+
+const ARROW_KEY_CONSUMING_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'slider', 'spinbutton'])
+
+function isArrowKeyConsumingElement(el) {
   if (!el) return false
   if (el.isContentEditable === true) return true
   if (el.hasAttribute?.('contenteditable')) {
@@ -67,7 +75,11 @@ function isTextEditableElement(el) {
     if (ce === '' || ce === 'true' || ce === 'plaintext-only') return true
   }
   const tag = (el.tagName || '').toUpperCase()
-  if (tag === 'TEXTAREA' || tag === 'MD-TEXT-FIELD' || tag === 'MD-SEARCH') {
+  if (ARROW_KEY_CONSUMING_TAGS.has(tag)) {
+    return true
+  }
+  const role = (el.getAttribute?.('role') || '').trim().toLowerCase()
+  if (ARROW_KEY_CONSUMING_ROLES.has(role)) {
     return true
   }
   if (tag === 'INPUT') {
@@ -157,6 +169,7 @@ export class Toolbar extends LitElement {
     this._activeIndex = 0
     this._lastScrollTop = 0
     this._currentScrollTarget = null
+    this._childStateObserver = null
 
     this._onScroll = this._handleScroll.bind(this)
     this._handleKeydown = this._handleKeydown.bind(this)
@@ -202,6 +215,7 @@ export class Toolbar extends LitElement {
     super.connectedCallback()
     if (!isServer) {
       this._attachScrollListener()
+      this._observeSlottedItemStates()
       this._syncSlotStates()
       this._syncRovingTabindex()
     }
@@ -210,6 +224,7 @@ export class Toolbar extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback()
     this._detachScrollListener()
+    this._disconnectSlottedItemObserver()
   }
 
   firstUpdated(changedProperties) {
@@ -218,14 +233,67 @@ export class Toolbar extends LitElement {
     this._syncRovingTabindex()
   }
 
+  willUpdate(changedProperties) {
+    super.willUpdate(changedProperties)
+    if (changedProperties.has('scrollBehavior')) {
+      const prevBehavior = changedProperties.get('scrollBehavior')
+      if (prevBehavior === 'hide' && this.scrollBehavior !== 'hide') {
+        this.hiddenBar = false
+      } else if (prevBehavior === 'collapse' && this.scrollBehavior !== 'collapse') {
+        this.collapsed = false
+      }
+    }
+  }
+
   updated(changedProperties) {
     super.updated(changedProperties)
-    if (!isServer && (changedProperties.has('scrollBehavior') || changedProperties.has('scrollTarget'))) {
+    if (
+      typeof window !== 'undefined' &&
+      (changedProperties.has('scrollBehavior') || changedProperties.has('scrollTarget'))
+    ) {
       this._detachScrollListener()
-      this._attachScrollListener()
+      if (this.isConnected) {
+        this._attachScrollListener()
+      }
     }
     if (changedProperties.has('orientation') || changedProperties.has('type') || changedProperties.has('variant')) {
       this._syncRovingTabindex()
+    }
+  }
+
+  _observeSlottedItemStates() {
+    if (typeof MutationObserver !== 'function' || this._childStateObserver) {
+      return
+    }
+    this._childStateObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        const target = m.target
+        if (
+          target &&
+          target !== this &&
+          (target.disabled === true ||
+            target.hasAttribute?.('disabled') ||
+            target.hidden ||
+            target.hasAttribute?.('hidden')) &&
+          target.getAttribute?.('tabindex') === '0'
+        ) {
+          target.tabIndex = -1
+          target.setAttribute?.('tabindex', '-1')
+        }
+      }
+      this._syncRovingTabindex()
+    })
+    this._childStateObserver.observe(this, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'hidden'],
+    })
+  }
+
+  _disconnectSlottedItemObserver() {
+    if (this._childStateObserver) {
+      this._childStateObserver.disconnect()
+      this._childStateObserver = null
     }
   }
 
@@ -391,11 +459,11 @@ export class Toolbar extends LitElement {
   }
 
   _handleKeydown(event) {
-    if (!event || event.altKey || event.ctrlKey || event.metaKey) {
+    if (!event || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
       return
     }
     const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target]
-    if (isTextEditableElement(path[0]) || isTextEditableElement(event.target)) {
+    if (isArrowKeyConsumingElement(path[0]) || isArrowKeyConsumingElement(event.target)) {
       return
     }
     const items = this.getToolbarItems()
@@ -475,26 +543,33 @@ export class Toolbar extends LitElement {
   }
 
   _getScrollTargetElement() {
-    if (isServer || typeof window === 'undefined') {
+    if (typeof window === 'undefined') {
       return null
     }
     if (!this.scrollTarget || this.scrollTarget === 'window') {
       return window
     }
-    const root = this.getRootNode?.()
-    if (root && typeof root.querySelector === 'function') {
-      const el = root.querySelector(this.scrollTarget)
-      if (el) return el
+    if (typeof this.scrollTarget !== 'string') {
+      return typeof this.scrollTarget.addEventListener === 'function' ? this.scrollTarget : window
     }
-    if (typeof document !== 'undefined') {
-      const docEl = document.querySelector(this.scrollTarget)
-      if (docEl) return docEl
+    try {
+      const root = this.getRootNode?.()
+      if (root && typeof root.querySelector === 'function') {
+        const el = root.querySelector(this.scrollTarget)
+        if (el) return el
+      }
+      if (typeof document !== 'undefined') {
+        const docEl = document.querySelector(this.scrollTarget)
+        if (docEl) return docEl
+      }
+    } catch {
+      return window
     }
     return window
   }
 
   _attachScrollListener() {
-    if (isServer || !this.scrollBehavior || this.scrollBehavior === 'none') {
+    if (typeof window === 'undefined' || !this.scrollBehavior || this.scrollBehavior === 'none') {
       return
     }
     const target = this._getScrollTargetElement()

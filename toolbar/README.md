@@ -84,8 +84,10 @@ Per M3 Expressive guidelines, pair a floating toolbar with a standard or medium 
 Attach `scroll-behavior="hide"` (slides off-screen on scroll down) or `scroll-behavior="collapse"` (collapses the floating pill into its paired `slot="fab"` on scroll down and expands on scroll up):
 
 ```html
-<div id="feed-scroller" style="height: 400px; overflow-y: auto; position: relative;">
-  <div style="height: 1200px;">Scrollable content...</div>
+<div style="height: 400px; position: relative; overflow: hidden;">
+  <div id="feed-scroller" style="height: 100%; overflow-y: auto;">
+    <div style="height: 1200px;">Scrollable content...</div>
+  </div>
 
   <md-toolbar
     position="bottom"

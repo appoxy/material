@@ -332,7 +332,7 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
       assert.match(cssText, /--_fab-gap:\s*var\(--md-toolbar-fab-gap,\s*8px\)/)
     })
 
-    it('defines docked full-width bar with 0px corner radius, elevation 2, 16px inline padding, 8px-32px spacing, and safe-area-inset-bottom', () => {
+    it('defines docked full-width bar with 0px corner radius, elevation 2, 16px inline padding, 8px-32px spacing, and scoped safe-area insets', () => {
       assert.match(
         cssText,
         /--_container-shape:\s*var\(--md-toolbar-container-shape,\s*var\(--md-sys-shape-corner-none,\s*0px\)\)/,
@@ -340,7 +340,10 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
       assert.match(cssText, /--_container-elevation:\s*var\(--md-toolbar-container-elevation,\s*2\)/)
       assert.match(cssText, /--_inline-padding:\s*var\(--md-toolbar-inline-padding,\s*16px\)/)
       assert.match(cssText, /clamp\(8px,\s*3vw,\s*32px\)/)
-      assert.match(cssText, /env\(safe-area-inset-bottom,\s*0px\)/)
+      assert.match(cssText, /:host\(\[type='docked'\]\[position='bottom'\]:not\(\[contained\]\)\)/)
+      assert.match(cssText, /--_safe-area-bottom:\s*env\(safe-area-inset-bottom,\s*0px\)/)
+      assert.match(cssText, /:host\(\[type='docked'\]\[position='top'\]:not\(\[contained\]\)\)/)
+      assert.match(cssText, /--_safe-area-top:\s*env\(safe-area-inset-top,\s*0px\)/)
     })
 
     it('maps standard and vibrant color tokens and cascades --md-icon-button-* and --md-button-* properties', () => {
@@ -353,6 +356,8 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
       assert.match(cssText, /--md-sys-color-on-primary-container/)
       assert.match(cssText, /--md-icon-button-icon-color:\s*var\(--_icon-color\)/)
       assert.match(cssText, /--md-icon-button-selected-container-color:\s*var\(--_active-container-color\)/)
+      assert.match(cssText, /::slotted\(md-icon-button\[selected\]:not\(\[disabled\]\)\)/)
+      assert.match(cssText, /::slotted\(md-icon-button\[color='filled'\]\)/)
       assert.match(cssText, /--md-button-container-color:\s*var\(--_filled-container-color\)/)
       assert.match(cssText, /::slotted\(md-button\[color='text'\]\)/)
       assert.match(cssText, /--md-filled-tonal-button-container-color:\s*var\(--_active-container-color\)/)
@@ -530,9 +535,154 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
       assert.equal(evCheckbox.defaultPrevented, true)
       assert.equal(btn.focused, true)
     })
+
+    it('ignores defaultPrevented events and yields arrow keys to range, select, slider, and spinbutton controls', () => {
+      const el = new Toolbar()
+      const b0 = createMockControl('MD-ICON-BUTTON')
+      const rangeInput = createMockControl('INPUT', { type: 'range' })
+      const nativeSelect = createMockControl('SELECT')
+      const mdSelect = createMockControl('MD-SELECT', { role: 'presentation' })
+      const mdSlider = createMockControl('MD-SLIDER', { role: 'presentation' })
+      const mdTextField = createMockControl('MD-TEXT-FIELD', { role: 'presentation' })
+      const mdSplitBtn = createMockControl('MD-SPLIT-BUTTON')
+      const spinbutton = createMockControl('DIV', { role: 'spinbutton', tabindex: '0' })
+      attachMockChildren(el, [b0, rangeInput, nativeSelect, mdSelect, mdSlider, mdTextField, mdSplitBtn, spinbutton])
+
+      // All composite M3 controls are included in roving tabindex items
+      assert.deepEqual(el.getToolbarItems(), [
+        b0,
+        rangeInput,
+        nativeSelect,
+        mdSelect,
+        mdSlider,
+        mdTextField,
+        mdSplitBtn,
+        spinbutton,
+      ])
+
+      // Events already prevented by child controls must not move toolbar focus
+      b0.focus()
+      const preventedEvent = createKeyEvent('ArrowRight', b0)
+      preventedEvent.preventDefault()
+      el._handleKeydown(preventedEvent)
+      assert.equal(b0.focused, true)
+      assert.equal(rangeInput.focused, false)
+
+      // Arrow-key-consuming controls yield ArrowRight/Home/End back to the control
+      for (const ctrl of [rangeInput, nativeSelect, mdSelect, mdSlider, mdTextField, spinbutton]) {
+        ctrl.focus()
+        const ev = createKeyEvent('ArrowRight', ctrl)
+        el._handleKeydown(ev)
+        assert.equal(ev.defaultPrevented, false)
+        assert.equal(ctrl.focused, true)
+      }
+    })
   })
 
   describe('Scroll hide & collapse behavior', () => {
+    it('resets hiddenBar/collapsed when scrollBehavior changes at runtime and handles invalid or element scrollTarget safely', () => {
+      const el = new Toolbar()
+      el.scrollBehavior = 'hide'
+      el.hiddenBar = true
+
+      // Switching from 'hide' to 'none' clears hiddenBar in willUpdate
+      el.scrollBehavior = 'none'
+      el.willUpdate(new Map([['scrollBehavior', 'hide']]))
+      assert.equal(el.hiddenBar, false)
+
+      // Switching from 'collapse' to 'hide' clears collapsed in willUpdate
+      el.scrollBehavior = 'collapse'
+      el.collapsed = true
+      el.scrollBehavior = 'hide'
+      el.willUpdate(new Map([['scrollBehavior', 'collapse']]))
+      assert.equal(el.collapsed, false)
+
+      // Invalid CSS selector in scrollTarget falls back to window without throwing
+      const prevWindow = globalThis.window
+      const prevDocument = globalThis.document
+      const fakeWindow = { addEventListener() {}, removeEventListener() {}, scrollY: 0 }
+      const fakeElementTarget = { addEventListener() {}, removeEventListener() {}, scrollTop: 0 }
+      globalThis.window = fakeWindow
+      globalThis.document = {
+        querySelector(sel) {
+          if (sel === '###invalid') {
+            throw new DOMException('Invalid selector', 'SyntaxError')
+          }
+          return null
+        },
+      }
+      try {
+        el.scrollTarget = '###invalid'
+        assert.equal(el._getScrollTargetElement(), fakeWindow)
+
+        // Programmatic DOM element reference is returned directly
+        el.scrollTarget = fakeElementTarget
+        assert.equal(el._getScrollTargetElement(), fakeElementTarget)
+
+        // Connected update attaches listener to the resolved target
+        el.scrollBehavior = 'hide'
+        Object.defineProperty(el, 'isConnected', { value: true, configurable: true })
+        el.updated(new Map([['scrollBehavior', 'none']]))
+        assert.equal(el._currentScrollTarget, fakeElementTarget)
+
+        // Disconnected update detaches and must not re-attach a scroll listener
+        Object.defineProperty(el, 'isConnected', { value: false, configurable: true })
+        el.updated(new Map([['scrollBehavior', 'collapse']]))
+        assert.equal(el._currentScrollTarget, null)
+      } finally {
+        if (prevWindow === undefined) {
+          delete globalThis.window
+        } else {
+          globalThis.window = prevWindow
+        }
+        if (prevDocument === undefined) {
+          delete globalThis.document
+        } else {
+          globalThis.document = prevDocument
+        }
+      }
+    })
+
+    it('re-syncs roving tabindex when the active slotted item becomes disabled at runtime', () => {
+      const prevMO = globalThis.MutationObserver
+      let observerCallback = null
+      let disconnected = false
+      globalThis.MutationObserver = class MockMutationObserver {
+        constructor(cb) {
+          observerCallback = cb
+        }
+        observe() {}
+        disconnect() {
+          disconnected = true
+        }
+      }
+      try {
+        const el = new Toolbar()
+        const b0 = createMockControl('MD-ICON-BUTTON')
+        const b1 = createMockControl('MD-ICON-BUTTON')
+        attachMockChildren(el, [b0, b1])
+        assert.equal(b0.tabIndex, 0)
+        assert.equal(b1.tabIndex, -1)
+
+        el._observeSlottedItemStates()
+        b0.disabled = true
+        b0.setAttribute('disabled', '')
+        observerCallback([{ target: b0 }])
+
+        assert.equal(b0.tabIndex, -1)
+        assert.equal(b1.tabIndex, 0)
+
+        el._disconnectSlottedItemObserver()
+        assert.equal(disconnected, true)
+      } finally {
+        if (prevMO === undefined) {
+          delete globalThis.MutationObserver
+        } else {
+          globalThis.MutationObserver = prevMO
+        }
+      }
+    })
+
     it('hides on scroll down and reveals on scroll up or top reset when scroll-behavior="hide"', () => {
       const el = new Toolbar()
       el.scrollBehavior = 'hide'

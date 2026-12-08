@@ -56,6 +56,8 @@ export const styles = css`
     --_inline-padding: var(--md-toolbar-inline-padding, 16px);
     --_block-padding: var(--md-toolbar-block-padding, 0px);
     --_item-gap: var(--md-toolbar-item-gap, clamp(8px, 3vw, 32px));
+    --_safe-area-top: 0px;
+    --_safe-area-bottom: 0px;
     display: block;
     width: 100%;
   }
@@ -136,6 +138,11 @@ export const styles = css`
     z-index: var(--_z-index);
   }
 
+  :host([type='docked'][position='bottom']:not([contained])),
+  :host([variant='docked'][position='bottom']:not([contained])) {
+    --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
   :host([type='docked'][position='top']),
   :host([variant='docked'][position='top']) {
     position: var(--_positioning);
@@ -143,6 +150,11 @@ export const styles = css`
     inset-inline: 0;
     width: 100%;
     z-index: var(--_z-index);
+  }
+
+  :host([type='docked'][position='top']:not([contained])),
+  :host([variant='docked'][position='top']:not([contained])) {
+    --_safe-area-top: env(safe-area-inset-top, 0px);
   }
 
   /* Outer wrapper pairs the toolbar surface with an optional adjacent slot="fab" (8px gap) */
@@ -291,16 +303,16 @@ export const styles = css`
     gap: var(--_item-gap);
   }
 
-  /* Docked Toolbar: full-width 64px + safe-area-inset-bottom, 0px radius, 16px inline padding, 8px-32px flexible spacing */
+  /* Docked Toolbar: full-width 64px (+ viewport edge safe-area inset when anchored), 0px radius, 16px inline padding, 8px-32px flexible spacing */
   .toolbar--docked {
     display: flex;
     flex: 1 1 auto;
     width: 100%;
     min-width: 0;
-    min-height: calc(var(--_container-height) + env(safe-area-inset-bottom, 0px));
-    height: calc(var(--_container-height) + env(safe-area-inset-bottom, 0px));
-    padding-top: var(--_block-padding);
-    padding-bottom: calc(var(--_block-padding) + env(safe-area-inset-bottom, 0px));
+    min-height: calc(var(--_container-height) + var(--_safe-area-top, 0px) + var(--_safe-area-bottom, 0px));
+    height: calc(var(--_container-height) + var(--_safe-area-top, 0px) + var(--_safe-area-bottom, 0px));
+    padding-top: calc(var(--_block-padding) + var(--_safe-area-top, 0px));
+    padding-bottom: calc(var(--_block-padding) + var(--_safe-area-bottom, 0px));
     padding-inline-start: max(var(--_inline-padding), env(safe-area-inset-left, 0px));
     padding-inline-end: max(var(--_inline-padding), env(safe-area-inset-right, 0px));
     flex-direction: row;
@@ -347,8 +359,19 @@ export const styles = css`
   }
 
   /* Slotted standard icon buttons receive active container pill styling when selected */
-  .toolbar__section ::slotted(md-icon-button[selected]) {
+  .toolbar__section ::slotted(md-icon-button[selected]:not([disabled])) {
     --_container-color: var(--_active-container-color);
+  }
+
+  /* Slotted filled icon buttons use primary container; restore on-primary icon/state-layer colors */
+  .toolbar__section ::slotted(md-icon-button[color='filled']) {
+    --md-icon-button-container-color: var(--_filled-container-color);
+    --md-icon-button-icon-color: var(--_filled-icon-color);
+    --md-icon-button-hover-icon-color: var(--_filled-icon-color);
+    --md-icon-button-focus-icon-color: var(--_filled-icon-color);
+    --md-icon-button-pressed-icon-color: var(--_filled-icon-color);
+    --md-icon-button-hover-state-layer-color: var(--_filled-icon-color);
+    --md-icon-button-pressed-state-layer-color: var(--_filled-icon-color);
   }
 
   /* Slotted text buttons read --md-button-* tokens; restore toolbar icon/text color so they stay legible */
