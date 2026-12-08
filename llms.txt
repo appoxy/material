@@ -336,8 +336,13 @@ customElements.define('profile-form', ProfileForm)
 - **Import**:
   - `import 'material/list/list.js'`
   - `import 'material/list/list-item.js'`
-- **`<md-list-item>` Props**: `type`: `'text'` (default) | `'button'` | `'link'`; `disabled`: `boolean`; `href`, `target`: `string`.
-- **`<md-list-item>` Slots**: `headline`, `supporting-text`, `trailing-supporting-text`, `overline`, `start` (leading `<md-icon>`, avatar `<img>`, checkbox), `end` (trailing `<md-icon>`, switch, metadata).
+- **`<md-list>` Props, Methods & Events**:
+  - `selection`: `''` (default) | `'single'` | `'multi'` (shorthand `multiselect`: `boolean`)
+  - `selection-trigger` (`selectionTrigger`): `'item'` (default whole-row) | `'leading'` (click leading avatar/slot to select while row keeps primary action) | `'leading-mode'` (avatar click enters selection mode where row taps toggle until cleared)
+  - `segmented`, `selection-required` (`selectionRequired`), `no-checkmark` (`noCheckmark`), `selection-active` (`selectionActive`, reflected): `boolean`
+  - Props/Methods: `value` (`string | string[]`), `selectedItems`, `selectAll()`, `clearSelection()`; fires `change` (`detail: { item, selected, selectedItems, value, selectionActive }`)
+- **`<md-list-item>` Props**: `type`: `'text'` (default) | `'button'` | `'link'`; `selected`, `disabled`, `no-checkmark`: `boolean`; `value`, `href`, `target`: `string`.
+- **`<md-list-item>` Slots**: `headline`, `supporting-text`, `trailing-supporting-text`, `overline`, `start` (leading `<md-icon>`, avatar `<img>`, `<md-checkbox>`, `<md-radio>`), `end` (trailing `<md-icon>`, `<md-switch>`, metadata).
 
 ### 13. Menu (`<md-menu>`, `<md-menu-item>`, `<md-sub-menu>`)
 - **Import**:
@@ -348,17 +353,18 @@ customElements.define('profile-form', ProfileForm)
   - `anchor`: `string` — `id` of anchor element in the same root node (wrap anchor + menu in `position: relative` container, or set `positioning="popover"` / `"fixed"`)
   - `open`, `quick`, `has-overflow` (`hasOverflow`): `boolean`
   - `variant`: `'vertical'` (default M3 Expressive) | `'baseline'`; `color-style` (`colorStyle`): `'standard'` (default) | `'vibrant'`
+  - `selection`: `''` (default action menu) | `'single'` | `'multi'` (shorthand `multiselect`: `boolean`); `selection-required`, `no-checkmark`: `boolean`
   - `positioning`: `'absolute'` (default) | `'fixed'` | `'document'` | `'popover'`
   - `anchor-corner` (`'end-start'`), `menu-corner` (`'start-start'`), `x-offset`, `y-offset`
-- **`<md-menu>` Methods**: `show()`, `close()`
-- **`<md-menu-item>` Props & Slots**: `selected`, `disabled`, `keep-open` (`keepOpen`): `boolean`; `href`, `target`, `type`. Slots: `headline`, `supporting-text`, `trailing-supporting-text`, `start`, `end`.
+- **`<md-menu>` Methods & Events**: `show()`, `close()`, `selectAll()`, `clearSelection()`, `value` (`string | string[]`), `selectedItems`; fires `change` (`detail: { item, selected, selectedItems, value }`).
+- **`<md-menu-item>` Props & Slots**: `selected`, `disabled`, `keep-open` (`keepOpen`), `no-checkmark`: `boolean`; `value`, `href`, `target`, `type` (`'menuitem' | 'menuitemcheckbox' | 'menuitemradio' | 'option' | 'button' | 'link'`). Slots: `headline`, `supporting-text`, `trailing-supporting-text`, `start`, `end`.
 
 ```html
 <div style="position: relative; display: inline-block;">
-  <md-button id="more-btn" onclick="document.getElementById('more-menu').show()">Actions</md-button>
-  <md-menu id="more-menu" anchor="more-btn" positioning="popover">
-    <md-menu-item><md-icon slot="start">edit</md-icon><div slot="headline">Edit</div></md-menu-item>
-    <md-menu-item><md-icon slot="start">delete</md-icon><div slot="headline">Delete</div></md-menu-item>
+  <md-button id="filter-btn" onclick="document.getElementById('filter-menu').show()">Filters</md-button>
+  <md-menu id="filter-menu" anchor="filter-btn" selection="multi" positioning="popover">
+    <md-menu-item value="vegan" selected><div slot="headline">Vegan</div></md-menu-item>
+    <md-menu-item value="gf"><div slot="headline">Gluten-free</div></md-menu-item>
   </md-menu>
 </div>
 ```
