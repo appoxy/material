@@ -1034,4 +1034,77 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
       env.restore()
     }
   })
+
+  it('guards show() against disconnected sheets, exempts closed/modal native <dialog> siblings, and skips unchecked radios in checked groups', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const closedNativeDialog = makeMockElement('dialog')
+      closedNativeDialog.open = false
+      const modalNativeDialog = makeMockElement('dialog', { attrs: { open: '' } })
+      modalNativeDialog.open = true
+      modalNativeDialog.matches = (sel) => sel === ':modal'
+      const nonModalNativeDialog = makeMockElement('dialog', { attrs: { open: '' } })
+      nonModalNativeDialog.open = true
+      nonModalNativeDialog.matches = () => false
+
+      const radio1 = makeMockElement('input', { attrs: { type: 'radio', name: 'plan' }, tabIndex: 0 })
+      radio1.type = 'radio'
+      radio1.name = 'plan'
+      radio1.checked = true
+      const radio2 = makeMockElement('input', { attrs: { type: 'radio', name: 'plan' }, tabIndex: 0 })
+      radio2.type = 'radio'
+      radio2.name = 'plan'
+      radio2.checked = false
+      const mockRoot = {
+        querySelectorAll(sel) {
+          return sel === 'input[type="radio"]:checked' ? [radio1] : []
+        },
+      }
+      radio1.getRootNode = () => mockRoot
+      radio2.getRootNode = () => mockRoot
+
+      const { sheetEl: activeSheet, dragHandleBtn } = createSheetInstance({
+        slottedChildren: [radio1, radio2],
+      })
+      const { sheetEl: detachedSheet } = createSheetInstance()
+      Object.defineProperty(detachedSheet, 'isConnected', { configurable: true, value: false })
+
+      for (const node of [closedNativeDialog, modalNativeDialog, nonModalNativeDialog, activeSheet, detachedSheet]) {
+        node.parentNode = env.body
+        node.parentElement = env.body
+        env.body.children.push(node)
+      }
+
+      await activeSheet.show()
+      assert.equal(closedNativeDialog.inert, false, 'closed native <dialog> stays exempt from inert')
+      assert.equal(modalNativeDialog.inert, false, 'modal native <dialog> stays exempt from inert')
+      assert.equal(nonModalNativeDialog.inert, true, 'non-modal open <dialog> is marked inert')
+
+      // Radio group tabbable check: unchecked radio2 is excluded so Tab from checked radio1 wraps to dragHandleBtn
+      assert.deepEqual(activeSheet.getTabbableElements(), [dragHandleBtn, radio1])
+      radio1.focus()
+      const wrapTab = env.win.dispatchKeydown({ key: 'Tab', shiftKey: false })
+      assert.equal(wrapTab.defaultPrevented, true)
+      assert.equal(env.doc.activeElement, dragHandleBtn)
+
+      // Calling show() on a disconnected sheet must not leak a keydown listener or un-inert background behind activeSheet
+      const listenersBefore = env.windowListeners.get('keydown')?.size ?? 0
+      await detachedSheet.show()
+      assert.equal(
+        env.windowListeners.get('keydown')?.size ?? 0,
+        listenersBefore,
+        'disconnected sheet show() must not register a window keydown listener',
+      )
+      assert.equal(
+        nonModalNativeDialog.inert,
+        true,
+        'disconnected sheet show() must not displace activeSheet or un-inert siblings',
+      )
+
+      await activeSheet.close('done')
+      assert.equal(nonModalNativeDialog.inert, false)
+    } finally {
+      env.restore()
+    }
+  })
 })

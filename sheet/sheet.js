@@ -578,7 +578,14 @@ function getModalInertState(root) {
 
 function isExemptFromInert(el) {
   const tag = typeof el?.tagName === 'string' ? el.tagName.toUpperCase() : ''
-  return INERT_EXEMPT_TAGS.has(tag)
+  if (INERT_EXEMPT_TAGS.has(tag)) return true
+  if (tag === 'DIALOG') {
+    if (!el.open && !el.hasAttribute?.('open')) return true
+    try {
+      if (typeof el.matches === 'function' && el.matches(':modal')) return true
+    } catch {}
+  }
+  return false
 }
 
 function collectShadowSlotSiblings(node, siblings, visitedSlots = new Set()) {
@@ -652,7 +659,7 @@ function collectOutsideSiblings(sheet) {
 function syncModalInert(state) {
   for (let i = state.stack.length - 1; i >= 0; i--) {
     const candidate = state.stack[i]
-    if ((!candidate.isOpen && !candidate.isOpening) || !candidate.isModal) {
+    if ((!candidate.isOpen && !candidate.isOpening) || !candidate.isModal || candidate.isConnected === false) {
       state.stack.splice(i, 1)
     }
   }
@@ -760,8 +767,20 @@ function getExplicitTabIndex(el) {
 function isElementTabbable(el) {
   const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : ''
   if (tag === 'SLOT') return false
-  if (tag === 'INPUT' && (el.type === 'hidden' || el.getAttribute?.('type') === 'hidden')) {
-    return false
+  if (tag === 'INPUT') {
+    const inputType = (el.type || el.getAttribute?.('type') || '').toLowerCase()
+    if (inputType === 'hidden') return false
+    if (inputType === 'radio' && !el.checked && el.name) {
+      const scope = el.form ?? (typeof el.getRootNode === 'function' ? el.getRootNode() : null)
+      if (typeof scope?.querySelectorAll === 'function') {
+        const radios = scope.querySelectorAll('input[type="radio"]:checked')
+        for (let i = 0; i < radios.length; i++) {
+          if (radios[i] !== el && radios[i].name === el.name && (radios[i].form ?? null) === (el.form ?? null)) {
+            return false
+          }
+        }
+      }
+    }
   }
   const explicit = getExplicitTabIndex(el)
   if (explicit !== null) {
@@ -1078,7 +1097,9 @@ export class Sheet extends LitElement {
     const preventOpen = !this.dispatchEvent(new Event('open', { cancelable: true }))
     if (preventOpen) {
       this.isOpening = false
+      this.isOpen = false
       this.removeAttribute('open')
+      this.cleanupListeners()
       return
     }
 
@@ -1090,13 +1111,15 @@ export class Sheet extends LitElement {
     if (typeof document !== 'undefined') {
       this.prevActiveElement = getDeepActiveElement(this.ownerDocument ?? document)
     }
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.removeEventListener('keydown', this.handleKeydown)
-      window.addEventListener('keydown', this.handleKeydown)
-    }
-    if (this.isModal) {
-      activateModalInert(this)
-      this.focusContent()
+    if (this.isConnected !== false) {
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.removeEventListener('keydown', this.handleKeydown)
+        window.addEventListener('keydown', this.handleKeydown)
+      }
+      if (this.isModal) {
+        activateModalInert(this)
+        this.focusContent()
+      }
     }
 
     if (this.scroller) {
@@ -1117,7 +1140,7 @@ export class Sheet extends LitElement {
       }
       this.isOpening = false
       this.dispatchEvent(new Event('opened'))
-      if (this.isModal && !this.isFocusInsideSheet()) {
+      if (this.isConnected !== false && this.isModal && !this.isFocusInsideSheet()) {
         this.focusContent()
       }
       return
@@ -1170,7 +1193,7 @@ export class Sheet extends LitElement {
 
     this.isOpening = false
     this.dispatchEvent(new Event('opened'))
-    if (this.isModal && !this.isFocusInsideSheet()) {
+    if (this.isConnected !== false && this.isModal && !this.isFocusInsideSheet()) {
       this.focusContent()
     }
   }
