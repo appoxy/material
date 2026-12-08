@@ -47,7 +47,6 @@ import { getActiveItem } from '../list/internal/list-navigation-helpers.js'
 import { FocusState, isElementInSubtree, isSelectableKey } from '../menu/controllers/shared.js'
 import { TYPEAHEAD_RECORD } from '../menu/controllers/typeaheadController.js'
 import { DEFAULT_TYPEAHEAD_BUFFER_TIME } from '../menu/menu.js'
-import { queryAssignedElements } from '../utils/query.js'
 import '../internal/field/field.js'
 
 /**
@@ -772,16 +771,13 @@ export class Select extends selectBaseClass {
     return this.renderRoot?.querySelector('.list-item')
   }
   get headlineElements() {
-    // return this.renderRoot?.querySelectorAll('slot[name="headline"]')
-    return queryAssignedElements(this, { slot: 'headline' })
+    return this.renderRoot?.querySelector('slot[name="headline"]')?.assignedElements() ?? []
   }
   get supportingTextElements() {
-    // return this.renderRoot?.querySelectorAll('slot[name="supporting-text"]')
-    return queryAssignedElements(this, { slot: 'supporting-text' })
+    return this.renderRoot?.querySelector('slot[name="supporting-text"]')?.assignedElements() ?? []
   }
   get defaultElements() {
-    // return this.renderRoot?.querySelector('slot').assignedElements({ flatten: true })
-    return queryAssignedElements(this, { flatten: true })
+    return this.renderRoot?.querySelector('slot:not([name])')?.assignedElements({ flatten: true }) ?? []
   }
 
   get field() {
@@ -794,11 +790,10 @@ export class Select extends selectBaseClass {
     return this.renderRoot?.querySelector('#label')
   }
   get leadingIcons() {
-    // return this.renderRoot?.querySelector('slot[name="leading-icon"]').assignedElements({ flatten: true })
-    return queryAssignedElements(this, { slot: 'leading-icon', flatten: true })
+    return this.renderRoot?.querySelector('slot[name="leading-icon"]')?.assignedElements({ flatten: true }) ?? []
   }
   get trailingIcons() {
-    return queryAssignedElements(this, { slot: 'trailing-icon', flatten: true })
+    return this.renderRoot?.querySelector('slot[name="trailing-icon"]')?.assignedElements({ flatten: true }) ?? []
   }
 
   static styles = [

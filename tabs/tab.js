@@ -10,7 +10,6 @@ import '../internal/ripple/ripple.js'
 import { html, isServer, LitElement, nothing, css } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { EASING } from '../internal/motion/animation.js'
-import { queryAssignedElements, queryAssignedNodes } from '../utils/query.js'
 /**
  * Symbol for tabs to use to animate their indicators based off another tab's
  * indicator.
@@ -280,15 +279,15 @@ export class Tab extends LitElement {
   }
 
   get assignedIcons() {
-    return queryAssignedElements(this, { flatten: true, slot: 'icon' })
+    return this.renderRoot?.querySelector('slot[name="icon"]')?.assignedElements({ flatten: true }) ?? []
   }
 
   get assignedBadges() {
-    return queryAssignedElements(this, { flatten: true, slot: 'badge' })
+    return this.renderRoot?.querySelector('slot[name="badge"]')?.assignedElements({ flatten: true }) ?? []
   }
 
   get assignedDefaultNodes() {
-    return queryAssignedNodes(this, { flatten: true })
+    return this.renderRoot?.querySelector('slot:not([name])')?.assignedNodes({ flatten: true }) ?? []
   }
 
   static styles = [
