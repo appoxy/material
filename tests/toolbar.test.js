@@ -344,8 +344,9 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
       assert.match(cssText, /--_safe-area-bottom:\s*env\(safe-area-inset-bottom,\s*0px\)/)
       assert.match(cssText, /:host\(\[position='top'\]:not\(\[contained\]\)\)/)
       assert.match(cssText, /--_safe-area-top:\s*env\(safe-area-inset-top,\s*0px\)/)
-      assert.match(cssText, /--_safe-area-left:\s*env\(safe-area-inset-left,\s*0px\)/)
-      assert.match(cssText, /--_safe-area-right:\s*env\(safe-area-inset-right,\s*0px\)/)
+      assert.match(cssText, /--_safe-area-inline-start:\s*env\(safe-area-inset-left,\s*0px\)/)
+      assert.match(cssText, /--_safe-area-inline-end:\s*env\(safe-area-inset-right,\s*0px\)/)
+      assert.match(cssText, /:host\(\[position='bottom'\]:not\(\[contained\]\):dir\(rtl\)\)/)
     })
 
     it('maps standard and vibrant color tokens and cascades --md-icon-button-* and --md-button-* properties', () => {

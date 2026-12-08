@@ -32,8 +32,8 @@ export const styles = css`
     --_positioning: var(--md-toolbar-positioning, fixed);
     --_safe-area-top: 0px;
     --_safe-area-bottom: 0px;
-    --_safe-area-left: 0px;
-    --_safe-area-right: 0px;
+    --_safe-area-inline-start: 0px;
+    --_safe-area-inline-end: 0px;
 
     display: inline-flex;
     vertical-align: middle;
@@ -84,54 +84,72 @@ export const styles = css`
   /* Viewport safe-area insets apply only to viewport-anchored (non-contained) toolbars */
   :host([position='bottom']:not([contained])) {
     --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
-    --_safe-area-left: env(safe-area-inset-left, 0px);
-    --_safe-area-right: env(safe-area-inset-right, 0px);
+    --_safe-area-inline-start: env(safe-area-inset-left, 0px);
+    --_safe-area-inline-end: env(safe-area-inset-right, 0px);
+  }
+
+  :host([position='bottom']:not([contained]):dir(rtl)) {
+    --_safe-area-inline-start: env(safe-area-inset-right, 0px);
+    --_safe-area-inline-end: env(safe-area-inset-left, 0px);
   }
 
   :host([position='top']:not([contained])) {
     --_safe-area-top: env(safe-area-inset-top, 0px);
-    --_safe-area-left: env(safe-area-inset-left, 0px);
-    --_safe-area-right: env(safe-area-inset-right, 0px);
+    --_safe-area-inline-start: env(safe-area-inset-left, 0px);
+    --_safe-area-inline-end: env(safe-area-inset-right, 0px);
+  }
+
+  :host([position='top']:not([contained]):dir(rtl)) {
+    --_safe-area-inline-start: env(safe-area-inset-right, 0px);
+    --_safe-area-inline-end: env(safe-area-inset-left, 0px);
   }
 
   :host([position='start']:not([contained])) {
     --_safe-area-top: env(safe-area-inset-top, 0px);
     --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
-    --_safe-area-left: env(safe-area-inset-left, 0px);
+    --_safe-area-inline-start: env(safe-area-inset-left, 0px);
+  }
+
+  :host([position='start']:not([contained]):dir(rtl)) {
+    --_safe-area-inline-start: env(safe-area-inset-right, 0px);
   }
 
   :host([position='end']:not([contained])) {
     --_safe-area-top: env(safe-area-inset-top, 0px);
     --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
-    --_safe-area-right: env(safe-area-inset-right, 0px);
+    --_safe-area-inline-end: env(safe-area-inset-right, 0px);
+  }
+
+  :host([position='end']:not([contained]):dir(rtl)) {
+    --_safe-area-inline-end: env(safe-area-inset-left, 0px);
   }
 
   /* Screen-edge positioning for Floating Toolbars (16px screen-edge offset + safe-area insets) */
   :host([position='bottom']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
     inset-block-end: calc(var(--_edge-offset) + var(--_safe-area-bottom));
-    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-left));
-    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-right));
+    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-inline-start));
+    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-inline-end));
     margin-inline: auto;
     width: fit-content;
-    max-width: calc(100% - (var(--_edge-offset) * 2) - var(--_safe-area-left) - var(--_safe-area-right));
+    max-width: calc(100% - (var(--_edge-offset) * 2) - var(--_safe-area-inline-start) - var(--_safe-area-inline-end));
     z-index: var(--_z-index);
   }
 
   :host([position='top']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
     inset-block-start: calc(var(--_edge-offset) + var(--_safe-area-top));
-    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-left));
-    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-right));
+    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-inline-start));
+    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-inline-end));
     margin-inline: auto;
     width: fit-content;
-    max-width: calc(100% - (var(--_edge-offset) * 2) - var(--_safe-area-left) - var(--_safe-area-right));
+    max-width: calc(100% - (var(--_edge-offset) * 2) - var(--_safe-area-inline-start) - var(--_safe-area-inline-end));
     z-index: var(--_z-index);
   }
 
   :host([position='start']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
-    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-left));
+    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-inline-start));
     inset-block-start: calc(var(--_edge-offset) + var(--_safe-area-top));
     inset-block-end: calc(var(--_edge-offset) + var(--_safe-area-bottom));
     margin-block: auto;
@@ -142,7 +160,7 @@ export const styles = css`
 
   :host([position='end']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
-    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-right));
+    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-inline-end));
     inset-block-start: calc(var(--_edge-offset) + var(--_safe-area-top));
     inset-block-end: calc(var(--_edge-offset) + var(--_safe-area-bottom));
     margin-block: auto;
@@ -199,12 +217,12 @@ export const styles = css`
   }
 
   .toolbar-wrapper--docked.has-fab {
-    padding-inline-end: max(16px, var(--_safe-area-right));
+    padding-inline-end: max(16px, var(--_safe-area-inline-end));
   }
 
   .toolbar-wrapper--docked.toolbar-wrapper--fab-start.has-fab {
     padding-inline-end: 0;
-    padding-inline-start: max(16px, var(--_safe-area-left));
+    padding-inline-start: max(16px, var(--_safe-area-inline-start));
   }
 
   /* Main interactive toolbar container */
@@ -326,8 +344,8 @@ export const styles = css`
     height: calc(var(--_container-height) + var(--_safe-area-top, 0px) + var(--_safe-area-bottom, 0px));
     padding-top: calc(var(--_block-padding) + var(--_safe-area-top, 0px));
     padding-bottom: calc(var(--_block-padding) + var(--_safe-area-bottom, 0px));
-    padding-inline-start: max(var(--_inline-padding), var(--_safe-area-left));
-    padding-inline-end: max(var(--_inline-padding), var(--_safe-area-right));
+    padding-inline-start: max(var(--_inline-padding), var(--_safe-area-inline-start));
+    padding-inline-end: max(var(--_inline-padding), var(--_safe-area-inline-end));
     flex-direction: row;
     justify-content: space-between;
     gap: var(--_item-gap);

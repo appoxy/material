@@ -111,21 +111,21 @@ Attach `scroll-behavior="hide"` (slides off-screen on scroll down) or `scroll-be
 
 ### Properties & Attributes
 
-| Property          | Attribute          | Type      | Default        | Description                                                                                                |
-| ----------------- | ------------------ | --------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
-| `type`            | `type`             | `string`  | `'floating'`   | Toolbar layout variant: `'floating'` or `'docked'`.                                                        |
-| `variant`         | `variant`          | `string`  | `''`           | Optional alias for `type` (`'floating'`, `'docked'`) or `color` (`'standard'`, `'vibrant'`).               |
-| `orientation`     | `orientation`      | `string`  | `'horizontal'` | Layout axis: `'horizontal'` or `'vertical'`. Docked toolbars are always `'horizontal'`.                    |
-| `color`           | `color`            | `string`  | `'standard'`   | M3 Expressive color mapping: `'standard'` or `'vibrant'`.                                                  |
-| `position`        | `position`         | `string`  | `'static'`     | Screen-edge anchor: `'static'` (in-flow), `'bottom'`, `'top'`, `'start'`, or `'end'`.                      |
-| `fabPosition`     | `fab-position`     | `string`  | `'end'`        | Placement of `slot="fab"` relative to the toolbar: `'end'` (trailing/bottom) or `'start'` (leading/top).   |
-| `contained`       | `contained`        | `boolean` | `false`        | Uses `position: absolute` instead of `position: fixed` when anchored inside a relative container.          |
-| `label`           | `label`            | `string`  | `''`           | Fallback accessible label for the inner `role="toolbar"` when `aria-label` is not set on `<md-toolbar>`.   |
-| `scrollBehavior`  | `scroll-behavior`  | `string`  | `'none'`       | Scroll response: `'none'`, `'hide'` (slides off-screen), or `'collapse'` (collapses pill into paired FAB). |
-| `scrollTarget`    | `scroll-target`    | `string`  | `'window'`     | `'window'` or CSS selector for the scrollable element to observe.                                          |
-| `scrollThreshold` | `scroll-threshold` | `number`  | `8`            | Minimum scroll delta in pixels required before toggling `hiddenBar` or `collapsed`.                        |
-| `hiddenBar`       | `hidden-bar`       | `boolean` | `false`        | Reflected boolean indicating whether the toolbar is currently hidden off-screen.                           |
-| `collapsed`       | `collapsed`        | `boolean` | `false`        | Reflected boolean indicating whether the toolbar is currently collapsed.                                   |
+| Property          | Attribute          | Type                    | Default        | Description                                                                                                |
+| ----------------- | ------------------ | ----------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `type`            | `type`             | `string`                | `'floating'`   | Toolbar layout variant: `'floating'` or `'docked'`.                                                        |
+| `variant`         | `variant`          | `string`                | `''`           | Optional alias for `type` (`'floating'`, `'docked'`) or `color` (`'standard'`, `'vibrant'`).               |
+| `orientation`     | `orientation`      | `string`                | `'horizontal'` | Layout axis: `'horizontal'` or `'vertical'`. Docked toolbars are always `'horizontal'`.                    |
+| `color`           | `color`            | `string`                | `'standard'`   | M3 Expressive color mapping: `'standard'` or `'vibrant'`.                                                  |
+| `position`        | `position`         | `string`                | `'static'`     | Screen-edge anchor: `'static'` (in-flow), `'bottom'`, `'top'`, `'start'`, or `'end'`.                      |
+| `fabPosition`     | `fab-position`     | `string`                | `'end'`        | Placement of `slot="fab"` relative to the toolbar: `'end'` (trailing/bottom) or `'start'` (leading/top).   |
+| `contained`       | `contained`        | `boolean`               | `false`        | Uses `position: absolute` instead of `position: fixed` when anchored inside a relative container.          |
+| `label`           | `label`            | `string`                | `''`           | Fallback accessible label for the inner `role="toolbar"` when `aria-label` is not set on `<md-toolbar>`.   |
+| `scrollBehavior`  | `scroll-behavior`  | `string`                | `'none'`       | Scroll response: `'none'`, `'hide'` (slides off-screen), or `'collapse'` (collapses pill into paired FAB). |
+| `scrollTarget`    | `scroll-target`    | `string \| EventTarget` | `'window'`     | `'window'`, CSS selector, or programmatic scrollable `EventTarget` to observe.                             |
+| `scrollThreshold` | `scroll-threshold` | `number`                | `8`            | Minimum scroll delta in pixels required before toggling `hiddenBar` or `collapsed`.                        |
+| `hiddenBar`       | `hidden-bar`       | `boolean`               | `false`        | Reflected boolean indicating whether the toolbar is currently hidden off-screen.                           |
+| `collapsed`       | `collapsed`        | `boolean`               | `false`        | Reflected boolean indicating whether the toolbar is currently collapsed.                                   |
 
 ### Methods
 
@@ -172,6 +172,7 @@ Attach `scroll-behavior="hide"` (slides off-screen on scroll down) or `scroll-be
 | `--md-toolbar-container-width`        | `64px`                                                               | Width of vertical floating toolbars.                                             |
 | `--md-toolbar-container-shape`        | `9999px` (floating) / `0px` (docked)                                 | Border radius of the toolbar surface.                                            |
 | `--md-toolbar-container-elevation`    | `3` (floating) / `2` (docked)                                        | Material elevation level (`0`–`5`).                                              |
+| `--md-toolbar-container-shadow-color` | `shadow` (`#000`)                                                    | Shadow color for the toolbar elevation surface.                                  |
 | `--md-toolbar-icon-color`             | `on-surface-variant` / `on-primary-container`                        | Unselected icon and text color cascaded to slotted controls.                     |
 | `--md-toolbar-active-container-color` | `secondary-container` / `primary`                                    | Background color of selected/active toggle controls.                             |
 | `--md-toolbar-active-icon-color`      | `on-secondary-container` / `on-primary`                              | Icon/text color of selected/active toggle controls.                              |
