@@ -1141,6 +1141,13 @@ function parsePropClause(clause = '', elementTag = '') {
         defaultVal = cleanTickText(note.replace(/\s+default\b/gi, ''))
       }
       noteConsumedAsType = true
+    } else if (
+      !note &&
+      /(?:^|-)(?:type|variant|color|size|label|headline|subhead|shape|href|target|value|name|format|message)$/.test(
+        propName,
+      )
+    ) {
+      propType = 'string'
     }
 
     const cleanedNote = noteConsumedAsType
