@@ -172,7 +172,7 @@ Use `<md-datetime-picker-dialog type="datetime-local">` to allow selecting both 
 | Event    | Description                                               |
 | -------- | --------------------------------------------------------- |
 | `change` | Dispatched when time is updated. Bubbles and is composed. |
-| `input`  | Dispatched as the clock dial is dragged or clicked.       |
+| `input`  | Dispatched as the clock dial is dragged or clicked, stepped via keyboard, or updated via numeric text input. |
 
 ---
 
@@ -201,7 +201,7 @@ Use `<md-datetime-picker-dialog type="datetime-local">` to allow selecting both 
 | Event     | Description                                                                   |
 | --------- | ----------------------------------------------------------------------------- |
 | `confirm` | Dispatched when the user clicks OK. The confirmed value is on `dialog.value`. |
-| `cancel`  | Dispatched when the user clicks Cancel.                                       |
+| `cancel`  | Cancelable, bubbling, composed event dispatched when the user clicks Cancel, presses Escape, or dismisses via scrim. Calling `preventDefault()` keeps the dialog open. |
 | `close`   | Dispatched when the dialog is closed.                                         |
 | `change`  | Dispatched when the confirmed value updates.                                  |
 
