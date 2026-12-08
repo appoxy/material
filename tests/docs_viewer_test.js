@@ -27,6 +27,8 @@ const {
   highlightCode,
   parseMarkdown,
   parseLlmsTxt,
+  getComponentImports,
+  getPendingLlmsApiData,
   buildRunnableSnippet,
   buildCodePenPayload,
 } = await import('../docs/docs-app.js')
@@ -196,11 +198,58 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
       assert.doesNotMatch(prop.type, /Form-associated/i)
     }
     assert.equal(checkbox.properties.find((p) => p.name === 'name').type, 'string')
+    assert.equal(checkbox.properties.find((p) => p.name === 'name').defaultVal, "''")
     assert.equal(checkbox.properties.find((p) => p.name === 'value').type, 'string')
+    assert.equal(checkbox.properties.find((p) => p.name === 'value').defaultVal, "'on'")
     assert.deepEqual(
       checkbox.events.map((e) => e.name),
       ['change', 'input'],
     )
+
+    const select = llmsMap.get('select')
+    assert.deepEqual(
+      select.events.map((e) => e.name),
+      ['change', 'input', 'opening', 'opened', 'closing', 'closed'],
+    )
+    for (const ev of select.events) {
+      assert.equal(ev.element, '<md-select>', `Expected select event "${ev.name}" to belong to <md-select>`)
+    }
+
+    // Multi-element READMEs with partial tables (buttons, list) still append undocumented elements and merge defaultImports
+    const buttonsParsed = parseMarkdown(fs.readFileSync(path.join(rootDir, 'buttons/README.md'), 'utf8'), {
+      slug: 'buttons',
+    })
+    const buttonsPending = getPendingLlmsApiData(
+      resolveRoute('?component=buttons'),
+      buttonsParsed,
+      llmsMap.get('buttons'),
+    )
+    assert.ok(buttonsPending, 'Expected buttons route to append undocumented llms.txt tables alongside fab-menu tables')
+    assert.deepEqual(
+      [...new Set(buttonsPending.properties.map((p) => p.element))],
+      ['<md-button>', '<md-button-group>', '<md-icon-button>', '<md-fab>', '<md-split-button>'],
+    )
+    const buttonsImports = getComponentImports('buttons', llmsMap.get('buttons'), buttonsParsed)
+    assert.ok(buttonsImports.includes("import 'material/buttons/fab-menu.js'"))
+    assert.ok(buttonsImports.includes("import 'material/buttons/fab-menu-item.js'"))
+    assert.ok(buttonsImports.includes("import 'material/buttons/button.js'"))
+
+    const listParsed = parseMarkdown(fs.readFileSync(path.join(rootDir, 'list/README.md'), 'utf8'), { slug: 'list' })
+    const listPending = getPendingLlmsApiData(resolveRoute('?component=list'), listParsed, llmsMap.get('list'))
+    assert.ok(listPending, 'Expected list route to append <md-list-item> tables alongside <md-list> table')
+    assert.deepEqual([...new Set(listPending.properties.map((p) => p.element))], ['<md-list-item>'])
+
+    // Fully documented READMEs should not duplicate llms.txt tables
+    for (const fullSlug of ['dialog', 'carousel', 'indicators', 'nav', 'pickers', 'menu']) {
+      const fullParsed = parseMarkdown(fs.readFileSync(path.join(rootDir, `${fullSlug}/README.md`), 'utf8'), {
+        slug: fullSlug,
+      })
+      assert.equal(
+        getPendingLlmsApiData(resolveRoute(`?component=${fullSlug}`), fullParsed, llmsMap.get(fullSlug)),
+        null,
+        `Expected no duplicated llms.txt tables for ${fullSlug}`,
+      )
+    }
   })
 
   it('rejects untrusted query routes and sanitizes unsafe HTML tags, event attributes, and URLs', () => {
@@ -212,6 +261,7 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     const dirty = `
       <script>window.__pwned = true</script>
       <scr<script>ipt>window.__nested = true</script>
+      <template><script>alert(1)</script><img src=x onerror=alert(1)></template>
       <iframe src="https://evil.example"></iframe>
       <img src="photo1.jpg" onerror="alert('xss')" onload="evil()" />
       <img/src=x/onerror=alert(1)>
@@ -225,6 +275,7 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     `
     const clean = sanitizeHtmlFragment(dirty, { isPreview: true, scopePrefix: 'p0' })
     assert.doesNotMatch(clean, /<script/i)
+    assert.doesNotMatch(clean, /<template/i)
     assert.doesNotMatch(clean, /<iframe/i)
     assert.doesNotMatch(clean, /\bonerror=/i)
     assert.doesNotMatch(clean, /\bonload=/i)

@@ -195,6 +195,7 @@ const FORBIDDEN_TAGS = new Set([
   'frame',
   'frameset',
   'form',
+  'template',
 ])
 
 const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'action', 'formaction', 'poster'])
@@ -385,10 +386,7 @@ function sanitizeDomFragment(rawHtml, { isPreview = false, scopePrefix = '' }) {
         continue
       }
 
-      if (
-        lowerTag === 'form' &&
-        (lowerName === 'action' || lowerName === 'target' || lowerName === 'enctype')
-      ) {
+      if (lowerTag === 'form' && (lowerName === 'action' || lowerName === 'target' || lowerName === 'enctype')) {
         el.removeAttribute(rawName)
         continue
       }
@@ -456,10 +454,7 @@ export function sanitizeHtmlFragment(rawHtml = '', options = {}) {
     htmlStr = htmlStr.replace(/<!--[\s\S]*?-->/g, '')
     for (const tag of FORBIDDEN_TAGS) {
       if (isPreview && tag === 'form') continue
-      const pairedRe = new RegExp(
-        `<${tag}(?=[\\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>[\\s\\S]*?<\\/${tag}\\s*>`,
-        'gi',
-      )
+      const pairedRe = new RegExp(`<${tag}(?=[\\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>[\\s\\S]*?<\\/${tag}\\s*>`, 'gi')
       const selfRe = new RegExp(`<${tag}(?=[\\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>`, 'gi')
       const closeRe = new RegExp(`<\\/${tag}\\s*>`, 'gi')
       htmlStr = htmlStr.replace(pairedRe, '')
@@ -566,10 +561,7 @@ export function sanitizeHtmlFragment(rawHtml = '', options = {}) {
           continue
         }
 
-        if (
-          lowerTag === 'form' &&
-          (lowerName === 'action' || lowerName === 'target' || lowerName === 'enctype')
-        ) {
+        if (lowerTag === 'form' && (lowerName === 'action' || lowerName === 'target' || lowerName === 'enctype')) {
           continue
         }
 
@@ -900,6 +892,9 @@ export function parseMarkdown(markdown = '', options = {}) {
   const importsInMarkdown = []
   let title = ''
   let hasTables = false
+  let hasUntaggedTables = false
+  const documentedTableTags = new Set()
+  const sectionTagsByLevel = new Map()
 
   const makeId = (raw) => {
     const base = slugifyHeading(raw)
@@ -993,6 +988,15 @@ export function parseMarkdown(markdown = '', options = {}) {
           .replace(/`([^`]+)`/g, '$1')
           .replace(/\s*\([^)]*\)\s*$/, '')
           .trim() || rawText
+      for (const lvl of [...sectionTagsByLevel.keys()]) {
+        if (lvl >= level) {
+          sectionTagsByLevel.delete(lvl)
+        }
+      }
+      const headingTagMatch = rawText.match(/<?\b(md-[a-z0-9-]+)>?/i)
+      if (headingTagMatch) {
+        sectionTagsByLevel.set(level, `<${headingTagMatch[1].toLowerCase()}>`)
+      }
       if (level === 2) {
         headings.push({ id, level, text: label })
       }
@@ -1043,6 +1047,18 @@ export function parseMarkdown(markdown = '', options = {}) {
         i++
       }
       hasTables = true
+      let activeTableTag = ''
+      for (let lvl = 4; lvl >= 1; lvl--) {
+        if (sectionTagsByLevel.has(lvl)) {
+          activeTableTag = sectionTagsByLevel.get(lvl)
+          break
+        }
+      }
+      if (activeTableTag) {
+        documentedTableTags.add(activeTableTag)
+      } else {
+        hasUntaggedTables = true
+      }
       blocks.push({
         type: 'table',
         headers,
@@ -1133,6 +1149,8 @@ export function parseMarkdown(markdown = '', options = {}) {
     blocks,
     headings,
     hasTables,
+    hasUntaggedTables,
+    documentedTableTags,
     importsInMarkdown,
   }
 }
@@ -1222,6 +1240,7 @@ function parsePropClause(clause = '', elementTag = '') {
 
     // Extract default value e.g. `'filled'` (default) or (`'on'` default) or (`true` default) or (`0`)
     let defaultVal = '—'
+    let defaultFromRhsParen = false
     const unionDefaultMatch = rhs.match(/(`'[^']*'`|`[a-z0-9-]+`)\s*\(default(?::\s*([^)]+))?\)/i)
     if (unionDefaultMatch) {
       defaultVal = cleanTickText(unionDefaultMatch[1])
@@ -1233,6 +1252,7 @@ function parsePropClause(clause = '', elementTag = '') {
       const parenDefaultMatch = rhs.match(/\((`[^`]+`|\d+|true|false)\s+default(?:[^)]*)\)/i)
       if (parenDefaultMatch) {
         defaultVal = cleanTickText(parenDefaultMatch[1])
+        defaultFromRhsParen = true
       }
     }
 
@@ -1245,6 +1265,7 @@ function parsePropClause(clause = '', elementTag = '') {
       const defInNote = note.match(/^(`[^`]+`|\d+|true|false)\s*default(?:[,;]\s*(.*))?$/i)
       if (defInNote) {
         defaultVal = cleanTickText(defInNote[1])
+        defaultFromRhsParen = true
         if (defInNote[2] && !explicitDesc) explicitDesc = defInNote[2].trim()
       } else if (!explicitDesc) {
         explicitDesc = note
@@ -1253,12 +1274,15 @@ function parsePropClause(clause = '', elementTag = '') {
 
     const cleanType = cleanTickText(rhsType).replace(/\s+\|\s+/g, ' | ')
     const nameItems = splitTopLevel(lhs, ',')
-    for (const item of nameItems) {
+    for (let itemIdx = 0; itemIdx < nameItems.length; itemIdx++) {
+      const item = nameItems[itemIdx]
       const nameMatch = item.match(/`([^`]+)`(?:\s*\(([^)]+)\))?/)
       if (!nameMatch) continue
       const propName = nameMatch[1].trim()
       const paren = (nameMatch[2] || '').trim()
-      let itemDefault = defaultVal
+      // When a multi-name clause has a trailing RHS parenthetical default (e.g. `` `name`, `value`: `string` (`'on'` default) ``),
+      // apply it only to the final property so earlier names keep their type defaults.
+      let itemDefault = defaultFromRhsParen && nameItems.length > 1 && itemIdx < nameItems.length - 1 ? '—' : defaultVal
       let itemDesc = explicitDesc
 
       if (paren) {
@@ -1415,6 +1439,7 @@ export function parseLlmsTxt(llmsText = '') {
 
     const headerTags = [...headerLine.matchAll(/`(<md-[\w-]+>)`/g)].map((m) => m[1])
     let currentTag = headerTags[0] || ''
+    let inSubHeading = false
     let mode = ''
     let inFence = false
 
@@ -1477,6 +1502,7 @@ export function parseLlmsTxt(llmsText = '') {
       const subHead = trimmed.match(/^####\s+`?(<md-[\w-]+>)`?/)
       if (subHead) {
         currentTag = subHead[1]
+        inSubHeading = true
         mode = ''
         continue
       }
@@ -1489,6 +1515,8 @@ export function parseLlmsTxt(llmsText = '') {
         const labelTagMatch = label.match(/`?(<md-[\w-]+>)`?/)
         if (labelTagMatch) {
           currentTag = labelTagMatch[1]
+        } else if (!inSubHeading) {
+          currentTag = headerTags[0] || ''
         }
 
         if (/^Import$/i.test(label)) {
@@ -1667,22 +1695,78 @@ export function openInCodePen(payload) {
   form.remove()
 }
 
-const loadedModules = new Set()
+/**
+ * Merges and deduplicates canonical `material/...` imports from `llms.txt` and `COMPONENTS` defaults.
+ */
+export function getComponentImports(slug, llmsEntry, parsedDoc) {
+  const merged = []
+  const seenSpecifiers = new Set()
+  const addImport = (stmt) => {
+    const clean = String(stmt || '')
+      .trim()
+      .replace(/;$/, '')
+    if (!clean) return
+    const specMatch = clean.match(/['"](material\/[^'"]+)['"]/)
+    const key = specMatch ? specMatch[1] : clean
+    if (!seenSpecifiers.has(key)) {
+      seenSpecifiers.add(key)
+      merged.push(clean)
+    }
+  }
+  for (const stmt of llmsEntry?.imports || []) addImport(stmt)
+  for (const stmt of COMPONENT_BY_SLUG.get(slug)?.defaultImports || []) addImport(stmt)
+  if (merged.length === 0) {
+    for (const stmt of parsedDoc?.importsInMarkdown || []) addImport(stmt)
+  }
+  return merged
+}
+
+/**
+ * Returns `llms.txt` API data for elements not already documented with Markdown tables in the component README.
+ */
+export function getPendingLlmsApiData(route, parsedDoc, llmsEntry) {
+  if (!route || route.type !== 'component' || !parsedDoc || !llmsEntry) return null
+  if (!parsedDoc.hasTables) {
+    const hasAny =
+      llmsEntry.properties.length > 0 ||
+      llmsEntry.slots.length > 0 ||
+      llmsEntry.events.length > 0 ||
+      llmsEntry.methods.length > 0
+    return hasAny ? llmsEntry : null
+  }
+  if (parsedDoc.hasUntaggedTables || !(parsedDoc.documentedTableTags?.size > 0)) {
+    return null
+  }
+  const documented = parsedDoc.documentedTableTags
+  const isUndocumented = (item) => !item.element || !documented.has(item.element.toLowerCase())
+  const properties = llmsEntry.properties.filter(isUndocumented)
+  const slots = llmsEntry.slots.filter(isUndocumented)
+  const events = llmsEntry.events.filter(isUndocumented)
+  const methods = llmsEntry.methods.filter(isUndocumented)
+  if (properties.length === 0 && slots.length === 0 && events.length === 0 && methods.length === 0) {
+    return null
+  }
+  return { ...llmsEntry, properties, slots, events, methods }
+}
+
+const loadedModulePromises = new Map()
 
 async function ensureCustomElementsLoaded(tags = []) {
   const pending = []
   for (const tag of tags) {
     const mod = TAG_TO_MODULE[tag]
-    if (!mod || loadedModules.has(mod)) continue
-    loadedModules.add(mod)
-    const relPath = '../' + mod.slice('material/'.length)
-    const modUrl = new URL(relPath, import.meta.url).href
-    pending.push(
-      import(modUrl).catch((err) => {
-        loadedModules.delete(mod)
+    if (!mod) continue
+    let promise = loadedModulePromises.get(mod)
+    if (!promise) {
+      const relPath = '../' + mod.slice('material/'.length)
+      const modUrl = new URL(relPath, import.meta.url).href
+      promise = import(modUrl).catch((err) => {
+        loadedModulePromises.delete(mod)
         console.warn(`Failed to lazy-load ${mod}:`, err)
-      }),
-    )
+      })
+      loadedModulePromises.set(mod, promise)
+    }
+    pending.push(promise)
   }
   if (pending.length > 0) {
     await Promise.all(pending)
@@ -2717,10 +2801,10 @@ export class DocsApp extends LitElement {
         const txt = await resp.text()
         this.llmsMap = parseLlmsTxt(txt)
         if (this.route.type === 'component') {
-          const llmsInfo = this.llmsMap.get(this.route.slug)
-          if (llmsInfo?.imports?.length) {
+          const impList = getComponentImports(this.route.slug, this.llmsMap.get(this.route.slug), this.docData)
+          if (impList.length > 0) {
             const tags = Object.entries(TAG_TO_MODULE)
-              .filter(([, mod]) => llmsInfo.imports.some((stmt) => stmt.includes(mod)))
+              .filter(([, mod]) => impList.some((stmt) => stmt.includes(mod)))
               .map(([tag]) => tag)
             ensureCustomElementsLoaded(tags)
           }
@@ -2774,10 +2858,7 @@ export class DocsApp extends LitElement {
       }
       if (currentRoute.type === 'component') {
         // Also ensure the component's primary custom elements are registered
-        const llmsInfo = this.llmsMap.get(currentRoute.slug)
-        const impList = llmsInfo?.imports?.length
-          ? llmsInfo.imports
-          : COMPONENT_BY_SLUG.get(currentRoute.slug)?.defaultImports || []
+        const impList = getComponentImports(currentRoute.slug, this.llmsMap.get(currentRoute.slug), parsed)
         for (const [tag, mod] of Object.entries(TAG_TO_MODULE)) {
           if (impList.some((stmt) => stmt.includes(mod))) {
             activeTags.add(tag)
@@ -2988,27 +3069,15 @@ export class DocsApp extends LitElement {
   }
 
   _getComponentImports(slug, parsedDoc) {
-    const llmsEntry = this.llmsMap.get(slug)
-    if (llmsEntry?.imports?.length > 0) {
-      return llmsEntry.imports
-    }
-    if (parsedDoc?.importsInMarkdown?.length > 0) {
-      return parsedDoc.importsInMarkdown
-    }
-    return COMPONENT_BY_SLUG.get(slug)?.defaultImports || []
+    return getComponentImports(slug, this.llmsMap.get(slug), parsedDoc)
+  }
+
+  _getPendingLlmsApiData(route, parsedDoc) {
+    return getPendingLlmsApiData(route, parsedDoc, this.llmsMap.get(route?.slug))
   }
 
   _shouldAppendLlmsTables(route, parsedDoc) {
-    if (route.type !== 'component' || !parsedDoc) return false
-    if (parsedDoc.hasTables) return false
-    const llmsEntry = this.llmsMap.get(route.slug)
-    return Boolean(
-      llmsEntry &&
-      (llmsEntry.properties.length > 0 ||
-        llmsEntry.slots.length > 0 ||
-        llmsEntry.events.length > 0 ||
-        llmsEntry.methods.length > 0),
-    )
+    return Boolean(this._getPendingLlmsApiData(route, parsedDoc))
   }
 
   _getOutlineItems(route, parsedDoc) {
@@ -3022,18 +3091,18 @@ export class DocsApp extends LitElement {
         items.push({ id: h.id, text: h.text })
       }
     }
-    if (this._shouldAppendLlmsTables(route, parsedDoc)) {
-      const llmsEntry = this.llmsMap.get(route.slug)
-      if (llmsEntry?.properties?.length > 0) {
+    const pendingApi = this._getPendingLlmsApiData(route, parsedDoc)
+    if (pendingApi) {
+      if (pendingApi.properties.length > 0) {
         items.push({ id: 'properties-attributes', text: 'Properties & Attributes' })
       }
-      if (llmsEntry?.slots?.length > 0) {
+      if (pendingApi.slots.length > 0) {
         items.push({ id: 'slots-reference', text: 'Slots' })
       }
-      if (llmsEntry?.events?.length > 0) {
+      if (pendingApi.events.length > 0) {
         items.push({ id: 'events-reference', text: 'Events' })
       }
-      if (llmsEntry?.methods?.length > 0) {
+      if (pendingApi.methods.length > 0) {
         items.push({ id: 'methods-reference', text: 'Methods' })
       }
     }
@@ -3047,6 +3116,15 @@ export class DocsApp extends LitElement {
     return { icon: 'devices', label: `Theme: Device (${isDark ? 'Dark' : 'Light'})` }
   }
 
+  _getFilteredComponents(rawQuery = '') {
+    const q = String(rawQuery).trim().toLowerCase()
+    if (!q) return COMPONENTS
+    return COMPONENTS.filter((c) => {
+      const summary = this.llmsMap.get(c.slug)?.summary || ''
+      return c.title.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q) || summary.toLowerCase().includes(q)
+    })
+  }
+
   _handleSearchInput(e) {
     this.searchQuery = e.target?.value || ''
   }
@@ -3056,9 +3134,9 @@ export class DocsApp extends LitElement {
   }
 
   _handleSearchSubmit(e) {
-    const q = (e.detail?.value ?? this.searchQuery ?? '').trim().toLowerCase()
+    const q = (e.detail?.value ?? this.searchQuery ?? '').trim()
     if (!q) return
-    const match = COMPONENTS.find((c) => c.title.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q))
+    const match = this._getFilteredComponents(q)[0]
     if (match) {
       this._navigateToSearch(`?component=${match.slug}`)
     }
@@ -3082,7 +3160,7 @@ export class DocsApp extends LitElement {
             <a class="brand-link" href="../">
               <img class="brand-logo" src="../demo/images/material.jpeg" alt="Material ESM Logo" />
               <span class="brand-name">Material ESM</span>
-              <span class="version-badge">v3.7.7</span>
+              <span class="version-badge">v3</span>
             </a>
           </div>
 
@@ -3163,15 +3241,7 @@ export class DocsApp extends LitElement {
   }
 
   _renderSidebar() {
-    const q = this.searchQuery.trim().toLowerCase()
-    const filtered = q
-      ? COMPONENTS.filter((c) => {
-          const summary = this.llmsMap.get(c.slug)?.summary || ''
-          return (
-            c.title.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q) || summary.toLowerCase().includes(q)
-          )
-        })
-      : COMPONENTS
+    const filtered = this._getFilteredComponents(this.searchQuery)
 
     return html`
       <div
@@ -3430,8 +3500,8 @@ export class DocsApp extends LitElement {
   }
 
   _renderGeneratedApiSections(slug) {
-    const llmsEntry = this.llmsMap.get(slug)
-    if (!llmsEntry) return nothing
+    const llmsEntry = this._getPendingLlmsApiData(this.route, this.docData)
+    if (!llmsEntry || llmsEntry.slug !== slug) return nothing
 
     // Group properties by sub-element tag if multiple custom elements exist in this folder
     const distinctElements = [...new Set(llmsEntry.properties.map((p) => p.element).filter(Boolean))]
