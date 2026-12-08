@@ -41,13 +41,20 @@ const INTERACTIVE_SELECTOR = [
 ].join(', ')
 
 /**
+ * @typedef {'multi-browse' | 'uncontained' | 'hero' | 'centered-hero' | 'full-screen'} CarouselLayout
+ * @typedef {'auto' | 'always' | 'none'} CarouselNavigation
+ */
+
+/**
  * A Material 3 Carousel component supporting multi-browse, uncontained, hero,
  * centered-hero, and full-screen layout strategies.
  *
  * https://m3.material.io/components/carousel/overview
  *
- * @fires change {CustomEvent<{index: number, item: CarouselItem}>} Dispatched when the active item changes.
+ * @slot - Default slot for `<md-carousel-item>` children.
+ * @fires change {CustomEvent<{index: number, item: import('./carousel-item.js').CarouselItem}>} Dispatched when the active item changes.
  * @fires scroll {Event} Dispatched when the carousel is scrolled.
+ * @cssprop --md-carousel-shape - Border radius for carousel items.
  */
 export class Carousel extends LitElement {
   static properties = {
@@ -68,9 +75,11 @@ export class Carousel extends LitElement {
 
   constructor() {
     super()
+    /** @type {CarouselLayout} */
     this.layout = 'multi-browse'
     this.itemWidth = ''
     this.itemSpacing = 8
+    /** @type {CarouselNavigation} */
     this.navigation = 'auto'
     this.indicators = false
     this.autoplay = 0

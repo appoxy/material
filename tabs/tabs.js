@@ -28,6 +28,9 @@ import { ANIMATE_INDICATOR } from './tab.js'
  *   }
  * });
  *
+ * @slot - Default slot for `<md-tab>` children.
+ * @fires change {Event} Dispatched when the active tab changes.
+ * @cssprop --md-tabs-scrollable-offset - Leading inline padding offset for scrollable tabs.
  */
 export class Tabs extends LitElement {
   static properties = {

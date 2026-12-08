@@ -488,10 +488,18 @@ function getFocusedElement(activeDoc = document) {
   return activeEl
 }
 /**
+ * A Material 3 Menu component (`<md-menu>`).
+ *
+ * @slot - Default slot for `<md-menu-item>`, `<md-sub-menu>`, and `<md-divider>` children.
  * @fires opening {Event} Fired before the opening animation begins
  * @fires opened {Event} Fired once the menu is open, after any animations
  * @fires closing {Event} Fired before the closing animation begins
  * @fires closed {Event} Fired once the menu is closed, after any animations
+ * @fires change {CustomEvent<{item: import('./menu-item.js').MenuItem, selected: boolean, selectedItems: import('./menu-item.js').MenuItem[], value: string|string[]}>} Fired when selection changes in selectable menu mode.
+ * @cssprop --md-menu-container-color - Background color of the menu surface.
+ * @cssprop --md-menu-container-shape - Border radius of the menu surface.
+ * @cssprop --md-menu-container-elevation - Elevation level of the menu surface.
+ * @cssprop --md-menu-container-max-width - Maximum width of the menu surface.
  */
 export class Menu extends LitElement {
   static properties = {
@@ -724,6 +732,7 @@ export class Menu extends LitElement {
      *
      * - Your browser supports `popover`.
      * - Most cases. Once popover is in browsers, this will become the default.
+     * @type {'absolute' | 'fixed' | 'document' | 'popover'}
      */
     this.positioning = 'popover'
     /**

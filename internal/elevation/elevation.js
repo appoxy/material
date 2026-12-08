@@ -1,6 +1,9 @@
 import { html, LitElement, css } from 'lit'
 /**
  * A component for elevation.
+ *
+ * @cssprop --md-elevation-level - Elevation level from 0 to 5.
+ * @cssprop --md-elevation-shadow-color - Color of the elevation shadow.
  */
 export class Elevation extends LitElement {
   connectedCallback() {

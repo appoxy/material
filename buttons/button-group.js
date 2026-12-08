@@ -1,14 +1,20 @@
 import { html, LitElement, css } from 'lit'
 
 /**
+ * @typedef {'extra-small' | 'small' | 'medium' | 'large' | 'extra-large' | ''} ButtonGroupSize
+ */
+
+/**
  * A Material 3 Button Group layout component.
  *
  * Supports standard (8px gap) and connected (2px gap, merged inner radii, single/multi-select) variants.
  *
  * https://m3.material.io/components/button-groups/overview
  *
- * @fires change {CustomEvent<{button: Button, selected: boolean, value: string|string[], selectedIndex: number}>}
+ * @slot - Default slot for `<md-button>` or `<md-icon-button>` children.
+ * @fires change {CustomEvent<{button: import('./button.js').Button, selected: boolean, value: string|string[], selectedIndex: number}>}
  * Dispatched when the selection changes within the button group.
+ * @cssprop [--md-button-group-connected-gap=2px] - Gap between buttons in a connected button group.
  */
 export class ButtonGroup extends LitElement {
   static styles = css`
@@ -222,6 +228,7 @@ export class ButtonGroup extends LitElement {
     this.multiselect = false
     this.selectionRequired = true
     this.checkmark = false
+    /** @type {ButtonGroupSize} */
     this.size = ''
 
     if (!this.hasAttribute('role')) {

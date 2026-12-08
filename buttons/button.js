@@ -11,9 +11,26 @@ const MINIMUM_PRESS_MS = 150
 const buttonBaseClass = mixinElementInternals(LitElement)
 
 /**
+ * @typedef {'extra-small' | 'small' | 'medium' | 'large' | 'extra-large'} ButtonSize
+ * @typedef {'round' | 'square'} ButtonShape
+ * @typedef {'outlined' | 'filled' | 'elevated' | 'tonal' | 'text'} ButtonColor
+ * @typedef {'button' | 'reset' | 'submit'} ButtonType
+ */
+
+/**
  * A material 3 expressive button component.
  *
  * https://m3.material.io/components/buttons/overview
+ *
+ * @slot - Default slot for the button label text.
+ * @slot icon - Optional icon displayed before or after the label.
+ * @fires {Event} change - Fired when a toggle button's `selected` state changes.
+ * @cssprop --md-button-container-color - Container background color.
+ * @cssprop --md-button-container-height - Height of the button container.
+ * @cssprop --md-button-container-shape - Border radius of the button container.
+ * @cssprop --md-button-label-text-color - Label text color.
+ * @cssprop --md-button-icon-color - Icon color.
+ * @cssprop --md-button-icon-size - Icon width and height.
  */
 export class Button extends buttonBaseClass {
   static formAssociated = true
@@ -88,10 +105,14 @@ export class Button extends buttonBaseClass {
 
   /**
    * Accepted values are 'small' (default), 'extra-small', 'medium', 'large', 'extra-large'.
+   * @returns {ButtonSize}
    */
   get size() {
-    return this.getAttribute('size') || 'small'
+    return /** @type {ButtonSize} */ (this.getAttribute('size') || 'small')
   }
+  /**
+   * @param {ButtonSize | ''} size
+   */
   set size(size) {
     const next = size || ''
     const prevAttr = this.getAttribute('size') ?? ''
@@ -132,10 +153,12 @@ export class Button extends buttonBaseClass {
 
     /**
      * Accepted values are 'round' (default), 'square'.
+     * @type {ButtonShape}
      */
     this.shape = 'round'
     /**
      * Accepted values are 'outlined', 'filled' (default), 'elevated', 'tonal', 'text'
+     * @type {ButtonColor}
      */
     this.color = 'filled'
 
@@ -143,11 +166,13 @@ export class Button extends buttonBaseClass {
 
     /**
      * The URL that the link button points to.
+     * @type {string}
      */
     this.href = ''
     /**
      * Where to display the linked `href` URL for a link button. Common options
      * include `_blank` to open in a new tab.
+     * @type {string}
      */
     this.target = ''
     /**
@@ -155,15 +180,18 @@ export class Button extends buttonBaseClass {
      * inline start.
      *
      * _Note:_ Link buttons cannot have trailing icons.
+     * @type {boolean}
      */
     this.trailingIcon = false
     /**
      * Whether to display the icon or not.
+     * @type {boolean}
      */
     this.hasIcon = false
     /**
-     * The default behavior of the button. May be "text", "reset", or "submit"
+     * The default behavior of the button. May be "button", "reset", or "submit"
      * (default).
+     * @type {ButtonType}
      */
     this.type = 'submit'
     /**

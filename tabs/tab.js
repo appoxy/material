@@ -22,7 +22,19 @@ const INDICATOR = Symbol('indicator')
 export const ANIMATE_INDICATOR = Symbol('animateIndicator')
 
 /**
- * Tab component.
+ * @typedef {'primary' | 'secondary'} TabType
+ */
+
+/**
+ * Material Design 3 Tab component (`<md-tab>`).
+ *
+ * @slot - Default slot for the tab label text.
+ * @slot icon - Optional icon displayed above or inline with the label.
+ * @slot badge - Optional `<md-badge>` displayed on the tab.
+ * @cssprop --md-primary-tab-active-indicator-color - Active indicator color for primary tabs.
+ * @cssprop --md-primary-tab-container-color - Container background color for primary tabs.
+ * @cssprop --md-secondary-tab-active-indicator-color - Active indicator color for secondary tabs.
+ * @cssprop --md-secondary-tab-container-color - Container background color for secondary tabs.
  */
 export class Tab extends LitElement {
   static properties = {
@@ -51,6 +63,7 @@ export class Tab extends LitElement {
   }
   constructor() {
     super()
+    /** @type {TabType} */
     this.type = 'secondary'
     /**
      * The attribute `md-tab` indicates that the element is a tab for the parent

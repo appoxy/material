@@ -7,7 +7,16 @@ import { classMap } from 'lit/directives/class-map.js'
 import '../buttons/button.js'
 
 /**
- * Used with nav bar and nav rail.
+ * Navigation destination item used inside `<md-nav-bar>` and `<md-nav-rail>`.
+ *
+ * @slot active-icon - Icon displayed when the item is active.
+ * @slot inactive-icon - Icon displayed when the item is inactive.
+ * @slot badge - Optional `<md-badge>` displayed on the icon.
+ * @fires navigation-tab-interaction {CustomEvent<{state: NavigationItem}>} Dispatched when the user activates the navigation item.
+ * @fires navigation-tab-rendered {CustomEvent} Dispatched when the navigation item finishes initial render.
+ * @cssprop --md-navigation-bar-active-icon-color - Icon color when active.
+ * @cssprop --md-navigation-bar-active-indicator-color - Active indicator background color.
+ * @cssprop --md-navigation-bar-active-label-text-color - Label text color when active.
  */
 export class NavigationItem extends LitElement {
   static properties = {

@@ -49,10 +49,30 @@ export function createSelectListItemEvent(item, originalEvent) {
 }
 
 /**
+ * @typedef {'text' | 'button' | 'link'} ListItemType
+ * @typedef {'single' | 'multi' | 'multiple' | ''} ListItemSelectionMode
+ * @typedef {'item' | 'leading' | 'leading-mode'} ListItemSelectionTrigger
+ */
+
+/**
+ * A Material 3 list item component.
+ *
+ * @slot - Default slot for the primary headline text.
+ * @slot headline - Primary headline text.
+ * @slot supporting-text - Secondary supporting text below the headline.
+ * @slot trailing-supporting-text - Trailing supporting text or metadata.
+ * @slot overline - Overline text above the headline.
+ * @slot start - Leading icon, avatar, or selection control.
+ * @slot end - Trailing icon, badge, or control.
  * @fires request-activation {Event} Requests the list to set `tabindex=0` on
  * the item and focus it. --bubbles --composed
  * @fires list-item-select {CustomEvent<{item: ListItem, originalEvent: Event}>}
  * Fired when a selectable list item is toggled. --bubbles --composed
+ * @cssprop --md-list-item-container-color - Container background color.
+ * @cssprop --md-list-item-shape - Border radius of the list item.
+ * @cssprop --md-list-item-selected-shape - Border radius when selected.
+ * @cssprop --md-list-item-label-text-color - Headline text color.
+ * @cssprop --md-list-item-supporting-text-color - Supporting text color.
  */
 export class ListItem extends LitElement {
   static properties = {
@@ -82,6 +102,7 @@ export class ListItem extends LitElement {
     /**
      * Sets the behavior of the list item, defaults to "text". Change to "link" or
      * "button" for interactive items.
+     * @type {ListItemType}
      */
     this.type = 'text'
     /**

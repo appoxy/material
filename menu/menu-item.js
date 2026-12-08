@@ -299,10 +299,27 @@ function findSelectionControls(elements) {
 }
 
 /**
- * @fires close-menu {CustomEvent<{initiator: SelectOption, reason: Reason, itemPath: SelectOption[]}>}
+ * @typedef {'menuitem' | 'menuitemcheckbox' | 'menuitemradio' | 'option' | 'button' | 'link'} MenuItemType
+ */
+
+/**
+ * A Material 3 menu item component.
+ *
+ * @slot - Default slot for the menu item headline text.
+ * @slot headline - Primary headline text.
+ * @slot supporting-text - Secondary supporting text.
+ * @slot trailing-supporting-text - Trailing text or keyboard shortcut hint.
+ * @slot overline - Overline text above the headline.
+ * @slot start - Leading icon or selection control.
+ * @slot end - Trailing icon or control.
+ * @fires close-menu {CustomEvent<{initiator: MenuItem, reason: object, itemPath: MenuItem[]}>}
  * Closes the encapsulating menu on closable interaction. --bubbles --composed
  * @fires menu-item-select {CustomEvent<{item: MenuItem, originalEvent: Event}>}
  * Fired when a checkable menu item (`menuitemcheckbox` or `menuitemradio`) is activated. --bubbles --composed
+ * @cssprop --md-menu-item-container-color - Container background color.
+ * @cssprop --md-menu-item-shape - Border radius of the menu item.
+ * @cssprop --md-menu-item-selected-shape - Border radius when selected.
+ * @cssprop --md-menu-item-label-text-color - Headline text color.
  */
 export class MenuItem extends LitElement {
   static properties = {
@@ -330,6 +347,7 @@ export class MenuItem extends LitElement {
     /**
      * Sets the behavior and role of the menu item, defaults to "menuitem".
      * Supported values: "menuitem", "menuitemcheckbox", "menuitemradio", "option", "button", "link".
+     * @type {MenuItemType}
      */
     this.type = 'menuitem'
     /**

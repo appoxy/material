@@ -83,6 +83,21 @@ export function snack(message, { duration, action = null, showCloseIcon = false,
   return snackbar
 }
 
+/**
+ * Material Design 3 Snackbar component (`<md-snackbar>`).
+ *
+ * @slot - Default slot for supporting message text.
+ * @slot action - Optional action `<md-button>`.
+ * @slot icon - Optional close `<md-icon-button>`.
+ * @fires open {Event} Dispatched when the snackbar begins opening.
+ * @fires opened {Event} Dispatched after the opening transition completes.
+ * @fires close {Event} Dispatched when the snackbar begins closing.
+ * @fires closed {Event} Dispatched after the closing transition completes.
+ * @cssprop [--md-snackbar-bottom=24px] - Distance from the bottom of the viewport.
+ * @cssprop --md-snackbar-container-color - Container background color.
+ * @cssprop --md-snackbar-supporting-text-color - Message text color.
+ * @cssprop --md-snackbar-container-shape - Border radius of the snackbar container.
+ */
 export class SnackBar extends LitElement {
   static styles = css`
     :host {

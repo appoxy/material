@@ -399,7 +399,14 @@ function setupCanvas(canvas, cssSize) {
   return ctx
 }
 
-// --- Web Component Implementation ---
+/**
+ * Material Design 3 Expressive morphing shape loading indicator (`<md-loading>`).
+ *
+ * @cssprop [--md-loading-size=48px] - Width and height of the loading indicator.
+ * @cssprop --md-loading-indicator-color - Shape indicator color.
+ * @cssprop --md-loading-contained-indicator-color - Indicator color when `contained` is true.
+ * @cssprop --md-loading-container-color - Circular background container color when `contained` is true.
+ */
 export class Loading extends LitElement {
   static styles = css`
     :host {

@@ -261,8 +261,18 @@ const textFieldBaseClass = mixinOnReportValidity(
   mixinConstraintValidation(mixinFormAssociated(mixinElementInternals(LitElement))),
 )
 /**
+ * @typedef {'outlined' | 'filled'} TextFieldColor
+ * @typedef {'text' | 'textarea' | 'email' | 'number' | 'password' | 'search' | 'tel' | 'url' | 'color' | 'date' | 'time' | 'datetime-local'} TextFieldType
+ */
+
+/**
  * A text field component.
  *
+ * @slot leading-icon - Optional leading icon inside the field.
+ * @slot trailing-icon - Optional trailing icon inside the field.
+ * @slot error-icon - Optional icon displayed when the field is in an error state.
+ * @cssprop --md-outlined-text-field-container-shape - Border radius of the outlined text field.
+ * @cssprop --md-filled-text-field-container-color - Container color of the filled text field.
  * @fires select {Event} The native `select` event on
  * [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/select_event)
  * --bubbles
@@ -472,6 +482,7 @@ export class TextField extends textFieldBaseClass {
      * See
      * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#input_types
      * for more details on each input type.
+     * @type {TextFieldType}
      */
     this.type = 'text'
     /**
@@ -497,6 +508,10 @@ export class TextField extends textFieldBaseClass {
      */
     this.nativeErrorText = ''
 
+    /**
+     * Visual variant of the text field (`outlined` or `filled`).
+     * @type {TextFieldColor}
+     */
     this.color = 'outlined'
     if (!isServer) {
       this.addEventListener('click', (event) => {

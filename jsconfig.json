@@ -2,12 +2,25 @@
   "compilerOptions": {
     "target": "esnext",
     "module": "esnext",
-    "checkJs": true, // Enable type checking for JavaScript files
-    "moduleResolution": "node",
-    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "skipLibCheck": true
   },
+  "include": [
+    "**/*.js"
+  ],
   "exclude": [
-    "node_modules", // Exclude the node_modules directory
-    "dist" // Exclude the build output directory
+    "node_modules",
+    "dist",
+    "tests",
+    "demo",
+    "docs",
+    "scripts",
+    "**/*.d.ts"
   ]
 }

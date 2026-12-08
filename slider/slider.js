@@ -28,6 +28,10 @@ const sliderBaseClass = mixinFormAssociated(mixinElementInternals(LitElement))
  * @fires input {InputEvent} The native `input` event on
  * [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/input_event)
  * --bubbles --composed
+ * @cssprop --md-slider-active-track-color - Color of the active slider track.
+ * @cssprop --md-slider-inactive-track-color - Color of the inactive slider track.
+ * @cssprop --md-slider-handle-color - Color of the slider handle.
+ * @cssprop --md-slider-label-container-color - Background color of the value label tooltip.
  */
 export class Slider extends sliderBaseClass {
   static properties = {

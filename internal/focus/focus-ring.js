@@ -7,6 +7,13 @@ const EVENTS = ['focusin', 'focusout', 'pointerdown']
 /**
  * A focus ring component.
  *
+ * @cssprop --md-focus-ring-color - Color of the focus ring.
+ * @cssprop --md-focus-ring-shape - Corner radius of the focus ring.
+ * @cssprop --md-focus-ring-duration - Animation duration of the focus ring.
+ * @cssprop --md-focus-ring-outward-offset - Outward offset of the focus ring.
+ * @cssprop --md-focus-ring-inward-offset - Inward offset of the focus ring.
+ * @cssprop --md-focus-ring-width - Resting width of the focus ring.
+ * @cssprop --md-focus-ring-active-width - Active animated width of the focus ring.
  * @fires visibility-changed {Event} Fired whenever `visible` changes.
  */
 export class FocusRing extends LitElement {

@@ -11,13 +11,22 @@ function normalizeTrigger(trigger) {
 }
 
 /**
+ * @typedef {'' | 'single' | 'multi' | 'multiple'} ListSelection
+ * @typedef {'item' | 'leading' | 'leading-mode'} ListSelectionTrigger
+ */
+
+/**
  * Material Design 3 List component.
  *
  * Supports standard and M3 Expressive segmented layouts, single-select and multi-select modes,
  * whole-item selection, and leading/avatar selection shortcuts.
  *
- * @fires change {CustomEvent<{item: ListItem, selected: boolean, selectedItems: ListItem[], value: string|string[], selectionActive: boolean}>}
+ * @slot - Default slot for `<md-list-item>` and `<md-divider>` children.
+ * @fires change {CustomEvent<{item: import('./list-item.js').ListItem, selected: boolean, selectedItems: import('./list-item.js').ListItem[], value: string|string[], selectionActive: boolean}>}
  * Dispatched when item selection changes.
+ * @cssprop --md-list-container-color - Background color of the list container.
+ * @cssprop --md-list-segmented-container-color - Container color for segmented list items.
+ * @cssprop --md-list-segmented-gap - Gap between segmented list items.
  */
 export class List extends LitElement {
   #managedNoCheckmarkItems = new WeakMap()
@@ -137,6 +146,7 @@ export class List extends LitElement {
     super()
     /**
      * Selection mode: '' (default), 'single', or 'multi' (alias 'multiple').
+     * @type {ListSelection}
      */
     this.selection = ''
     /**
@@ -148,6 +158,7 @@ export class List extends LitElement {
      * - 'item' (default): clicking anywhere on the list item toggles selection.
      * - 'leading': clicking the leading slot (e.g. avatar) toggles selection while row body keeps its primary action.
      * - 'leading-mode': clicking the leading slot enters selection mode; while items are selected, clicking anywhere toggles selection.
+     * @type {ListSelectionTrigger}
      */
     this.selectionTrigger = 'item'
     /**

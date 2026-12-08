@@ -81,6 +81,10 @@ const FORCED_COLORS = isServer ? null : window.matchMedia('(forced-colors: activ
  * element or in a circular shape and only one state layer can be applied at a
  * given time.
  *
+ * @cssprop --md-ripple-hover-color - Color of the hover state layer.
+ * @cssprop --md-ripple-pressed-color - Color of the pressed state layer.
+ * @cssprop --md-ripple-hover-opacity - Opacity of the hover state layer.
+ * @cssprop --md-ripple-pressed-opacity - Opacity of the pressed state layer.
  * @final
  * @suppress {visibility}
  */

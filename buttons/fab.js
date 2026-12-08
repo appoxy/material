@@ -6,33 +6,26 @@ import { literal, html as staticHtml } from 'lit/static-html.js'
 import { classMap } from 'lit/directives/class-map.js'
 
 /**
+ * @typedef {'small' | 'medium' | 'large'} FabSize
+ * @typedef {'surface' | 'primary' | 'secondary' | 'tertiary'} FabVariant
+ */
+
+/**
  * @summary Floating action buttons (FABs) help people take primary actions.
  * They’re used to represent the most important action on a screen, such as
  * Create or Reply.
  *
- * @description
- * __Emphasis:__ High emphasis – For the primary, most important, or most common
- * action on a screen
- *
- * __Rationale:__ The FAB remains the default component for a screen’s primary
- * action. It comes in three sizes: small FAB, FAB, and large FAB. The extended
- * FAB’s wider format and text label give it more visual prominence than a  FAB.
- * It’s often used on larger screens where a FAB would seem too small.
- *
- * __Example usages:__
- * - FAB
- *   - Create
- *   - Compose
- * - Extended FAB
- *   - Create
- *   - Compose
- *   - New Thread
- *   - New File
- *
+ * @slot icon - The icon to display inside the FAB.
+ * @cssprop --md-fab-container-color - Container background color.
+ * @cssprop --md-fab-container-elevation - Container elevation level.
+ * @cssprop --md-fab-container-height - Container height.
+ * @cssprop --md-fab-container-width - Container width.
+ * @cssprop --md-fab-container-shape - Container border radius.
+ * @cssprop --md-fab-icon-color - Icon color.
+ * @cssprop --md-fab-icon-size - Icon width and height.
  * @final
  * @suppress {visibility}
  */
-
 export class Fab extends LitElement {
   static properties = {
     size: { type: String, reflect: true },
@@ -48,6 +41,7 @@ export class Fab extends LitElement {
     super(...arguments)
     /**
      * The size of the FAB.
+     * @type {FabSize}
      */
     this.size = 'small'
     /**
@@ -64,7 +58,7 @@ export class Fab extends LitElement {
     this.href = ''
 
     /**
-     * Sets targer if href is set.
+     * Sets target if href is set.
      */
     this.target = ''
 
@@ -75,6 +69,7 @@ export class Fab extends LitElement {
 
     /**
      * The FAB color variant to render.
+     * @type {FabVariant}
      */
     this.variant = 'surface'
   }

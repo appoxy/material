@@ -1,0 +1,2635 @@
+{
+  "version": 1.1,
+  "tags": [
+    {
+      "name": "md-app-bar",
+      "description": "Material Design 3 Top App Bar component.\n\nImplements the Material Design 3 App Bar specification:\nhttps://m3.material.io/components/app-bars/overview\n\nVariants supported:\n- `small`: Standard 64px single-row top app bar with left-aligned title.\n- `center-aligned`: 64px single-row top app bar with centered title.\n- `medium-flexible`: 112px–136px two-row flexible bar, collapses to 64px on scroll.\n- `large-flexible`: 120px–152px two-row flexible bar, collapses to 64px on scroll.\n- `search`: 64px search app bar with embedded M3 search bar.",
+      "attributes": [
+        {
+          "name": "center-aligned",
+          "description": "Shorthand boolean attribute to center-align the headline or search hint text",
+          "valueSet": "v"
+        },
+        {
+          "name": "collapsed",
+          "description": "Whether a flexible (medium/large) app bar is collapsed down to 64px",
+          "valueSet": "v"
+        },
+        {
+          "name": "headline",
+          "description": "Main headline / title text"
+        },
+        {
+          "name": "label",
+          "description": "Backwards-compatible label property (used as title or search field label)"
+        },
+        {
+          "name": "placeholder",
+          "description": "Placeholder for search variant text field"
+        },
+        {
+          "name": "scroll-behavior",
+          "description": "Automatic scroll response: 'none' | 'scroll' | 'collapse'",
+          "values": [
+            {
+              "name": "none"
+            },
+            {
+              "name": "scroll"
+            },
+            {
+              "name": "collapse"
+            }
+          ]
+        },
+        {
+          "name": "scroll-target",
+          "description": "CSS selector of scroll target or 'window'"
+        },
+        {
+          "name": "scrolled",
+          "description": "Whether the app bar has elevation and surface-container color applied from scrolling",
+          "valueSet": "v"
+        },
+        {
+          "name": "subtitle",
+          "description": "Optional subtitle text"
+        },
+        {
+          "name": "title",
+          "description": "Alias for `headline`"
+        },
+        {
+          "name": "type",
+          "description": "App bar variant: 'small' | 'center-aligned' | 'medium-flexible' | 'large-flexible' | 'search'",
+          "values": [
+            {
+              "name": "small"
+            },
+            {
+              "name": "center-aligned"
+            },
+            {
+              "name": "medium-flexible"
+            },
+            {
+              "name": "large-flexible"
+            },
+            {
+              "name": "search"
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "description": "Value for search variant text field"
+        },
+        {
+          "name": "variant",
+          "description": "Alias for `type`",
+          "values": [
+            {
+              "name": "small"
+            },
+            {
+              "name": "center-aligned"
+            },
+            {
+              "name": "medium-flexible"
+            },
+            {
+              "name": "large-flexible"
+            },
+            {
+              "name": "search"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-badge",
+      "description": "Material Design 3 Badge (`<md-badge>`).",
+      "attributes": [
+        {
+          "name": "inline",
+          "valueSet": "v"
+        },
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
+      "name": "md-button",
+      "description": "A material 3 expressive button component.\n\nhttps://m3.material.io/components/buttons/overview",
+      "attributes": [
+        {
+          "name": "checkmark",
+          "description": "Whether to show a checkmark icon when selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "color",
+          "description": "Accepted values are 'outlined', 'filled' (default), 'elevated', 'tonal', 'text'",
+          "values": [
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "elevated"
+            },
+            {
+              "name": "tonal"
+            },
+            {
+              "name": "text"
+            }
+          ]
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-icon",
+          "description": "Whether to display the icon or not.",
+          "valueSet": "v"
+        },
+        {
+          "name": "href",
+          "description": "The URL that the link button points to."
+        },
+        {
+          "name": "pressed",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "description": "Whether or not the toggle button is selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "shape",
+          "description": "Accepted values are 'round' (default), 'square'.",
+          "values": [
+            {
+              "name": "round"
+            },
+            {
+              "name": "square"
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "description": "Accepted values are 'small' (default), 'extra-small', 'medium', 'large', 'extra-large'.",
+          "values": [
+            {
+              "name": "extra-small"
+            },
+            {
+              "name": "small"
+            },
+            {
+              "name": "medium"
+            },
+            {
+              "name": "large"
+            },
+            {
+              "name": "extra-large"
+            }
+          ]
+        },
+        {
+          "name": "target",
+          "description": "Where to display the linked `href` URL for a link button. Common options\ninclude `_blank` to open in a new tab."
+        },
+        {
+          "name": "toggle",
+          "description": "Set to turn this into a toggle button.",
+          "valueSet": "v"
+        },
+        {
+          "name": "trailing-icon",
+          "description": "Whether to render the icon at the inline end of the label rather than the\ninline start.\n\n_Note:_ Link buttons cannot have trailing icons.",
+          "valueSet": "v"
+        },
+        {
+          "name": "type",
+          "description": "The default behavior of the button. May be \"button\", \"reset\", or \"submit\"\n(default).",
+          "values": [
+            {
+              "name": "button"
+            },
+            {
+              "name": "reset"
+            },
+            {
+              "name": "submit"
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "description": "The value added to a form with the button's name when the button submits a\nform."
+        }
+      ]
+    },
+    {
+      "name": "md-button-group",
+      "description": "A Material 3 Button Group layout component.\n\nSupports standard (8px gap) and connected (2px gap, merged inner radii, single/multi-select) variants.\n\nhttps://m3.material.io/components/button-groups/overview",
+      "attributes": [
+        {
+          "name": "checkmark",
+          "valueSet": "v"
+        },
+        {
+          "name": "connected",
+          "valueSet": "v"
+        },
+        {
+          "name": "multiselect",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection-required",
+          "valueSet": "v"
+        },
+        {
+          "name": "size",
+          "values": [
+            {
+              "name": "extra-small"
+            },
+            {
+              "name": "small"
+            },
+            {
+              "name": "medium"
+            },
+            {
+              "name": "large"
+            },
+            {
+              "name": "extra-large"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-card",
+      "description": "A Material 3 card component.",
+      "attributes": [
+        {
+          "name": "type",
+          "values": [
+            {
+              "name": "elevated"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-carousel",
+      "description": "A Material 3 Carousel component supporting multi-browse, uncontained, hero,\ncentered-hero, and full-screen layout strategies.\n\nhttps://m3.material.io/components/carousel/overview",
+      "attributes": [
+        {
+          "name": "active-index"
+        },
+        {
+          "name": "aria-label"
+        },
+        {
+          "name": "autoplay"
+        },
+        {
+          "name": "hide-scrollbar",
+          "valueSet": "v"
+        },
+        {
+          "name": "indicators",
+          "valueSet": "v"
+        },
+        {
+          "name": "item-spacing"
+        },
+        {
+          "name": "item-width"
+        },
+        {
+          "name": "layout",
+          "values": [
+            {
+              "name": "multi-browse"
+            },
+            {
+              "name": "uncontained"
+            },
+            {
+              "name": "hero"
+            },
+            {
+              "name": "centered-hero"
+            },
+            {
+              "name": "full-screen"
+            }
+          ]
+        },
+        {
+          "name": "loop",
+          "valueSet": "v"
+        },
+        {
+          "name": "navigation",
+          "values": [
+            {
+              "name": "auto"
+            },
+            {
+              "name": "always"
+            },
+            {
+              "name": "none"
+            }
+          ]
+        },
+        {
+          "name": "scroll-snap",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "md-carousel-item",
+      "description": "An item container inside an `<md-carousel>`.\n\nhttps://m3.material.io/components/carousel/overview",
+      "attributes": [
+        {
+          "name": "active",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "headline"
+        },
+        {
+          "name": "href"
+        },
+        {
+          "name": "interactive",
+          "valueSet": "v"
+        },
+        {
+          "name": "md-carousel-item",
+          "valueSet": "v"
+        },
+        {
+          "name": "shape",
+          "values": [
+            {
+              "name": "small"
+            },
+            {
+              "name": "medium"
+            },
+            {
+              "name": "large"
+            },
+            {
+              "name": "extra-large"
+            },
+            {
+              "name": "full"
+            }
+          ]
+        },
+        {
+          "name": "subhead"
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "type",
+          "values": [
+            {
+              "name": "filled"
+            },
+            {
+              "name": "elevated"
+            },
+            {
+              "name": "outlined"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-checkbox",
+      "description": "A checkbox component.",
+      "attributes": [
+        {
+          "name": "checked",
+          "description": "Whether or not the checkbox is selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": "Disables the control and prevents user interaction.",
+          "valueSet": "v"
+        },
+        {
+          "name": "indeterminate",
+          "description": "Whether or not the checkbox is indeterminate.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#indeterminate_state_checkboxes",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The HTML name to use in form submission."
+        },
+        {
+          "name": "prevChecked",
+          "valueSet": "v"
+        },
+        {
+          "name": "prevDisabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "prevIndeterminate",
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": "When true, require the checkbox to be selected when participating in\nform submission.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#validation",
+          "valueSet": "v"
+        },
+        {
+          "name": "value",
+          "description": "The value of the checkbox that is submitted with a form when selected.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#value"
+        }
+      ]
+    },
+    {
+      "name": "md-chip",
+      "description": "A chip component.",
+      "attributes": [
+        {
+          "name": "always-focusable",
+          "description": "When true, allow disabled chips to be focused with arrow keys.\n\nAdd this when a chip needs increased visibility when disabled. See\nhttps://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_disabled_controls\nfor more guidance on when this is needed.",
+          "valueSet": "v"
+        },
+        {
+          "name": "avatar",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": "Whether or not the chip is disabled.\n\nDisabled chips are not focusable, unless `always-focusable` is set.",
+          "valueSet": "v"
+        },
+        {
+          "name": "elevated",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-selected-icon",
+          "description": "Only needed for SSR.\n\nAdd this attribute when a filter chip has a `slot=\"selected-icon\"` to avoid\na Flash Of Unstyled Content.",
+          "valueSet": "v"
+        },
+        {
+          "name": "hasIcon",
+          "description": "Only needed for SSR.\n\nAdd this attribute when a chip has a `slot=\"icon\"` to avoid a Flash Of\nUnstyled Content.",
+          "valueSet": "v"
+        },
+        {
+          "name": "href"
+        },
+        {
+          "name": "label",
+          "description": "The label of the chip."
+        },
+        {
+          "name": "removable",
+          "valueSet": "v"
+        },
+        {
+          "name": "remove-only",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "valueSet": "v"
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "type",
+          "description": "The type of chip.\n\nassist, filter, input, suggestion",
+          "values": [
+            {
+              "name": "assist"
+            },
+            {
+              "name": "filter"
+            },
+            {
+              "name": "input"
+            },
+            {
+              "name": "suggestion"
+            }
+          ]
+        },
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
+      "name": "md-chip-set",
+      "description": "A chip set component.",
+      "attributes": []
+    },
+    {
+      "name": "md-date-picker",
+      "description": "Material Design 3 Date Picker component (`<md-date-picker>`).",
+      "attributes": [
+        {
+          "name": "displayDate"
+        },
+        {
+          "name": "hide-header",
+          "valueSet": "v"
+        },
+        {
+          "name": "max"
+        },
+        {
+          "name": "min"
+        },
+        {
+          "name": "open",
+          "valueSet": "v"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "view"
+        }
+      ]
+    },
+    {
+      "name": "md-datetime-picker-dialog",
+      "description": "Material Design 3 modal dialog hosting date and/or time pickers (`<md-datetime-picker-dialog>`).",
+      "attributes": [
+        {
+          "name": "format"
+        },
+        {
+          "name": "max"
+        },
+        {
+          "name": "min"
+        },
+        {
+          "name": "open",
+          "valueSet": "v"
+        },
+        {
+          "name": "type",
+          "values": [
+            {
+              "name": "date"
+            },
+            {
+              "name": "time"
+            },
+            {
+              "name": "datetime-local"
+            }
+          ]
+        },
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
+      "name": "md-dialog",
+      "description": "A dialog component.",
+      "attributes": [
+        {
+          "name": "fullscreen",
+          "valueSet": "v"
+        },
+        {
+          "name": "hasActions",
+          "valueSet": "v"
+        },
+        {
+          "name": "hasHeadline",
+          "valueSet": "v"
+        },
+        {
+          "name": "hasIcon",
+          "valueSet": "v"
+        },
+        {
+          "name": "isAtScrollBottom",
+          "valueSet": "v"
+        },
+        {
+          "name": "isAtScrollTop",
+          "valueSet": "v"
+        },
+        {
+          "name": "open",
+          "description": "Opens the dialog when set to `true` and closes it when set to `false`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "prevent-scrim-close",
+          "valueSet": "v"
+        },
+        {
+          "name": "quick",
+          "description": "Skips the opening and closing animations.",
+          "valueSet": "v"
+        },
+        {
+          "name": "returnValue",
+          "description": "Gets or sets the dialog's return value, usually to indicate which button\na user pressed to close it.\n\nhttps://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/returnValue"
+        },
+        {
+          "name": "stacked",
+          "valueSet": "v"
+        },
+        {
+          "name": "type",
+          "values": [
+            {
+              "name": "alert"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-divider",
+      "description": "A divider component.",
+      "attributes": [
+        {
+          "name": "inset",
+          "description": "Indents the divider with equal padding on both sides.",
+          "valueSet": "v"
+        },
+        {
+          "name": "inset-end",
+          "description": "Indents the divider with padding on the trailing side.",
+          "valueSet": "v"
+        },
+        {
+          "name": "inset-start",
+          "description": "Indents the divider with padding on the leading side.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "md-elevation",
+      "description": "A component for elevation.",
+      "attributes": []
+    },
+    {
+      "name": "md-fab",
+      "description": "Floating action buttons (FABs) help people take primary actions.\nThey’re used to represent the most important action on a screen, such as\nCreate or Reply.",
+      "attributes": [
+        {
+          "name": "extended",
+          "description": "This will allow the fab to expand and use the label",
+          "valueSet": "v"
+        },
+        {
+          "name": "href",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+        },
+        {
+          "name": "label",
+          "description": "The text to display on the FAB."
+        },
+        {
+          "name": "lowered",
+          "description": "Lowers the FAB's elevation.",
+          "valueSet": "v"
+        },
+        {
+          "name": "size",
+          "description": "The size of the FAB.",
+          "values": [
+            {
+              "name": "small"
+            },
+            {
+              "name": "medium"
+            },
+            {
+              "name": "large"
+            }
+          ]
+        },
+        {
+          "name": "target",
+          "description": "Sets target if href is set."
+        },
+        {
+          "name": "variant",
+          "description": "The FAB color variant to render.",
+          "values": [
+            {
+              "name": "surface"
+            },
+            {
+              "name": "primary"
+            },
+            {
+              "name": "secondary"
+            },
+            {
+              "name": "tertiary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-fab-menu",
+      "description": "Material 3 Expressive FAB Menu (`<md-fab-menu>`).\n\nExpands from a Floating Action Button into 2–6 related pill-shaped action\nitems (`<md-fab-menu-item>`), morphing the trigger into a circular 56dp\nclose (`×`) toggle button.",
+      "attributes": [
+        {
+          "name": "align",
+          "values": [
+            {
+              "name": "start"
+            },
+            {
+              "name": "end"
+            }
+          ]
+        },
+        {
+          "name": "close-icon"
+        },
+        {
+          "name": "close-label"
+        },
+        {
+          "name": "color"
+        },
+        {
+          "name": "direction",
+          "values": [
+            {
+              "name": "up"
+            },
+            {
+              "name": "down"
+            }
+          ]
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "extended",
+          "valueSet": "v"
+        },
+        {
+          "name": "icon"
+        },
+        {
+          "name": "label"
+        },
+        {
+          "name": "lowered",
+          "valueSet": "v"
+        },
+        {
+          "name": "open",
+          "valueSet": "v"
+        },
+        {
+          "name": "quick",
+          "valueSet": "v"
+        },
+        {
+          "name": "scrim",
+          "valueSet": "v"
+        },
+        {
+          "name": "size",
+          "values": [
+            {
+              "name": "small"
+            },
+            {
+              "name": "medium"
+            },
+            {
+              "name": "large"
+            }
+          ]
+        },
+        {
+          "name": "variant",
+          "values": [
+            {
+              "name": "primary"
+            },
+            {
+              "name": "secondary"
+            },
+            {
+              "name": "tertiary"
+            },
+            {
+              "name": "surface"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-fab-menu-item",
+      "description": "Material 3 Expressive FAB Menu Item (`<md-fab-menu-item>`).\n\nRepresents a 56dp pill-shaped speed-dial action inside `<md-fab-menu>`.\nRenders a native `<button role=\"menuitem\">` for actions or `<a role=\"menuitem\">`\nwhen `href` is set.",
+      "attributes": [
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "href"
+        },
+        {
+          "name": "icon"
+        },
+        {
+          "name": "keep-open",
+          "valueSet": "v"
+        },
+        {
+          "name": "label"
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
+      "name": "md-field",
+      "description": "A field component.",
+      "attributes": [
+        {
+          "name": "color",
+          "values": [
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "filled"
+            }
+          ]
+        },
+        {
+          "name": "count"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "disableTransitions",
+          "valueSet": "v"
+        },
+        {
+          "name": "error",
+          "valueSet": "v"
+        },
+        {
+          "name": "error-text"
+        },
+        {
+          "name": "focused",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-end",
+          "description": "Whether or not the field has trailing content.",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-start",
+          "description": "Whether or not the field has leading content.",
+          "valueSet": "v"
+        },
+        {
+          "name": "isAnimating",
+          "valueSet": "v"
+        },
+        {
+          "name": "label"
+        },
+        {
+          "name": "max"
+        },
+        {
+          "name": "populated",
+          "valueSet": "v"
+        },
+        {
+          "name": "refreshErrorAlert",
+          "description": "When set to true, the error text's `role=\"alert\"` will be removed, then\nre-added after an animation frame. This will re-announce an error message\nto screen readers.",
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "valueSet": "v"
+        },
+        {
+          "name": "resizable",
+          "valueSet": "v"
+        },
+        {
+          "name": "supporting-text"
+        }
+      ]
+    },
+    {
+      "name": "md-focus-ring",
+      "description": "A focus ring component.",
+      "attributes": [
+        {
+          "name": "inward",
+          "description": "Makes the focus ring animate inwards instead of outwards.",
+          "valueSet": "v"
+        },
+        {
+          "name": "visible",
+          "description": "Makes the focus ring visible.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "md-icon",
+      "description": "A Material Symbols icon component.",
+      "attributes": []
+    },
+    {
+      "name": "md-icon-button",
+      "description": "A button for rendering icons.",
+      "attributes": [
+        {
+          "name": "aria-label-selected",
+          "description": "The `aria-label` of the button when the button is toggleable and selected."
+        },
+        {
+          "name": "color",
+          "description": "filled, tonal, outlined, standard",
+          "values": [
+            {
+              "name": "standard"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "tonal"
+            },
+            {
+              "name": "outlined"
+            }
+          ]
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "flip-icon-in-rtl",
+          "description": "Flips the icon if it is in an RTL context at startup.",
+          "valueSet": "v"
+        },
+        {
+          "name": "flipIcon",
+          "valueSet": "v"
+        },
+        {
+          "name": "href",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+        },
+        {
+          "name": "pressed",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "description": "Sets the selected state. When false, displays the default icon. When true,\ndisplays the selected icon, or the default icon If no `slot=\"selected\"`\nicon is provided.",
+          "valueSet": "v"
+        },
+        {
+          "name": "shape",
+          "description": "Accepted values are 'round' (default), 'square'.",
+          "values": [
+            {
+              "name": "round"
+            },
+            {
+              "name": "square"
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "description": "extra-small, small, medium, large, extra-large",
+          "values": [
+            {
+              "name": "extra-small"
+            },
+            {
+              "name": "small"
+            },
+            {
+              "name": "medium"
+            },
+            {
+              "name": "large"
+            },
+            {
+              "name": "extra-large"
+            }
+          ]
+        },
+        {
+          "name": "target",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute."
+        },
+        {
+          "name": "toggle",
+          "description": "When true, the button will toggle between selected and unselected\nstates",
+          "valueSet": "v"
+        },
+        {
+          "name": "type",
+          "description": "The default behavior of the button. May be \"button\", \"reset\", or \"submit\"\n(default).",
+          "values": [
+            {
+              "name": "button"
+            },
+            {
+              "name": "reset"
+            },
+            {
+              "name": "submit"
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "description": "The value added to a form with the button's name when the button submits a\nform."
+        }
+      ]
+    },
+    {
+      "name": "md-item",
+      "description": "An item layout component that can be used inside list items to give them\ntheir customizable structure.",
+      "attributes": [
+        {
+          "name": "multiline",
+          "description": "Only needed for SSR.\n\nAdd this attribute when an item has two lines to avoid a Flash Of Unstyled\nContent. This attribute is not needed for single line items or items with\nthree or more lines.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "md-list",
+      "description": "Material Design 3 List component.\n\nSupports standard and M3 Expressive segmented layouts, single-select and multi-select modes,\nwhole-item selection, and leading/avatar selection shortcuts.",
+      "attributes": [
+        {
+          "name": "multiselect",
+          "description": "Shorthand boolean for selection=\"multi\".",
+          "valueSet": "v"
+        },
+        {
+          "name": "no-checkmark",
+          "description": "Suppresses automatic fallback checkmark indicators on selectable items.",
+          "valueSet": "v"
+        },
+        {
+          "name": "segmented",
+          "description": "Enables Material 3 Expressive segmented list styling with 2px gaps and shape-morphing corners.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection",
+          "description": "Selection mode: '' (default), 'single', or 'multi' (alias 'multiple').",
+          "values": [
+            {
+              "name": "single"
+            },
+            {
+              "name": "multi"
+            },
+            {
+              "name": "multiple"
+            }
+          ]
+        },
+        {
+          "name": "selection-active",
+          "description": "Reflected state indicating one or more items are currently selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection-required",
+          "description": "When true in multi-select mode, prevents deselecting the last remaining selected item.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection-trigger",
+          "description": "Controls what triggers selection:\n- 'item' (default): clicking anywhere on the list item toggles selection.\n- 'leading': clicking the leading slot (e.g. avatar) toggles selection while row body keeps its primary action.\n- 'leading-mode': clicking the leading slot enters selection mode; while items are selected, clicking anywhere toggles selection.",
+          "values": [
+            {
+              "name": "item"
+            },
+            {
+              "name": "leading"
+            },
+            {
+              "name": "leading-mode"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-list-item",
+      "description": "A Material 3 list item component.",
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": "Disables the item and makes it non-selectable and non-interactive.",
+          "valueSet": "v"
+        },
+        {
+          "name": "href",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+        },
+        {
+          "name": "md-list-item",
+          "description": "READONLY. Sets the `md-list-item` attribute on the element.",
+          "valueSet": "v"
+        },
+        {
+          "name": "no-checkmark",
+          "description": "Suppresses the automatic fallback checkmark indicator in selection mode.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "description": "Whether the list item is currently selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection-active",
+          "description": "Whether the parent list currently has one or more items selected (used in 'leading-mode').",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection-mode",
+          "description": "Selection mode synced from parent `<md-list>`: '', 'single', or 'multi'."
+        },
+        {
+          "name": "selection-trigger",
+          "description": "Selection trigger synced from parent `<md-list>`: 'item', 'leading', or 'leading-mode'."
+        },
+        {
+          "name": "target",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute when `href` is\nset."
+        },
+        {
+          "name": "type",
+          "description": "Sets the behavior of the list item, defaults to \"text\". Change to \"link\" or\n\"button\" for interactive items.",
+          "values": [
+            {
+              "name": "text"
+            },
+            {
+              "name": "button"
+            },
+            {
+              "name": "link"
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "description": "Optional machine value used by parent `<md-list>` `.value` getter/setter."
+        }
+      ]
+    },
+    {
+      "name": "md-loading",
+      "description": "Material Design 3 Expressive morphing shape loading indicator (`<md-loading>`).",
+      "attributes": [
+        {
+          "name": "color"
+        },
+        {
+          "name": "contained",
+          "valueSet": "v"
+        },
+        {
+          "name": "container-color"
+        },
+        {
+          "name": "paused",
+          "valueSet": "v"
+        },
+        {
+          "name": "size"
+        },
+        {
+          "name": "size-ratio"
+        },
+        {
+          "name": "speed"
+        }
+      ]
+    },
+    {
+      "name": "md-menu",
+      "description": "A Material 3 Menu component (`<md-menu>`).",
+      "attributes": [
+        {
+          "name": "anchor",
+          "description": "The ID of the element in the same root node in which the menu should align\nto. Overrides setting `anchorElement = elementReference`.\n\n__NOTE__: anchor or anchorElement must either be an HTMLElement or resolve\nto an HTMLElement in order for menu to open."
+        },
+        {
+          "name": "anchor-corner",
+          "description": "The corner of the anchor which to align the menu in the standard logical\nproperty style of <block>-<inline> e.g. `'end-start'`.\n\nNOTE: This value may not be respected by the menu positioning algorithm\nif the menu would render outisde the viewport."
+        },
+        {
+          "name": "baseline",
+          "description": "Shorthand boolean to opt into the classic Material 3 baseline menu variant.",
+          "valueSet": "v"
+        },
+        {
+          "name": "color-style",
+          "description": "The color style for vertical menus: 'standard' (default) or 'vibrant'."
+        },
+        {
+          "name": "default-focus",
+          "description": "The element that should be focused by default once opened.\n\nNOTE: When setting default focus to 'LIST_ROOT', remember to change\n`tabindex` to `0` and change md-menu's display to something other than\n`display: contents` when necessary."
+        },
+        {
+          "name": "has-overflow",
+          "description": "Displays overflow content like a submenu. Not required in most cases when\nusing `positioning=\"popover\"`.\n\n__NOTE__: This may cause adverse effects if you set\n`md-menu {max-height:...}`\nand have items overflowing items in the \"y\" direction.",
+          "valueSet": "v"
+        },
+        {
+          "name": "menu-corner",
+          "description": "The corner of the menu which to align the anchor in the standard logical\nproperty style of <block>-<inline> e.g. `'start-start'`.\n\nNOTE: This value may not be respected by the menu positioning algorithm\nif the menu would render outisde the viewport."
+        },
+        {
+          "name": "multiselect",
+          "description": "Shorthand boolean for selection=\"multi\".",
+          "valueSet": "v"
+        },
+        {
+          "name": "no-checkmark",
+          "description": "Suppresses automatic checkmark indicators on selectable items.",
+          "valueSet": "v"
+        },
+        {
+          "name": "no-navigation-wrap",
+          "description": "Turns off navigation wrapping. By default, navigating past the end of the\nmenu items will wrap focus back to the beginning and vice versa. Use this\nfor ARIA patterns that do not wrap focus, like combobox.",
+          "valueSet": "v"
+        },
+        {
+          "name": "open",
+          "description": "Opens the menu and makes it visible. Alternative to the `.show()` and\n`.close()` methods",
+          "valueSet": "v"
+        },
+        {
+          "name": "positioning",
+          "description": "Whether the positioning algorithm should calculate relative to the parent\nof the anchor element (`absolute`), relative to the window (`fixed`), or\nrelative to the document (`document`). `popover` will use the popover API\nto render the menu in the top-layer. If your browser does not support the\npopover API, it will fall back to `fixed`.\n\n__Examples for `position = 'fixed'`:__\n\n- If there is no `position:relative` in the given parent tree and the\n  surface is `position:absolute`\n- If the surface is `position:fixed`\n- If the surface is in the \"top layer\"\n- The anchor and the surface do not share a common `position:relative`\n  ancestor\n\nWhen using `positioning=fixed`, in most cases, the menu should position\nitself above most other `position:absolute` or `position:fixed` elements\nwhen placed inside of them. e.g. using a menu inside of an `md-dialog`.\n\n__NOTE__: Fixed menus will not scroll with the page and will be fixed to\nthe window instead.\n\n__Examples for `position = 'document'`:__\n\n- There is no parent that creates a relative positioning context e.g.\n  `position: relative`, `position: absolute`, `transform: translate(x, y)`,\n  etc.\n- You put the effort into hoisting the menu to the top of the DOM like the\n  end of the `<body>` to render over everything or in a top-layer.\n- You are reusing a single `md-menu` element that dynamically renders\n  content.\n\n__Examples for `position = 'popover'`:__\n\n- Your browser supports `popover`.\n- Most cases. Once popover is in browsers, this will become the default.",
+          "values": [
+            {
+              "name": "absolute"
+            },
+            {
+              "name": "fixed"
+            },
+            {
+              "name": "document"
+            },
+            {
+              "name": "popover"
+            }
+          ]
+        },
+        {
+          "name": "quick",
+          "description": "Skips the opening and closing animations.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection",
+          "description": "Selection mode: '' (default action menu), 'single', or 'multi' (alias 'multiple')."
+        },
+        {
+          "name": "selection-required",
+          "description": "When true in multi-select mode, prevents deselecting the last remaining selected item.",
+          "valueSet": "v"
+        },
+        {
+          "name": "skip-restore-focus",
+          "description": "After closing, does not restore focus to the last focused element before\nthe menu was opened.",
+          "valueSet": "v"
+        },
+        {
+          "name": "stay-open-on-focusout",
+          "description": "Keeps the menu open when focus leaves the menu's composed subtree.\n\nNOTE: Focusout behavior will stop propagation of the focusout event. Set\nthis property to true to opt-out of menu's focusout handling altogether.",
+          "valueSet": "v"
+        },
+        {
+          "name": "stay-open-on-outside-click",
+          "description": "Keeps the user clicks outside the menu.\n\nNOTE: clicking outside may still cause focusout to close the menu so see\n`stayOpenOnFocusout`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "typeahead-delay",
+          "description": "The max time between the keystrokes of the typeahead menu behavior before\nit clears the typeahead buffer."
+        },
+        {
+          "name": "variant",
+          "description": "The menu design variant: 'vertical' (default, Material 3 Expressive) or 'baseline'."
+        },
+        {
+          "name": "vertical",
+          "description": "Shorthand boolean to enable the Material 3 Expressive vertical menu variant.",
+          "valueSet": "v"
+        },
+        {
+          "name": "vibrant",
+          "description": "Shorthand boolean to enable vibrant tertiary color style.",
+          "valueSet": "v"
+        },
+        {
+          "name": "xOffset",
+          "description": "Offsets the menu's inline alignment from the anchor by the given number in\npixels. This value is direction aware and will follow the LTR / RTL\ndirection.\n\ne.g. LTR: positive -> right, negative -> left\n     RTL: positive -> left, negative -> right"
+        },
+        {
+          "name": "yOffset",
+          "description": "Offsets the menu's block alignment from the anchor by the given number in\npixels.\n\ne.g. positive -> down, negative -> up"
+        }
+      ]
+    },
+    {
+      "name": "md-menu-item",
+      "description": "A Material 3 menu item component.",
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": "Disables the item and makes it non-selectable and non-interactive.",
+          "valueSet": "v"
+        },
+        {
+          "name": "href",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+        },
+        {
+          "name": "keep-open",
+          "description": "Keeps the menu open if clicked or keyboard selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "menuItemController"
+        },
+        {
+          "name": "no-checkmark",
+          "description": "Suppresses the automatic checkmark indicator in checkable (`menuitemcheckbox`/`menuitemradio`) mode.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "description": "Sets the item in the selected state.",
+          "valueSet": "v"
+        },
+        {
+          "name": "target",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute when `href` is\nset."
+        },
+        {
+          "name": "type",
+          "description": "Sets the behavior and role of the menu item, defaults to \"menuitem\".\nSupported values: \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"option\", \"button\", \"link\".",
+          "values": [
+            {
+              "name": "menuitem"
+            },
+            {
+              "name": "menuitemcheckbox"
+            },
+            {
+              "name": "menuitemradio"
+            },
+            {
+              "name": "option"
+            },
+            {
+              "name": "button"
+            },
+            {
+              "name": "link"
+            }
+          ]
+        },
+        {
+          "name": "typeahead-text",
+          "description": "The text that is selectable via typeahead. If not set, defaults to the\ninnerText of the item slotted into the `\"headline\"` slot."
+        },
+        {
+          "name": "value",
+          "description": "Optional value associated with this item when used in selectable menus."
+        }
+      ]
+    },
+    {
+      "name": "md-nav-bar",
+      "description": "Material Design 3 Navigation Bar component (`<md-nav-bar>`).",
+      "attributes": [
+        {
+          "name": "active-index"
+        },
+        {
+          "name": "hide-inactive-labels",
+          "valueSet": "v"
+        },
+        {
+          "name": "tabs"
+        }
+      ]
+    },
+    {
+      "name": "md-nav-item",
+      "description": "Navigation destination item used inside `<md-nav-bar>` and `<md-nav-rail>`.",
+      "attributes": [
+        {
+          "name": "active",
+          "valueSet": "v"
+        },
+        {
+          "name": "badge-value"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "expanded",
+          "description": "This will the label horizontally instead of vertically.",
+          "valueSet": "v"
+        },
+        {
+          "name": "hide-inactive-label",
+          "valueSet": "v"
+        },
+        {
+          "name": "href"
+        },
+        {
+          "name": "label"
+        },
+        {
+          "name": "show-badge",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "md-nav-rail",
+      "description": "Material Design 3 expandable Navigation Rail component (`<md-nav-rail>`).\n\nhttps://m3.material.io/components/navigation-rail/specs",
+      "attributes": [
+        {
+          "name": "active-index"
+        },
+        {
+          "name": "expanded",
+          "valueSet": "v"
+        },
+        {
+          "name": "hide-inactive-labels",
+          "valueSet": "v"
+        },
+        {
+          "name": "tabs"
+        }
+      ]
+    },
+    {
+      "name": "md-progress",
+      "description": "Material Design 3 Progress Indicator (`<md-progress>`).\n\nSupports `type=\"circular\" | \"linear\"`, determinate and `indeterminate` states,\n`four-color` indeterminate palette cycling, and M3 Expressive `shape=\"flat\" | \"wavy\"`.",
+      "attributes": [
+        {
+          "name": "buffer",
+          "description": "Buffer amount to display, a fraction between 0 and `max`.\nIf the value is 0 or negative, the buffer is not displayed."
+        },
+        {
+          "name": "four-color",
+          "description": "Whether or not to render indeterminate mode using 4 colors instead of one.",
+          "valueSet": "v"
+        },
+        {
+          "name": "indeterminate",
+          "description": "Whether or not to display indeterminate progress, which gives no indication\nto how long an activity will take.",
+          "valueSet": "v"
+        },
+        {
+          "name": "max",
+          "description": "Maximum progress to display, defaults to 1."
+        },
+        {
+          "name": "shape",
+          "description": "Visual shape style: `'flat'` (default) or `'wavy'` (M3 Expressive).",
+          "values": [
+            {
+              "name": "flat"
+            },
+            {
+              "name": "wavy"
+            }
+          ]
+        },
+        {
+          "name": "type",
+          "description": "Progress variant: `'circular'` (default) or `'linear'`.",
+          "values": [
+            {
+              "name": "circular"
+            },
+            {
+              "name": "linear"
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "description": "Progress to display, a fraction between 0 and `max`."
+        }
+      ]
+    },
+    {
+      "name": "md-radio",
+      "description": "A radio component.",
+      "attributes": [
+        {
+          "name": "checked",
+          "description": "Whether or not the radio is selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": "Disables the control and prevents user interaction.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The HTML name to use in form submission."
+        },
+        {
+          "name": "required",
+          "description": "Whether or not the radio is required. If any radio is required in a group,\nall radios are implicitly required.",
+          "valueSet": "v"
+        },
+        {
+          "name": "value",
+          "description": "The element value to use in form submission when checked."
+        }
+      ]
+    },
+    {
+      "name": "md-ripple",
+      "description": "Ripples, also known as state layers, are visual indicators used to\ncommunicate the status of a component or interactive element.",
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": "Disables the ripple.",
+          "valueSet": "v"
+        },
+        {
+          "name": "hovered",
+          "valueSet": "v"
+        },
+        {
+          "name": "pressed",
+          "valueSet": "v"
+        },
+        {
+          "name": "rippleScale"
+        },
+        {
+          "name": "rippleSize"
+        }
+      ]
+    },
+    {
+      "name": "md-search",
+      "description": "Material Design 3 Search bar and search view component (`<md-search>`).",
+      "attributes": [
+        {
+          "name": "center-aligned",
+          "description": "Center-aligns the supporting/hint text.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": "Disables the control and prevents user interaction.",
+          "valueSet": "v"
+        },
+        {
+          "name": "elevated",
+          "description": "Applies resting elevation (level 3) to the search bar container.",
+          "valueSet": "v"
+        },
+        {
+          "name": "label",
+          "description": "Accessible label for the search input (sets aria-label)."
+        },
+        {
+          "name": "name",
+          "description": "The HTML name to use in form submission."
+        },
+        {
+          "name": "no-clear",
+          "description": "Hides the automatic clear ('close') button when text is present.",
+          "valueSet": "v"
+        },
+        {
+          "name": "no-filter",
+          "description": "Disables automatic filtering of slotted suggestion items on input.",
+          "valueSet": "v"
+        },
+        {
+          "name": "open",
+          "description": "Whether the search suggestions/results view is open.",
+          "valueSet": "v"
+        },
+        {
+          "name": "placeholder",
+          "description": "Supporting / hint text shown when the search input is empty."
+        },
+        {
+          "name": "value",
+          "description": "Current search query value."
+        },
+        {
+          "name": "view",
+          "description": "Search view layout mode: 'auto' (fullscreen <600px, docked >=600px) | 'docked' | 'fullscreen'.",
+          "values": [
+            {
+              "name": "auto"
+            },
+            {
+              "name": "docked"
+            },
+            {
+              "name": "fullscreen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-select",
+      "attributes": [
+        {
+          "name": "clamp-menu-width",
+          "description": "Clamps the menu-width to the width of the select.",
+          "valueSet": "v"
+        },
+        {
+          "name": "color",
+          "description": "outlined or filled",
+          "values": [
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "filled"
+            }
+          ]
+        },
+        {
+          "name": "default-focus"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "display-text",
+          "description": "Text to display in the field. Only set for SSR."
+        },
+        {
+          "name": "error",
+          "description": "Gets or sets whether or not the select is in a visually invalid state.\n\nThis error state overrides the error state controlled by\n`reportValidity()`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "error-text",
+          "description": "The error message that replaces supporting text when `error` is true. If\n`errorText` is an empty string, then the supporting text will continue to\nshow.\n\nThis error message overrides the error message displayed by\n`reportValidity()`."
+        },
+        {
+          "name": "focused",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-leading-icon",
+          "description": "Whether or not the text field has a leading icon. Used for SSR.",
+          "valueSet": "v"
+        },
+        {
+          "name": "label",
+          "description": "The floating label for the field."
+        },
+        {
+          "name": "last-selected-option",
+          "description": "Used for `input` and `change` event change detection."
+        },
+        {
+          "name": "last-selected-option-records"
+        },
+        {
+          "name": "last-user-set-selected-index",
+          "description": "Used for initializing select when the user sets the `selectedIndex`\ndirectly."
+        },
+        {
+          "name": "last-user-set-value",
+          "description": "Used for initializing select when the user sets the `value` directly."
+        },
+        {
+          "name": "md-menu-item",
+          "valueSet": "v"
+        },
+        {
+          "name": "menu-align",
+          "description": "Whether the menu should be aligned to the start or the end of the select's\ntextbox."
+        },
+        {
+          "name": "menu-positioning",
+          "description": "Whether or not the underlying md-menu should be position: fixed to display\nin a top-level manner, or position: absolute.\n\nposition:fixed is useful for cases where select is inside of another\nelement with stacking context and hidden overflows such as `md-dialog`.",
+          "values": [
+            {
+              "name": "absolute"
+            },
+            {
+              "name": "fixed"
+            },
+            {
+              "name": "popover"
+            }
+          ]
+        },
+        {
+          "name": "name",
+          "description": "The HTML name to use in form submission."
+        },
+        {
+          "name": "nativeError",
+          "description": "Whether or not a native error has been reported via `reportValidity()`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "nativeErrorText",
+          "description": "The validation message displayed from a native error via\n`reportValidity()`."
+        },
+        {
+          "name": "open",
+          "valueSet": "v"
+        },
+        {
+          "name": "quick",
+          "description": "Opens the menu synchronously with no animation.",
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": "Whether or not the select is required.",
+          "valueSet": "v"
+        },
+        {
+          "name": "select-width"
+        },
+        {
+          "name": "selected",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected-index",
+          "description": "The index of the currently selected option.\n\nNote: For SSR, set `[selected]` on the requested option and `displayText`\nrather than setting `selectedIndex` setting `selectedIndex` will incur a\nDOM query."
+        },
+        {
+          "name": "supporting-text",
+          "description": "Conveys additional information below the select, such as how it should\nbe used."
+        },
+        {
+          "name": "typeahead-delay",
+          "description": "The max time between the keystrokes of the typeahead select / menu behavior\nbefore it clears the typeahead buffer."
+        },
+        {
+          "name": "typeahead-text"
+        },
+        {
+          "name": "value",
+          "description": "The value of the currently selected option.\n\nNote: For SSR, set `[selected]` on the requested option and `displayText`\nrather than setting `value` setting `value` will incur a DOM query."
+        }
+      ]
+    },
+    {
+      "name": "md-select-option",
+      "description": "An option item inside `<md-select>`.",
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": "Disables the item and makes it non-selectable and non-interactive.",
+          "valueSet": "v"
+        },
+        {
+          "name": "display-text",
+          "description": "The text that is displayed in the select field when selected. If not set,\ndefaults to the textContent of the item slotted into the `\"headline\"` slot."
+        },
+        {
+          "name": "href",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+        },
+        {
+          "name": "keep-open",
+          "description": "Keeps the menu open if clicked or keyboard selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "md-menu-item",
+          "description": "READONLY: self-identifies as a menu item and sets its identifying attribute",
+          "valueSet": "v"
+        },
+        {
+          "name": "menuItemController"
+        },
+        {
+          "name": "no-checkmark",
+          "description": "Suppresses the automatic checkmark indicator in checkable (`menuitemcheckbox`/`menuitemradio`) mode.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "description": "Sets the item in the selected state.",
+          "valueSet": "v"
+        },
+        {
+          "name": "target",
+          "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute when `href` is\nset."
+        },
+        {
+          "name": "type",
+          "description": "Sets the behavior and role of the menu item, defaults to \"menuitem\".\nSupported values: \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"option\", \"button\", \"link\".",
+          "values": [
+            {
+              "name": "menuitem"
+            },
+            {
+              "name": "menuitemcheckbox"
+            },
+            {
+              "name": "menuitemradio"
+            },
+            {
+              "name": "option"
+            },
+            {
+              "name": "button"
+            },
+            {
+              "name": "link"
+            }
+          ]
+        },
+        {
+          "name": "typeahead-text",
+          "description": "The text that is selectable via typeahead. If not set, defaults to the\ninnerText of the item slotted into the `\"headline\"` slot."
+        },
+        {
+          "name": "value",
+          "description": "Optional value associated with this item when used in selectable menus."
+        }
+      ]
+    },
+    {
+      "name": "md-sheet",
+      "description": "Material 3 Sheet component supporting both Bottom Sheets and Side Sheets.\n\n- **Bottom sheets** (`position=\"bottom\"`, default) anchor secondary content to the bottom of the screen.\n- **Side sheets** (`position=\"end\" | \"start\" | \"right\" | \"left\"`) anchor supplementary content to the vertical edge of the screen.\n- Supports **modal** sheets (with a backdrop scrim) and **standard** sheets (`modal=\"false\"`, coplanar with primary content).",
+      "attributes": [
+        {
+          "name": "back-label"
+        },
+        {
+          "name": "close-label"
+        },
+        {
+          "name": "detached",
+          "valueSet": "v"
+        },
+        {
+          "name": "divider",
+          "valueSet": "v"
+        },
+        {
+          "name": "full-width",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-back-button",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-close-button"
+        },
+        {
+          "name": "has-drag-handle"
+        },
+        {
+          "name": "headline"
+        },
+        {
+          "name": "inline",
+          "valueSet": "v"
+        },
+        {
+          "name": "modal",
+          "valueSet": "v"
+        },
+        {
+          "name": "open",
+          "valueSet": "v"
+        },
+        {
+          "name": "position",
+          "values": [
+            {
+              "name": "bottom"
+            },
+            {
+              "name": "end"
+            },
+            {
+              "name": "start"
+            },
+            {
+              "name": "side"
+            },
+            {
+              "name": "right"
+            },
+            {
+              "name": "left"
+            }
+          ]
+        },
+        {
+          "name": "prevent-scrim-close",
+          "valueSet": "v"
+        },
+        {
+          "name": "quick",
+          "valueSet": "v"
+        },
+        {
+          "name": "returnValue"
+        },
+        {
+          "name": "type",
+          "values": [
+            {
+              "name": "modal"
+            },
+            {
+              "name": "standard"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-slider",
+      "description": "Slider component.",
+      "attributes": [
+        {
+          "name": "aria-label-end",
+          "description": "Aria label for the slider's end handle displayed when\nrange is true."
+        },
+        {
+          "name": "aria-label-start",
+          "description": "Aria label for the slider's start handle displayed when\nrange is true."
+        },
+        {
+          "name": "aria-valuetext-end",
+          "description": "Aria value text for the slider's end value displayed when\nrange is true."
+        },
+        {
+          "name": "aria-valuetext-start",
+          "description": "Aria value text for the slider's start value displayed when\nrange is true."
+        },
+        {
+          "name": "disabled",
+          "description": "Disables the control and prevents user interaction.",
+          "valueSet": "v"
+        },
+        {
+          "name": "handleEndHover",
+          "valueSet": "v"
+        },
+        {
+          "name": "handleStartHover",
+          "valueSet": "v"
+        },
+        {
+          "name": "labeled",
+          "description": "Whether or not to show a value label when activated.",
+          "valueSet": "v"
+        },
+        {
+          "name": "max",
+          "description": "The slider maximum value"
+        },
+        {
+          "name": "min",
+          "description": "The slider minimum value"
+        },
+        {
+          "name": "name",
+          "description": "The HTML name to use in form submission."
+        },
+        {
+          "name": "range",
+          "description": "Whether or not to show a value range. When false, the slider displays\na slideable handle for the value property; when true, it displays\nslideable handles for the valueStart and valueEnd properties.",
+          "valueSet": "v"
+        },
+        {
+          "name": "step",
+          "description": "The step between values."
+        },
+        {
+          "name": "ticks",
+          "description": "Whether or not to show tick marks.",
+          "valueSet": "v"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "value-end"
+        },
+        {
+          "name": "value-label",
+          "description": "An optional label for the slider's value displayed when range is\nfalse; if not set, the label is the value itself."
+        },
+        {
+          "name": "value-label-end",
+          "description": "An optional label for the slider's end value displayed when\nrange is true; if not set, the label is the valueEnd itself."
+        },
+        {
+          "name": "value-label-start",
+          "description": "An optional label for the slider's start value displayed when\nrange is true; if not set, the label is the valueStart itself."
+        },
+        {
+          "name": "value-start"
+        }
+      ]
+    },
+    {
+      "name": "md-snackbar",
+      "description": "Material Design 3 Snackbar component (`<md-snackbar>`).",
+      "attributes": [
+        {
+          "name": "action"
+        },
+        {
+          "name": "duration"
+        },
+        {
+          "name": "message"
+        },
+        {
+          "name": "open",
+          "valueSet": "v"
+        },
+        {
+          "name": "show-close-icon",
+          "valueSet": "v"
+        },
+        {
+          "name": "stacked",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "md-split-button",
+      "description": "Material 3 Split Button component combining a primary action button and a menu trigger button.",
+      "attributes": [
+        {
+          "name": "color",
+          "values": [
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "elevated"
+            },
+            {
+              "name": "tonal"
+            },
+            {
+              "name": "text"
+            }
+          ]
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "separator-type",
+          "values": [
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "elevated"
+            },
+            {
+              "name": "tonal"
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "values": [
+            {
+              "name": "extra-small"
+            },
+            {
+              "name": "small"
+            },
+            {
+              "name": "medium"
+            },
+            {
+              "name": "large"
+            },
+            {
+              "name": "extra-large"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-sub-menu",
+      "description": "A Material 3 sub-menu container pairing a trigger item with a nested `<md-menu>`.",
+      "attributes": [
+        {
+          "name": "anchorCorner",
+          "description": "The anchorCorner to set on the submenu."
+        },
+        {
+          "name": "hoverCloseDelay",
+          "description": "The delay between ponterleave and the submenu closing."
+        },
+        {
+          "name": "hoverOpenDelay",
+          "description": "The delay between mouseenter and submenu opening."
+        },
+        {
+          "name": "isSubMenu",
+          "description": "READONLY: self-identifies as a menu item and sets its identifying attribute",
+          "valueSet": "v"
+        },
+        {
+          "name": "menuCorner",
+          "description": "The menuCorner to set on the submenu."
+        }
+      ]
+    },
+    {
+      "name": "md-switch",
+      "description": "Material Design 3 Switch component (`<md-switch>`).",
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": "Disables the control and prevents user interaction.",
+          "valueSet": "v"
+        },
+        {
+          "name": "icons",
+          "description": "Shows both the selected and deselected icons.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The HTML name to use in form submission."
+        },
+        {
+          "name": "required",
+          "description": "When true, require the switch to be selected when participating in\nform submission.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#validation",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "description": "Puts the switch in the selected state and sets the form submission value to\nthe `value` property.",
+          "valueSet": "v"
+        },
+        {
+          "name": "show-only-selected-icon",
+          "description": "Shows only the selected icon, and not the deselected icon. If `true`,\noverrides the behavior of the `icons` property.",
+          "valueSet": "v"
+        },
+        {
+          "name": "value",
+          "description": "The value associated with this switch on form submission. `null` is\nsubmitted when `selected` is `false`."
+        }
+      ]
+    },
+    {
+      "name": "md-tab",
+      "description": "Material Design 3 Tab component (`<md-tab>`).",
+      "attributes": [
+        {
+          "name": "active",
+          "description": "Whether or not the tab is selected.",
+          "valueSet": "v"
+        },
+        {
+          "name": "badge-value",
+          "description": "Optional badge count/text value (up to 4 characters, e.g. \"3\" or \"99+\")."
+        },
+        {
+          "name": "has-icon",
+          "description": "In SSR, set this to true when an icon is present.",
+          "valueSet": "v"
+        },
+        {
+          "name": "hasBadge",
+          "valueSet": "v"
+        },
+        {
+          "name": "href"
+        },
+        {
+          "name": "icon-only",
+          "description": "In SSR, set this to true when there is no label and only an icon.",
+          "valueSet": "v"
+        },
+        {
+          "name": "inline-icon",
+          "description": "Whether or not the icon renders inline with label or stacked vertically.",
+          "valueSet": "v"
+        },
+        {
+          "name": "md-tab",
+          "description": "The attribute `md-tab` indicates that the element is a tab for the parent\nelement, `<md-tabs>`. Make sure if you're implementing your own `md-tab`\ncomponent that you have an `md-tab` attribute set.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selected",
+          "valueSet": "v"
+        },
+        {
+          "name": "show-badge",
+          "description": "Whether to render a notification badge on the tab.",
+          "valueSet": "v"
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "type",
+          "values": [
+            {
+              "name": "primary"
+            },
+            {
+              "name": "secondary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "md-tabs",
+      "attributes": [
+        {
+          "name": "active-tab-index",
+          "description": "The index of the currently selected tab."
+        },
+        {
+          "name": "auto-activate",
+          "description": "Whether or not to automatically select a tab when it is focused.",
+          "valueSet": "v"
+        },
+        {
+          "name": "scrollable",
+          "description": "Whether tabs size to their content and scroll horizontally with M3's 52dp leading offset.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "md-text-field",
+      "description": "A text field component.",
+      "attributes": [
+        {
+          "name": "autocomplete",
+          "description": "Describes what, if any, type of autocomplete functionality the input\nshould provide.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/autocomplete"
+        },
+        {
+          "name": "color",
+          "description": "Visual variant of the text field (`outlined` or `filled`).",
+          "values": [
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "filled"
+            }
+          ]
+        },
+        {
+          "name": "cols",
+          "description": "The number of cols to display for a `color=\"text\"area\"` text field.\nDefaults to 20."
+        },
+        {
+          "name": "dirty",
+          "description": "Returns true when the text field has been interacted with. Native\nvalidation errors only display in response to user interactions.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": "Disables the control and prevents user interaction.",
+          "valueSet": "v"
+        },
+        {
+          "name": "error",
+          "description": "Gets or sets whether or not the text field is in a visually invalid state.\n\nThis error state overrides the error state controlled by\n`reportValidity()`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "error-text",
+          "description": "The error message that replaces supporting text when `error` is true. If\n`errorText` is an empty string, then the supporting text will continue to\nshow.\n\nThis error message overrides the error message displayed by\n`reportValidity()`."
+        },
+        {
+          "name": "focused",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-leading-icon",
+          "description": "Whether or not the text field has a leading icon. Used for SSR.",
+          "valueSet": "v"
+        },
+        {
+          "name": "has-trailing-icon",
+          "description": "Whether or not the text field has a trailing icon. Used for SSR.",
+          "valueSet": "v"
+        },
+        {
+          "name": "inputMode"
+        },
+        {
+          "name": "label",
+          "description": "The floating Material label of the textfield component. It informs the user\nabout what information is requested for a text field. It is aligned with\nthe input text, is always visible, and it floats when focused or when text\nis entered into the textfield. This label also sets accessibilty labels,\nbut the accessible label is overriden by `aria-label`.\n\nLearn more about floating labels from the Material Design guidelines:\nhttps://m3.material.io/components/text-fields/guidelines"
+        },
+        {
+          "name": "max",
+          "description": "Defines the greatest value in the range of permitted values.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#max"
+        },
+        {
+          "name": "maxLength",
+          "description": "The maximum number of characters a user can enter into the text field. Set\nto -1 for none.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#maxlength"
+        },
+        {
+          "name": "min",
+          "description": "Defines the most negative value in the range of permitted values.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#min"
+        },
+        {
+          "name": "minLength",
+          "description": "The minimum number of characters a user can enter into the text field. Set\nto -1 for none.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#minlength"
+        },
+        {
+          "name": "multiple",
+          "description": "Indicates that input accepts multiple email addresses.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/email#multiple",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The HTML name to use in form submission."
+        },
+        {
+          "name": "native-error",
+          "description": "Whether or not a native error has been reported via `reportValidity()`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "native-error-text",
+          "description": "The validation message displayed from a native error via\n`reportValidity()`."
+        },
+        {
+          "name": "no-spinner",
+          "description": "When true, hide the spinner for `type=\"number\"` text fields.",
+          "valueSet": "v"
+        },
+        {
+          "name": "pattern",
+          "description": "A regular expression that the text field's value must match to pass\nconstraint validation.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#pattern"
+        },
+        {
+          "name": "placeholder",
+          "description": "Defines the text displayed in the textfield when it has no value. Provides\na brief hint to the user as to the expected type of data that should be\nentered into the control. Unlike `label`, the placeholder is not visible\nand does not float when the textfield has a value.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/placeholder"
+        },
+        {
+          "name": "prefix-text",
+          "description": "An optional prefix to display before the input value."
+        },
+        {
+          "name": "readOnly",
+          "description": "Indicates whether or not a user should be able to edit the text field's\nvalue.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#readonly",
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": "Indicates that the user must specify a value for the input before the\nowning form can be submitted and will render an error state when\n`reportValidity()` is invoked when value is empty. Additionally the\nfloating label will render an asterisk `\"*\"` when true.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/required",
+          "valueSet": "v"
+        },
+        {
+          "name": "rows",
+          "description": "The number of rows to display for a `color=\"text\"area\"` text field.\nDefaults to 2."
+        },
+        {
+          "name": "step",
+          "description": "Returns or sets the element's step attribute, which works with min and max\nto limit the increments at which a numeric or datetime value can be set.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#step"
+        },
+        {
+          "name": "suffix-text",
+          "description": "An optional suffix to display after the input value."
+        },
+        {
+          "name": "supporting-text",
+          "description": "Conveys additional information below the text field, such as how it should\nbe used."
+        },
+        {
+          "name": "text-direction",
+          "description": "Override the input text CSS `direction`. Useful for RTL languages that use\nLTR notation for fractions."
+        },
+        {
+          "name": "type",
+          "description": "The `<input>` type to use, defaults to \"text\". The type greatly changes how\nthe text field behaves.\n\nText fields support a limited number of `<input>` types:\n\n- text\n- textarea\n- email\n- number\n- password\n- search\n- tel\n- url\n- color\n\nSee\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#input_types\nfor more details on each input type.",
+          "values": [
+            {
+              "name": "text"
+            },
+            {
+              "name": "textarea"
+            },
+            {
+              "name": "email"
+            },
+            {
+              "name": "number"
+            },
+            {
+              "name": "password"
+            },
+            {
+              "name": "search"
+            },
+            {
+              "name": "tel"
+            },
+            {
+              "name": "url"
+            },
+            {
+              "name": "color"
+            },
+            {
+              "name": "date"
+            },
+            {
+              "name": "time"
+            },
+            {
+              "name": "datetime-local"
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "description": "The current value of the text field. It is always a string."
+        }
+      ]
+    },
+    {
+      "name": "md-time-picker",
+      "description": "Material Design 3 Time Picker component (`<md-time-picker>`).",
+      "attributes": [
+        {
+          "name": "format"
+        },
+        {
+          "name": "input-mode",
+          "values": [
+            {
+              "name": "dial"
+            },
+            {
+              "name": "input"
+            }
+          ]
+        },
+        {
+          "name": "period"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "view"
+        }
+      ]
+    },
+    {
+      "name": "md-tooltip",
+      "description": "Material Design 3 Tooltip component (`<md-tooltip>`).",
+      "attributes": [
+        {
+          "name": "headline"
+        },
+        {
+          "name": "open",
+          "valueSet": "v"
+        },
+        {
+          "name": "text"
+        },
+        {
+          "name": "type",
+          "values": [
+            {
+              "name": "plain"
+            },
+            {
+              "name": "rich"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -276,6 +276,9 @@ export class SingleSelectionController {
  * interaction. --bubbles
  * @fires change {Event} Dispatched when the value changes from user
  * interaction. --bubbles --composed
+ * @cssprop --md-radio-icon-size - Width and height of the radio icon.
+ * @cssprop --md-radio-icon-color - Unselected radio outline color.
+ * @cssprop --md-radio-selected-icon-color - Selected radio icon color.
  */
 export class Radio extends radioBaseClass {
   static properties = {

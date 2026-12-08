@@ -1,0 +1,5275 @@
+{
+  "$schema": "https://json.schemastore.org/web-types",
+  "name": "material",
+  "version": "3.7.19",
+  "js-types-syntax": "typescript",
+  "description-markup": "markdown",
+  "contributions": {
+    "html": {
+      "elements": [
+        {
+          "name": "md-app-bar",
+          "source": {
+            "module": "./app/bar.js",
+            "symbol": "AppBar"
+          },
+          "description": "Material Design 3 Top App Bar component.\n\nImplements the Material Design 3 App Bar specification:\nhttps://m3.material.io/components/app-bars/overview\n\nVariants supported:\n- `small`: Standard 64px single-row top app bar with left-aligned title.\n- `center-aligned`: 64px single-row top app bar with centered title.\n- `medium-flexible`: 112px–136px two-row flexible bar, collapses to 64px on scroll.\n- `large-flexible`: 120px–152px two-row flexible bar, collapses to 64px on scroll.\n- `search`: 64px search app bar with embedded M3 search bar.",
+          "attributes": [
+            {
+              "name": "center-aligned",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shorthand boolean attribute to center-align the headline or search hint text"
+            },
+            {
+              "name": "collapsed",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether a flexible (medium/large) app bar is collapsed down to 64px"
+            },
+            {
+              "name": "headline",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Main headline / title text"
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Backwards-compatible label property (used as title or search field label)"
+            },
+            {
+              "name": "placeholder",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Placeholder for search variant text field"
+            },
+            {
+              "name": "scroll-behavior",
+              "value": {
+                "kind": "plain",
+                "type": "'none' | 'scroll' | 'collapse'"
+              },
+              "description": "Automatic scroll response: 'none' | 'scroll' | 'collapse'"
+            },
+            {
+              "name": "scroll-target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "CSS selector of scroll target or 'window'"
+            },
+            {
+              "name": "scrolled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether the app bar has elevation and surface-container color applied from scrolling"
+            },
+            {
+              "name": "subtitle",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Optional subtitle text"
+            },
+            {
+              "name": "title",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Alias for `headline`"
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'small' | 'center-aligned' | 'medium-flexible' | 'large-flexible' | 'search'"
+              },
+              "description": "App bar variant: 'small' | 'center-aligned' | 'medium-flexible' | 'large-flexible' | 'search'"
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Value for search variant text field"
+            },
+            {
+              "name": "variant",
+              "value": {
+                "kind": "plain",
+                "type": "'small' | 'center-aligned' | 'medium-flexible' | 'large-flexible' | 'search' | ''"
+              },
+              "description": "Alias for `type`"
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for action items or content."
+            },
+            {
+              "name": "action-items",
+              "description": "Trailing action icon buttons."
+            },
+            {
+              "name": "headline",
+              "description": "Custom headline markup."
+            },
+            {
+              "name": "leading-icon",
+              "description": "Alias for leading navigation icon."
+            },
+            {
+              "name": "navigation-icon",
+              "description": "Leading navigation icon button (e.g. menu or back button)."
+            },
+            {
+              "name": "search-field",
+              "description": "Custom search field override for `type=\"search\"`."
+            },
+            {
+              "name": "subtitle",
+              "description": "Custom subtitle markup."
+            },
+            {
+              "name": "suggestions",
+              "description": "Search suggestion items when `type=\"search\"`."
+            },
+            {
+              "name": "title",
+              "description": "Alias for headline slot."
+            },
+            {
+              "name": "trailing-icon",
+              "description": "Trailing icon button or avatar."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Dispatched when search input commits value."
+            },
+            {
+              "name": "input",
+              "description": "{Event} Dispatched when search input value changes."
+            },
+            {
+              "name": "search",
+              "description": "{CustomEvent<{value: string}>} Dispatched when search is submitted."
+            }
+          ]
+        },
+        {
+          "name": "md-badge",
+          "source": {
+            "module": "./badge/badge.js",
+            "symbol": "Badge"
+          },
+          "description": "Material Design 3 Badge (`<md-badge>`).",
+          "attributes": [
+            {
+              "name": "inline",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        {
+          "name": "md-button",
+          "source": {
+            "module": "./buttons/button.js",
+            "symbol": "Button"
+          },
+          "description": "A material 3 expressive button component.\n\nhttps://m3.material.io/components/buttons/overview",
+          "attributes": [
+            {
+              "name": "checkmark",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether to show a checkmark icon when selected."
+            },
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "'outlined' | 'filled' | 'elevated' | 'tonal' | 'text'"
+              },
+              "description": "Accepted values are 'outlined', 'filled' (default), 'elevated', 'tonal', 'text'"
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "has-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether to display the icon or not."
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The URL that the link button points to."
+            },
+            {
+              "name": "pressed",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the toggle button is selected."
+            },
+            {
+              "name": "shape",
+              "value": {
+                "kind": "plain",
+                "type": "'round' | 'square'"
+              },
+              "description": "Accepted values are 'round' (default), 'square'."
+            },
+            {
+              "name": "size",
+              "value": {
+                "kind": "plain",
+                "type": "'extra-small' | 'small' | 'medium' | 'large' | 'extra-large'"
+              },
+              "description": "Accepted values are 'small' (default), 'extra-small', 'medium', 'large', 'extra-large'."
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Where to display the linked `href` URL for a link button. Common options\ninclude `_blank` to open in a new tab."
+            },
+            {
+              "name": "toggle",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Set to turn this into a toggle button."
+            },
+            {
+              "name": "trailing-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether to render the icon at the inline end of the label rather than the\ninline start.\n\n_Note:_ Link buttons cannot have trailing icons."
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'button' | 'reset' | 'submit'"
+              },
+              "description": "The default behavior of the button. May be \"button\", \"reset\", or \"submit\"\n(default)."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The value added to a form with the button's name when the button submits a\nform."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for the button label text."
+            },
+            {
+              "name": "icon",
+              "description": "Optional icon displayed before or after the label."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "Fired when a toggle button's `selected` state changes."
+            },
+            {
+              "name": "input"
+            }
+          ]
+        },
+        {
+          "name": "md-button-group",
+          "source": {
+            "module": "./buttons/button-group.js",
+            "symbol": "ButtonGroup"
+          },
+          "description": "A Material 3 Button Group layout component.\n\nSupports standard (8px gap) and connected (2px gap, merged inner radii, single/multi-select) variants.\n\nhttps://m3.material.io/components/button-groups/overview",
+          "attributes": [
+            {
+              "name": "checkmark",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "connected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "multiselect",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "selection-required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "size",
+              "value": {
+                "kind": "plain",
+                "type": "'extra-small' | 'small' | 'medium' | 'large' | 'extra-large' | ''"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-button>` or `<md-icon-button>` children."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{CustomEvent<{button: import('./button.js').Button, selected: boolean, value: string|string[], selectedIndex: number}>} Dispatched when the selection changes within the button group."
+            }
+          ]
+        },
+        {
+          "name": "md-card",
+          "source": {
+            "module": "./card/card.js",
+            "symbol": "Card"
+          },
+          "description": "A Material 3 card component.",
+          "attributes": [
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'elevated' | 'filled' | 'outlined'"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for card content."
+            }
+          ]
+        },
+        {
+          "name": "md-carousel",
+          "source": {
+            "module": "./carousel/carousel.js",
+            "symbol": "Carousel"
+          },
+          "description": "A Material 3 Carousel component supporting multi-browse, uncontained, hero,\ncentered-hero, and full-screen layout strategies.\n\nhttps://m3.material.io/components/carousel/overview",
+          "attributes": [
+            {
+              "name": "active-index",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "aria-label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "autoplay",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "hide-scrollbar",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "indicators",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "item-spacing",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "item-width",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "layout",
+              "value": {
+                "kind": "plain",
+                "type": "'multi-browse' | 'uncontained' | 'hero' | 'centered-hero' | 'full-screen'"
+              }
+            },
+            {
+              "name": "loop",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "navigation",
+              "value": {
+                "kind": "plain",
+                "type": "'auto' | 'always' | 'none'"
+              }
+            },
+            {
+              "name": "scroll-snap",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-carousel-item>` children."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{CustomEvent<{index: number, item: import('./carousel-item.js').CarouselItem}>} Dispatched when the active item changes."
+            },
+            {
+              "name": "scroll",
+              "description": "{Event} Dispatched when the carousel is scrolled."
+            }
+          ]
+        },
+        {
+          "name": "md-carousel-item",
+          "source": {
+            "module": "./carousel/carousel-item.js",
+            "symbol": "CarouselItem"
+          },
+          "description": "An item container inside an `<md-carousel>`.\n\nhttps://m3.material.io/components/carousel/overview",
+          "attributes": [
+            {
+              "name": "active",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "headline",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "interactive",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "md-carousel-item",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "shape",
+              "value": {
+                "kind": "plain",
+                "type": "'small' | 'medium' | 'large' | 'extra-large' | 'full' | ''"
+              }
+            },
+            {
+              "name": "subhead",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'filled' | 'elevated' | 'outlined' | ''"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for media content (e.g. `<img>`)."
+            },
+            {
+              "name": "action",
+              "description": "Optional trailing action inside the item."
+            },
+            {
+              "name": "headline",
+              "description": "Optional headline overlay text."
+            },
+            {
+              "name": "scrim",
+              "description": "Optional overlay scrim."
+            },
+            {
+              "name": "subhead",
+              "description": "Optional subhead overlay text."
+            }
+          ]
+        },
+        {
+          "name": "md-checkbox",
+          "source": {
+            "module": "./checkbox/checkbox.js",
+            "symbol": "Checkbox"
+          },
+          "description": "A checkbox component.",
+          "attributes": [
+            {
+              "name": "checked",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the checkbox is selected."
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the control and prevents user interaction."
+            },
+            {
+              "name": "indeterminate",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the checkbox is indeterminate.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#indeterminate_state_checkboxes"
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The HTML name to use in form submission."
+            },
+            {
+              "name": "prevChecked",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "prevDisabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "prevIndeterminate",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When true, require the checkbox to be selected when participating in\nform submission.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#validation"
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The value of the checkbox that is submitted with a form when selected.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#value"
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} The native `change` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/change_event) --bubbles"
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} The native `input` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/input_event) --bubbles --composed"
+            }
+          ]
+        },
+        {
+          "name": "md-chip",
+          "source": {
+            "module": "./chips/chip.js",
+            "symbol": "Chip"
+          },
+          "description": "A chip component.",
+          "attributes": [
+            {
+              "name": "always-focusable",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When true, allow disabled chips to be focused with arrow keys.\n\nAdd this when a chip needs increased visibility when disabled. See\nhttps://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_disabled_controls\nfor more guidance on when this is needed."
+            },
+            {
+              "name": "avatar",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the chip is disabled.\n\nDisabled chips are not focusable, unless `always-focusable` is set."
+            },
+            {
+              "name": "elevated",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "has-selected-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Only needed for SSR.\n\nAdd this attribute when a filter chip has a `slot=\"selected-icon\"` to avoid\na Flash Of Unstyled Content."
+            },
+            {
+              "name": "hasIcon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Only needed for SSR.\n\nAdd this attribute when a chip has a `slot=\"icon\"` to avoid a Flash Of\nUnstyled Content."
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The label of the chip."
+            },
+            {
+              "name": "removable",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "remove-only",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'assist' | 'filter' | 'input' | 'suggestion'"
+              },
+              "description": "The type of chip.\n\nassist, filter, input, suggestion"
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "icon",
+              "description": "Leading icon for the chip."
+            },
+            {
+              "name": "remove-trailing-icon",
+              "description": "Custom icon for the trailing remove button."
+            },
+            {
+              "name": "selected-icon",
+              "description": "Icon shown when a filter chip is selected."
+            }
+          ],
+          "events": [
+            {
+              "name": "remove",
+              "description": "{Event} Dispatched when the remove button is clicked on a removable chip."
+            },
+            {
+              "name": "update-focus",
+              "description": "{Event} Dispatched when `disabled` is toggled. --bubbles"
+            }
+          ]
+        },
+        {
+          "name": "md-chip-set",
+          "source": {
+            "module": "./chips/chip-set.js",
+            "symbol": "ChipSet"
+          },
+          "description": "A chip set component.",
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-chip>` children."
+            }
+          ]
+        },
+        {
+          "name": "md-date-picker",
+          "source": {
+            "module": "./pickers/date-picker.js",
+            "symbol": "DatePicker"
+          },
+          "description": "Material Design 3 Date Picker component (`<md-date-picker>`).",
+          "attributes": [
+            {
+              "name": "displayDate",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "hide-header",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "max",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "min",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "view",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "actions",
+              "description": "Optional custom footer action buttons."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Dispatched when the selected date is committed."
+            },
+            {
+              "name": "input",
+              "description": "{Event} Dispatched when the selected date changes."
+            }
+          ]
+        },
+        {
+          "name": "md-datetime-picker-dialog",
+          "source": {
+            "module": "./pickers/datetime-picker-dialog.js",
+            "symbol": "DateTimePickerDialog"
+          },
+          "description": "Material Design 3 modal dialog hosting date and/or time pickers (`<md-datetime-picker-dialog>`).",
+          "attributes": [
+            {
+              "name": "format",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "max",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "min",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'date' | 'time' | 'datetime-local'"
+              }
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "cancel",
+              "description": "{Event} Dispatched when the dialog is canceled."
+            },
+            {
+              "name": "change",
+              "description": "{CustomEvent<{value: string}>} Dispatched when the user confirms a new value."
+            },
+            {
+              "name": "close",
+              "description": "{Event} Dispatched when the dialog closes."
+            },
+            {
+              "name": "confirm",
+              "description": "{CustomEvent<{value: string}>} Dispatched when the confirm action is activated."
+            }
+          ]
+        },
+        {
+          "name": "md-dialog",
+          "source": {
+            "module": "./dialog/dialog.js",
+            "symbol": "Dialog"
+          },
+          "description": "A dialog component.",
+          "attributes": [
+            {
+              "name": "fullscreen",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "hasActions",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "hasHeadline",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "hasIcon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "isAtScrollBottom",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "isAtScrollTop",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Opens the dialog when set to `true` and closes it when set to `false`."
+            },
+            {
+              "name": "prevent-scrim-close",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "quick",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Skips the opening and closing animations."
+            },
+            {
+              "name": "returnValue",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Gets or sets the dialog's return value, usually to indicate which button\na user pressed to close it.\n\nhttps://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/returnValue"
+            },
+            {
+              "name": "stacked",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'alert' | ''"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "actions",
+              "description": "Footer action buttons."
+            },
+            {
+              "name": "content",
+              "description": "Main scrollable dialog content."
+            },
+            {
+              "name": "headline",
+              "description": "Dialog title text."
+            },
+            {
+              "name": "icon",
+              "description": "Optional icon displayed above the headline."
+            }
+          ],
+          "events": [
+            {
+              "name": "cancel",
+              "description": "{Event} Dispatched when the dialog has been canceled by clicking on the scrim or pressing Escape."
+            },
+            {
+              "name": "close",
+              "description": "{Event} Dispatched when the dialog is closing before any animations."
+            },
+            {
+              "name": "closed",
+              "description": "{Event} Dispatched when the dialog has closed after any animations."
+            },
+            {
+              "name": "open",
+              "description": "{Event} Dispatched when the dialog is opening before any animations."
+            },
+            {
+              "name": "opened",
+              "description": "{Event} Dispatched when the dialog has opened after any animations."
+            }
+          ]
+        },
+        {
+          "name": "md-divider",
+          "source": {
+            "module": "./divider/divider.js",
+            "symbol": "Divider"
+          },
+          "description": "A divider component.",
+          "attributes": [
+            {
+              "name": "inset",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Indents the divider with equal padding on both sides."
+            },
+            {
+              "name": "inset-end",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Indents the divider with padding on the trailing side."
+            },
+            {
+              "name": "inset-start",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Indents the divider with padding on the leading side."
+            }
+          ]
+        },
+        {
+          "name": "md-elevation",
+          "source": {
+            "module": "./internal/elevation/elevation.js",
+            "symbol": "Elevation"
+          },
+          "description": "A component for elevation."
+        },
+        {
+          "name": "md-fab",
+          "source": {
+            "module": "./buttons/fab.js",
+            "symbol": "Fab"
+          },
+          "description": "Floating action buttons (FABs) help people take primary actions.\nThey’re used to represent the most important action on a screen, such as\nCreate or Reply.",
+          "attributes": [
+            {
+              "name": "extended",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "This will allow the fab to expand and use the label"
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The text to display on the FAB."
+            },
+            {
+              "name": "lowered",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Lowers the FAB's elevation."
+            },
+            {
+              "name": "size",
+              "value": {
+                "kind": "plain",
+                "type": "'small' | 'medium' | 'large'"
+              },
+              "description": "The size of the FAB."
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets target if href is set."
+            },
+            {
+              "name": "variant",
+              "value": {
+                "kind": "plain",
+                "type": "'surface' | 'primary' | 'secondary' | 'tertiary'"
+              },
+              "description": "The FAB color variant to render."
+            }
+          ],
+          "slots": [
+            {
+              "name": "icon",
+              "description": "The icon to display inside the FAB."
+            }
+          ]
+        },
+        {
+          "name": "md-fab-menu",
+          "source": {
+            "module": "./buttons/fab-menu.js",
+            "symbol": "FabMenu"
+          },
+          "description": "Material 3 Expressive FAB Menu (`<md-fab-menu>`).\n\nExpands from a Floating Action Button into 2–6 related pill-shaped action\nitems (`<md-fab-menu-item>`), morphing the trigger into a circular 56dp\nclose (`×`) toggle button.",
+          "attributes": [
+            {
+              "name": "align",
+              "value": {
+                "kind": "plain",
+                "type": "'start' | 'end'"
+              }
+            },
+            {
+              "name": "close-icon",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "close-label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "'primary' | 'secondary' | 'tertiary' | 'surface' | undefined"
+              }
+            },
+            {
+              "name": "direction",
+              "value": {
+                "kind": "plain",
+                "type": "'up' | 'down'"
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "extended",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "icon",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "lowered",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "quick",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "scrim",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "size",
+              "value": {
+                "kind": "plain",
+                "type": "'small' | 'medium' | 'large'"
+              }
+            },
+            {
+              "name": "variant",
+              "value": {
+                "kind": "plain",
+                "type": "'primary' | 'secondary' | 'tertiary' | 'surface'"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "`<md-fab-menu-item>` menu items."
+            },
+            {
+              "name": "close-icon",
+              "description": "Trigger FAB icon when open."
+            },
+            {
+              "name": "icon",
+              "description": "Trigger FAB icon when closed."
+            }
+          ],
+          "events": [
+            {
+              "name": "close",
+              "description": "{CustomEvent<{reason: string}>} Cancelable event dispatched before the menu closes."
+            },
+            {
+              "name": "closed",
+              "description": "{CustomEvent<{reason: string}>} Dispatched after the closing transition completes."
+            },
+            {
+              "name": "item-activate",
+              "description": "{CustomEvent<{item: import('./fab-menu-item.js').FabMenuItem, index: number, value: string, label: string, keepOpen: boolean, originalEvent: Event}>} Cancelable event bubbling from an activated `<md-fab-menu-item>`."
+            },
+            {
+              "name": "open",
+              "description": "{Event} Cancelable event dispatched before the menu opens."
+            },
+            {
+              "name": "opened",
+              "description": "{Event} Dispatched after the opening transition completes."
+            }
+          ]
+        },
+        {
+          "name": "md-fab-menu-item",
+          "source": {
+            "module": "./buttons/fab-menu-item.js",
+            "symbol": "FabMenuItem"
+          },
+          "description": "Material 3 Expressive FAB Menu Item (`<md-fab-menu-item>`).\n\nRepresents a 56dp pill-shaped speed-dial action inside `<md-fab-menu>`.\nRenders a native `<button role=\"menuitem\">` for actions or `<a role=\"menuitem\">`\nwhen `href` is set.",
+          "attributes": [
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "icon",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "keep-open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Label text for the FAB menu item."
+            },
+            {
+              "name": "icon",
+              "description": "Optional icon displayed before the label."
+            }
+          ],
+          "events": [
+            {
+              "name": "item-activate",
+              "description": "{CustomEvent<{item: FabMenuItem, index: number, value: string, label: string, keepOpen: boolean, originalEvent: Event}>} Cancelable event dispatched when the menu item is activated."
+            }
+          ]
+        },
+        {
+          "name": "md-field",
+          "source": {
+            "module": "./internal/field/field.js",
+            "symbol": "Field"
+          },
+          "description": "A field component.",
+          "attributes": [
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "'outlined' | 'filled'"
+              }
+            },
+            {
+              "name": "count",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "disableTransitions",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "error",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "error-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "focused",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "has-end",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the field has trailing content."
+            },
+            {
+              "name": "has-start",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the field has leading content."
+            },
+            {
+              "name": "isAnimating",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "max",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "populated",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "refreshErrorAlert",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When set to true, the error text's `role=\"alert\"` will be removed, then\nre-added after an animation frame. This will re-announce an error message\nto screen readers."
+            },
+            {
+              "name": "required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "resizable",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "supporting-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for the input control."
+            },
+            {
+              "name": "aria-describedby",
+              "description": "Hidden slot for screen-reader supporting text."
+            },
+            {
+              "name": "end",
+              "description": "Trailing content slot."
+            },
+            {
+              "name": "start",
+              "description": "Leading content slot."
+            }
+          ]
+        },
+        {
+          "name": "md-focus-ring",
+          "source": {
+            "module": "./internal/focus/focus-ring.js",
+            "symbol": "FocusRing"
+          },
+          "description": "A focus ring component.",
+          "attributes": [
+            {
+              "name": "inward",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Makes the focus ring animate inwards instead of outwards."
+            },
+            {
+              "name": "visible",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Makes the focus ring visible."
+            }
+          ],
+          "events": [
+            {
+              "name": "visibility-changed",
+              "description": "{Event} Fired whenever `visible` changes."
+            }
+          ]
+        },
+        {
+          "name": "md-icon",
+          "source": {
+            "module": "./icon/icon.js",
+            "symbol": "Icon"
+          },
+          "description": "A Material Symbols icon component.",
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for Material Symbols ligature text or an inline SVG icon."
+            }
+          ]
+        },
+        {
+          "name": "md-icon-button",
+          "source": {
+            "module": "./buttons/icon-button.js",
+            "symbol": "IconButton"
+          },
+          "description": "A button for rendering icons.",
+          "attributes": [
+            {
+              "name": "aria-label-selected",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The `aria-label` of the button when the button is toggleable and selected."
+            },
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "'standard' | 'filled' | 'tonal' | 'outlined'"
+              },
+              "description": "filled, tonal, outlined, standard"
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "flip-icon-in-rtl",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Flips the icon if it is in an RTL context at startup."
+            },
+            {
+              "name": "flipIcon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+            },
+            {
+              "name": "pressed",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Sets the selected state. When false, displays the default icon. When true,\ndisplays the selected icon, or the default icon If no `slot=\"selected\"`\nicon is provided."
+            },
+            {
+              "name": "shape",
+              "value": {
+                "kind": "plain",
+                "type": "'round' | 'square'"
+              },
+              "description": "Accepted values are 'round' (default), 'square'."
+            },
+            {
+              "name": "size",
+              "value": {
+                "kind": "plain",
+                "type": "'extra-small' | 'small' | 'medium' | 'large' | 'extra-large'"
+              },
+              "description": "extra-small, small, medium, large, extra-large"
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute."
+            },
+            {
+              "name": "toggle",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When true, the button will toggle between selected and unselected\nstates"
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'button' | 'reset' | 'submit'"
+              },
+              "description": "The default behavior of the button. May be \"button\", \"reset\", or \"submit\"\n(default)."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The value added to a form with the button's name when the button submits a\nform."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for the icon."
+            },
+            {
+              "name": "badge",
+              "description": "Optional `<md-badge>` displayed on the icon button."
+            },
+            {
+              "name": "selected",
+              "description": "Icon displayed when `toggle` and `selected` are true."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Dispatched when a toggle button toggles --bubbles"
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} Dispatched when a toggle button toggles --bubbles --composed"
+            }
+          ]
+        },
+        {
+          "name": "md-item",
+          "source": {
+            "module": "./labs/item/item.js",
+            "symbol": "MdItem"
+          },
+          "description": "An item layout component that can be used inside list items to give them\ntheir customizable structure.",
+          "attributes": [
+            {
+              "name": "multiline",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Only needed for SSR.\n\nAdd this attribute when an item has two lines to avoid a Flash Of Unstyled\nContent. This attribute is not needed for single line items or items with\nthree or more lines."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "The headline, or custom content."
+            },
+            {
+              "name": "container",
+              "description": "Background container content such as ripples or focus rings."
+            },
+            {
+              "name": "end",
+              "description": "Trailing content such as icons and buttons."
+            },
+            {
+              "name": "headline",
+              "description": "The first line."
+            },
+            {
+              "name": "overline",
+              "description": "Overline text above the headline."
+            },
+            {
+              "name": "start",
+              "description": "Leading content such as icons, avatars, or checkboxes."
+            },
+            {
+              "name": "supporting-text",
+              "description": "Supporting text lines underneath the headline."
+            },
+            {
+              "name": "trailing-supporting-text",
+              "description": "A small text snippet at the end of the item."
+            }
+          ]
+        },
+        {
+          "name": "md-list",
+          "source": {
+            "module": "./list/list.js",
+            "symbol": "List"
+          },
+          "description": "Material Design 3 List component.\n\nSupports standard and M3 Expressive segmented layouts, single-select and multi-select modes,\nwhole-item selection, and leading/avatar selection shortcuts.",
+          "attributes": [
+            {
+              "name": "multiselect",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shorthand boolean for selection=\"multi\"."
+            },
+            {
+              "name": "no-checkmark",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Suppresses automatic fallback checkmark indicators on selectable items."
+            },
+            {
+              "name": "segmented",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Enables Material 3 Expressive segmented list styling with 2px gaps and shape-morphing corners."
+            },
+            {
+              "name": "selection",
+              "value": {
+                "kind": "plain",
+                "type": "'' | 'single' | 'multi' | 'multiple'"
+              },
+              "description": "Selection mode: '' (default), 'single', or 'multi' (alias 'multiple')."
+            },
+            {
+              "name": "selection-active",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Reflected state indicating one or more items are currently selected."
+            },
+            {
+              "name": "selection-required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When true in multi-select mode, prevents deselecting the last remaining selected item."
+            },
+            {
+              "name": "selection-trigger",
+              "value": {
+                "kind": "plain",
+                "type": "'item' | 'leading' | 'leading-mode'"
+              },
+              "description": "Controls what triggers selection:\n- 'item' (default): clicking anywhere on the list item toggles selection.\n- 'leading': clicking the leading slot (e.g. avatar) toggles selection while row body keeps its primary action.\n- 'leading-mode': clicking the leading slot enters selection mode; while items are selected, clicking anywhere toggles selection."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-list-item>` and `<md-divider>` children."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{CustomEvent<{item: import('./list-item.js').ListItem, selected: boolean, selectedItems: import('./list-item.js').ListItem[], value: string|string[], selectionActive: boolean}>} Dispatched when item selection changes."
+            }
+          ]
+        },
+        {
+          "name": "md-list-item",
+          "source": {
+            "module": "./list/list-item.js",
+            "symbol": "ListItem"
+          },
+          "description": "A Material 3 list item component.",
+          "attributes": [
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the item and makes it non-selectable and non-interactive."
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+            },
+            {
+              "name": "md-list-item",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "READONLY. Sets the `md-list-item` attribute on the element."
+            },
+            {
+              "name": "no-checkmark",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Suppresses the automatic fallback checkmark indicator in selection mode."
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether the list item is currently selected."
+            },
+            {
+              "name": "selection-active",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether the parent list currently has one or more items selected (used in 'leading-mode')."
+            },
+            {
+              "name": "selection-mode",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Selection mode synced from parent `<md-list>`: '', 'single', or 'multi'."
+            },
+            {
+              "name": "selection-trigger",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Selection trigger synced from parent `<md-list>`: 'item', 'leading', or 'leading-mode'."
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute when `href` is\nset."
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'text' | 'button' | 'link'"
+              },
+              "description": "Sets the behavior of the list item, defaults to \"text\". Change to \"link\" or\n\"button\" for interactive items."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Optional machine value used by parent `<md-list>` `.value` getter/setter."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for the primary headline text."
+            },
+            {
+              "name": "end",
+              "description": "Trailing icon, badge, or control."
+            },
+            {
+              "name": "headline",
+              "description": "Primary headline text."
+            },
+            {
+              "name": "overline",
+              "description": "Overline text above the headline."
+            },
+            {
+              "name": "start",
+              "description": "Leading icon, avatar, or selection control."
+            },
+            {
+              "name": "supporting-text",
+              "description": "Secondary supporting text below the headline."
+            },
+            {
+              "name": "trailing-supporting-text",
+              "description": "Trailing supporting text or metadata."
+            }
+          ],
+          "events": [
+            {
+              "name": "list-item-select",
+              "description": "{CustomEvent<{item: ListItem, originalEvent: Event}>} Fired when a selectable list item is toggled. --bubbles --composed"
+            },
+            {
+              "name": "request-activation",
+              "description": "{Event} Requests the list to set `tabindex=0` on the item and focus it. --bubbles --composed"
+            }
+          ]
+        },
+        {
+          "name": "md-loading",
+          "source": {
+            "module": "./indicators/loading.js",
+            "symbol": "Loading"
+          },
+          "description": "Material Design 3 Expressive morphing shape loading indicator (`<md-loading>`).",
+          "attributes": [
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "contained",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "container-color",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "paused",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "size",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "size-ratio",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "speed",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            }
+          ]
+        },
+        {
+          "name": "md-menu",
+          "source": {
+            "module": "./menu/menu.js",
+            "symbol": "Menu"
+          },
+          "description": "A Material 3 Menu component (`<md-menu>`).",
+          "attributes": [
+            {
+              "name": "anchor",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The ID of the element in the same root node in which the menu should align\nto. Overrides setting `anchorElement = elementReference`.\n\n__NOTE__: anchor or anchorElement must either be an HTMLElement or resolve\nto an HTMLElement in order for menu to open."
+            },
+            {
+              "name": "anchor-corner",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The corner of the anchor which to align the menu in the standard logical\nproperty style of <block>-<inline> e.g. `'end-start'`.\n\nNOTE: This value may not be respected by the menu positioning algorithm\nif the menu would render outisde the viewport."
+            },
+            {
+              "name": "baseline",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shorthand boolean to opt into the classic Material 3 baseline menu variant."
+            },
+            {
+              "name": "color-style",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The color style for vertical menus: 'standard' (default) or 'vibrant'."
+            },
+            {
+              "name": "default-focus",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The element that should be focused by default once opened.\n\nNOTE: When setting default focus to 'LIST_ROOT', remember to change\n`tabindex` to `0` and change md-menu's display to something other than\n`display: contents` when necessary."
+            },
+            {
+              "name": "has-overflow",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Displays overflow content like a submenu. Not required in most cases when\nusing `positioning=\"popover\"`.\n\n__NOTE__: This may cause adverse effects if you set\n`md-menu {max-height:...}`\nand have items overflowing items in the \"y\" direction."
+            },
+            {
+              "name": "menu-corner",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The corner of the menu which to align the anchor in the standard logical\nproperty style of <block>-<inline> e.g. `'start-start'`.\n\nNOTE: This value may not be respected by the menu positioning algorithm\nif the menu would render outisde the viewport."
+            },
+            {
+              "name": "multiselect",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shorthand boolean for selection=\"multi\"."
+            },
+            {
+              "name": "no-checkmark",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Suppresses automatic checkmark indicators on selectable items."
+            },
+            {
+              "name": "no-navigation-wrap",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Turns off navigation wrapping. By default, navigating past the end of the\nmenu items will wrap focus back to the beginning and vice versa. Use this\nfor ARIA patterns that do not wrap focus, like combobox."
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Opens the menu and makes it visible. Alternative to the `.show()` and\n`.close()` methods"
+            },
+            {
+              "name": "positioning",
+              "value": {
+                "kind": "plain",
+                "type": "'absolute' | 'fixed' | 'document' | 'popover'"
+              },
+              "description": "Whether the positioning algorithm should calculate relative to the parent\nof the anchor element (`absolute`), relative to the window (`fixed`), or\nrelative to the document (`document`). `popover` will use the popover API\nto render the menu in the top-layer. If your browser does not support the\npopover API, it will fall back to `fixed`.\n\n__Examples for `position = 'fixed'`:__\n\n- If there is no `position:relative` in the given parent tree and the\n  surface is `position:absolute`\n- If the surface is `position:fixed`\n- If the surface is in the \"top layer\"\n- The anchor and the surface do not share a common `position:relative`\n  ancestor\n\nWhen using `positioning=fixed`, in most cases, the menu should position\nitself above most other `position:absolute` or `position:fixed` elements\nwhen placed inside of them. e.g. using a menu inside of an `md-dialog`.\n\n__NOTE__: Fixed menus will not scroll with the page and will be fixed to\nthe window instead.\n\n__Examples for `position = 'document'`:__\n\n- There is no parent that creates a relative positioning context e.g.\n  `position: relative`, `position: absolute`, `transform: translate(x, y)`,\n  etc.\n- You put the effort into hoisting the menu to the top of the DOM like the\n  end of the `<body>` to render over everything or in a top-layer.\n- You are reusing a single `md-menu` element that dynamically renders\n  content.\n\n__Examples for `position = 'popover'`:__\n\n- Your browser supports `popover`.\n- Most cases. Once popover is in browsers, this will become the default."
+            },
+            {
+              "name": "quick",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Skips the opening and closing animations."
+            },
+            {
+              "name": "selection",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Selection mode: '' (default action menu), 'single', or 'multi' (alias 'multiple')."
+            },
+            {
+              "name": "selection-required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When true in multi-select mode, prevents deselecting the last remaining selected item."
+            },
+            {
+              "name": "skip-restore-focus",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "After closing, does not restore focus to the last focused element before\nthe menu was opened."
+            },
+            {
+              "name": "stay-open-on-focusout",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Keeps the menu open when focus leaves the menu's composed subtree.\n\nNOTE: Focusout behavior will stop propagation of the focusout event. Set\nthis property to true to opt-out of menu's focusout handling altogether."
+            },
+            {
+              "name": "stay-open-on-outside-click",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Keeps the user clicks outside the menu.\n\nNOTE: clicking outside may still cause focusout to close the menu so see\n`stayOpenOnFocusout`."
+            },
+            {
+              "name": "typeahead-delay",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The max time between the keystrokes of the typeahead menu behavior before\nit clears the typeahead buffer."
+            },
+            {
+              "name": "variant",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The menu design variant: 'vertical' (default, Material 3 Expressive) or 'baseline'."
+            },
+            {
+              "name": "vertical",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shorthand boolean to enable the Material 3 Expressive vertical menu variant."
+            },
+            {
+              "name": "vibrant",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shorthand boolean to enable vibrant tertiary color style."
+            },
+            {
+              "name": "xOffset",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "Offsets the menu's inline alignment from the anchor by the given number in\npixels. This value is direction aware and will follow the LTR / RTL\ndirection.\n\ne.g. LTR: positive -> right, negative -> left\n     RTL: positive -> left, negative -> right"
+            },
+            {
+              "name": "yOffset",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "Offsets the menu's block alignment from the anchor by the given number in\npixels.\n\ne.g. positive -> down, negative -> up"
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-menu-item>`, `<md-sub-menu>`, and `<md-divider>` children."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{CustomEvent<{item: import('./menu-item.js').MenuItem, selected: boolean, selectedItems: import('./menu-item.js').MenuItem[], value: string|string[]}>} Fired when selection changes in selectable menu mode."
+            },
+            {
+              "name": "closed",
+              "description": "{Event} Fired once the menu is closed, after any animations"
+            },
+            {
+              "name": "closing",
+              "description": "{Event} Fired before the closing animation begins"
+            },
+            {
+              "name": "opened",
+              "description": "{Event} Fired once the menu is open, after any animations"
+            },
+            {
+              "name": "opening",
+              "description": "{Event} Fired before the opening animation begins"
+            }
+          ]
+        },
+        {
+          "name": "md-menu-item",
+          "source": {
+            "module": "./menu/menu-item.js",
+            "symbol": "MenuItem"
+          },
+          "description": "A Material 3 menu item component.",
+          "attributes": [
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the item and makes it non-selectable and non-interactive."
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+            },
+            {
+              "name": "keep-open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Keeps the menu open if clicked or keyboard selected."
+            },
+            {
+              "name": "menuItemController",
+              "value": {
+                "kind": "plain",
+                "type": "menuitemcontroller"
+              }
+            },
+            {
+              "name": "no-checkmark",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Suppresses the automatic checkmark indicator in checkable (`menuitemcheckbox`/`menuitemradio`) mode."
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Sets the item in the selected state."
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute when `href` is\nset."
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'menuitem' | 'menuitemcheckbox' | 'menuitemradio' | 'option' | 'button' | 'link'"
+              },
+              "description": "Sets the behavior and role of the menu item, defaults to \"menuitem\".\nSupported values: \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"option\", \"button\", \"link\"."
+            },
+            {
+              "name": "typeahead-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The text that is selectable via typeahead. If not set, defaults to the\ninnerText of the item slotted into the `\"headline\"` slot."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Optional value associated with this item when used in selectable menus."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for the menu item headline text."
+            },
+            {
+              "name": "end",
+              "description": "Trailing icon or control."
+            },
+            {
+              "name": "headline",
+              "description": "Primary headline text."
+            },
+            {
+              "name": "overline",
+              "description": "Overline text above the headline."
+            },
+            {
+              "name": "start",
+              "description": "Leading icon or selection control."
+            },
+            {
+              "name": "supporting-text",
+              "description": "Secondary supporting text."
+            },
+            {
+              "name": "trailing-supporting-text",
+              "description": "Trailing text or keyboard shortcut hint."
+            }
+          ],
+          "events": [
+            {
+              "name": "close-menu",
+              "description": "{CustomEvent<{initiator: MenuItem, reason: object, itemPath: MenuItem[]}>} Closes the encapsulating menu on closable interaction. --bubbles --composed"
+            },
+            {
+              "name": "menu-item-select",
+              "description": "{CustomEvent<{item: MenuItem, originalEvent: Event}>} Fired when a checkable menu item (`menuitemcheckbox` or `menuitemradio`) is activated. --bubbles --composed"
+            }
+          ]
+        },
+        {
+          "name": "md-nav-bar",
+          "source": {
+            "module": "./nav/bar.js",
+            "symbol": "NavigationBar"
+          },
+          "description": "Material Design 3 Navigation Bar component (`<md-nav-bar>`).",
+          "attributes": [
+            {
+              "name": "active-index",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "hide-inactive-labels",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "tabs",
+              "value": {
+                "kind": "plain",
+                "type": "array"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-nav-item>` destinations."
+            }
+          ],
+          "events": [
+            {
+              "name": "navigation-bar-activated",
+              "description": "{CustomEvent<{tab: import('./item.js').NavigationItem, activeIndex: number}>} Dispatched when the active navigation item changes."
+            }
+          ]
+        },
+        {
+          "name": "md-nav-item",
+          "source": {
+            "module": "./nav/item.js",
+            "symbol": "NavigationItem"
+          },
+          "description": "Navigation destination item used inside `<md-nav-bar>` and `<md-nav-rail>`.",
+          "attributes": [
+            {
+              "name": "active",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "badge-value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "expanded",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "This will the label horizontally instead of vertically."
+            },
+            {
+              "name": "hide-inactive-label",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "show-badge",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "active-icon",
+              "description": "Icon displayed when the item is active."
+            },
+            {
+              "name": "badge",
+              "description": "Optional `<md-badge>` displayed on the icon."
+            },
+            {
+              "name": "inactive-icon",
+              "description": "Icon displayed when the item is inactive."
+            }
+          ],
+          "events": [
+            {
+              "name": "navigation-tab-interaction",
+              "description": "{CustomEvent<{state: NavigationItem}>} Dispatched when the user activates the navigation item."
+            },
+            {
+              "name": "navigation-tab-rendered",
+              "description": "{CustomEvent} Dispatched when the navigation item finishes initial render."
+            }
+          ]
+        },
+        {
+          "name": "md-nav-rail",
+          "source": {
+            "module": "./nav/rail.js",
+            "symbol": "Rail"
+          },
+          "description": "Material Design 3 expandable Navigation Rail component (`<md-nav-rail>`).\n\nhttps://m3.material.io/components/navigation-rail/specs",
+          "attributes": [
+            {
+              "name": "active-index",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "expanded",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "hide-inactive-labels",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "tabs",
+              "value": {
+                "kind": "plain",
+                "type": "array"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-nav-item>` destinations."
+            },
+            {
+              "name": "fab",
+              "description": "Optional `<md-fab>` displayed below the menu button."
+            },
+            {
+              "name": "menu",
+              "description": "Optional custom menu toggle button at the top of the rail."
+            }
+          ],
+          "events": [
+            {
+              "name": "expanded-change",
+              "description": "{CustomEvent<{expanded: boolean}>} Dispatched when the rail expands or collapses."
+            },
+            {
+              "name": "navigation-bar-activated",
+              "description": "{CustomEvent<{tab: import('./item.js').NavigationItem, activeIndex: number}>} Dispatched when the active navigation item changes."
+            }
+          ]
+        },
+        {
+          "name": "md-progress",
+          "source": {
+            "module": "./indicators/progress.js",
+            "symbol": "Progress"
+          },
+          "description": "Material Design 3 Progress Indicator (`<md-progress>`).\n\nSupports `type=\"circular\" | \"linear\"`, determinate and `indeterminate` states,\n`four-color` indeterminate palette cycling, and M3 Expressive `shape=\"flat\" | \"wavy\"`.",
+          "attributes": [
+            {
+              "name": "buffer",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "Buffer amount to display, a fraction between 0 and `max`.\nIf the value is 0 or negative, the buffer is not displayed."
+            },
+            {
+              "name": "four-color",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not to render indeterminate mode using 4 colors instead of one."
+            },
+            {
+              "name": "indeterminate",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not to display indeterminate progress, which gives no indication\nto how long an activity will take."
+            },
+            {
+              "name": "max",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "Maximum progress to display, defaults to 1."
+            },
+            {
+              "name": "shape",
+              "value": {
+                "kind": "plain",
+                "type": "'flat' | 'wavy'"
+              },
+              "description": "Visual shape style: `'flat'` (default) or `'wavy'` (M3 Expressive)."
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'circular' | 'linear'"
+              },
+              "description": "Progress variant: `'circular'` (default) or `'linear'`."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "Progress to display, a fraction between 0 and `max`."
+            }
+          ]
+        },
+        {
+          "name": "md-radio",
+          "source": {
+            "module": "./radio/radio.js",
+            "symbol": "Radio"
+          },
+          "description": "A radio component.",
+          "attributes": [
+            {
+              "name": "checked",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the radio is selected."
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the control and prevents user interaction."
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The HTML name to use in form submission."
+            },
+            {
+              "name": "required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the radio is required. If any radio is required in a group,\nall radios are implicitly required."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The element value to use in form submission when checked."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Dispatched when the value changes from user interaction. --bubbles --composed"
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} Dispatched when the value changes from user interaction. --bubbles"
+            }
+          ]
+        },
+        {
+          "name": "md-ripple",
+          "source": {
+            "module": "./internal/ripple/ripple.js",
+            "symbol": "Ripple"
+          },
+          "description": "Ripples, also known as state layers, are visual indicators used to\ncommunicate the status of a component or interactive element.",
+          "attributes": [
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the ripple."
+            },
+            {
+              "name": "hovered",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "pressed",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "rippleScale",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "rippleSize",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        {
+          "name": "md-search",
+          "source": {
+            "module": "./search/search.js",
+            "symbol": "Search"
+          },
+          "description": "Material Design 3 Search bar and search view component (`<md-search>`).",
+          "attributes": [
+            {
+              "name": "center-aligned",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Center-aligns the supporting/hint text."
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the control and prevents user interaction."
+            },
+            {
+              "name": "elevated",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Applies resting elevation (level 3) to the search bar container."
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Accessible label for the search input (sets aria-label)."
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The HTML name to use in form submission."
+            },
+            {
+              "name": "no-clear",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Hides the automatic clear ('close') button when text is present."
+            },
+            {
+              "name": "no-filter",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables automatic filtering of slotted suggestion items on input."
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether the search suggestions/results view is open."
+            },
+            {
+              "name": "placeholder",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Supporting / hint text shown when the search input is empty."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Current search query value."
+            },
+            {
+              "name": "view",
+              "value": {
+                "kind": "plain",
+                "type": "'auto' | 'docked' | 'fullscreen'"
+              },
+              "description": "Search view layout mode: 'auto' (fullscreen <600px, docked >=600px) | 'docked' | 'fullscreen'."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for suggestion items."
+            },
+            {
+              "name": "avatar",
+              "description": "Optional trailing avatar element."
+            },
+            {
+              "name": "leading-icon",
+              "description": "Custom leading icon button."
+            },
+            {
+              "name": "suggestions",
+              "description": "Suggestion items shown in the search view."
+            },
+            {
+              "name": "trailing-icon",
+              "description": "Custom trailing icon button."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Dispatched when the search input value is committed."
+            },
+            {
+              "name": "clear",
+              "description": "{CustomEvent} Dispatched when the clear button is activated."
+            },
+            {
+              "name": "close",
+              "description": "{CustomEvent} Dispatched when the search suggestions view closes."
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} Dispatched when the search input value changes."
+            },
+            {
+              "name": "open",
+              "description": "{CustomEvent} Dispatched when the search suggestions view opens."
+            },
+            {
+              "name": "search",
+              "description": "{CustomEvent<{value: string}>} Dispatched when Enter is pressed or a suggestion is selected."
+            }
+          ]
+        },
+        {
+          "name": "md-select",
+          "source": {
+            "module": "./select/select.js",
+            "symbol": "Select"
+          },
+          "attributes": [
+            {
+              "name": "clamp-menu-width",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Clamps the menu-width to the width of the select."
+            },
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "'outlined' | 'filled'"
+              },
+              "description": "outlined or filled"
+            },
+            {
+              "name": "default-focus",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "display-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Text to display in the field. Only set for SSR."
+            },
+            {
+              "name": "error",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Gets or sets whether or not the select is in a visually invalid state.\n\nThis error state overrides the error state controlled by\n`reportValidity()`."
+            },
+            {
+              "name": "error-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The error message that replaces supporting text when `error` is true. If\n`errorText` is an empty string, then the supporting text will continue to\nshow.\n\nThis error message overrides the error message displayed by\n`reportValidity()`."
+            },
+            {
+              "name": "focused",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "has-leading-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the text field has a leading icon. Used for SSR."
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The floating label for the field."
+            },
+            {
+              "name": "last-selected-option",
+              "value": {
+                "kind": "plain",
+                "type": "null"
+              },
+              "description": "Used for `input` and `change` event change detection."
+            },
+            {
+              "name": "last-selected-option-records",
+              "value": {
+                "kind": "plain",
+                "type": "array"
+              }
+            },
+            {
+              "name": "last-user-set-selected-index",
+              "value": {
+                "kind": "plain",
+                "type": "null"
+              },
+              "description": "Used for initializing select when the user sets the `selectedIndex`\ndirectly."
+            },
+            {
+              "name": "last-user-set-value",
+              "value": {
+                "kind": "plain",
+                "type": "null"
+              },
+              "description": "Used for initializing select when the user sets the `value` directly."
+            },
+            {
+              "name": "md-menu-item",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "menu-align",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Whether the menu should be aligned to the start or the end of the select's\ntextbox."
+            },
+            {
+              "name": "menu-positioning",
+              "value": {
+                "kind": "plain",
+                "type": "'absolute' | 'fixed' | 'popover'"
+              },
+              "description": "Whether or not the underlying md-menu should be position: fixed to display\nin a top-level manner, or position: absolute.\n\nposition:fixed is useful for cases where select is inside of another\nelement with stacking context and hidden overflows such as `md-dialog`."
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The HTML name to use in form submission."
+            },
+            {
+              "name": "nativeError",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not a native error has been reported via `reportValidity()`."
+            },
+            {
+              "name": "nativeErrorText",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The validation message displayed from a native error via\n`reportValidity()`."
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "quick",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Opens the menu synchronously with no animation."
+            },
+            {
+              "name": "required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the select is required."
+            },
+            {
+              "name": "select-width",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "selected-index",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The index of the currently selected option.\n\nNote: For SSR, set `[selected]` on the requested option and `displayText`\nrather than setting `selectedIndex` setting `selectedIndex` will incur a\nDOM query."
+            },
+            {
+              "name": "supporting-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Conveys additional information below the select, such as how it should\nbe used."
+            },
+            {
+              "name": "typeahead-delay",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The max time between the keystrokes of the typeahead select / menu behavior\nbefore it clears the typeahead buffer."
+            },
+            {
+              "name": "typeahead-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The value of the currently selected option.\n\nNote: For SSR, set `[selected]` on the requested option and `displayText`\nrather than setting `value` setting `value` will incur a DOM query."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-select-option>` items."
+            },
+            {
+              "name": "leading-icon",
+              "description": "Optional leading icon inside the select field."
+            },
+            {
+              "name": "trailing-icon",
+              "description": "Optional trailing icon override inside the select field."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} The native `change` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/change_event) --bubbles"
+            },
+            {
+              "name": "closed",
+              "description": "{Event} Fired when the select's menu has finished animations and closed."
+            },
+            {
+              "name": "closing",
+              "description": "{Event} Fired when the select's menu is about to close."
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} The native `input` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/input_event) --bubbles --composed"
+            },
+            {
+              "name": "opened",
+              "description": "{Event} Fired when the select's menu has finished animations and opened."
+            },
+            {
+              "name": "opening",
+              "description": "{Event} Fired when the select's menu is about to open."
+            }
+          ]
+        },
+        {
+          "name": "md-select-option",
+          "source": {
+            "module": "./select/select-option.js",
+            "symbol": "SelectOption"
+          },
+          "description": "An option item inside `<md-select>`.",
+          "attributes": [
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the item and makes it non-selectable and non-interactive."
+            },
+            {
+              "name": "display-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The text that is displayed in the select field when selected. If not set,\ndefaults to the textContent of the item slotted into the `\"headline\"` slot."
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `href` resource attribute."
+            },
+            {
+              "name": "keep-open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Keeps the menu open if clicked or keyboard selected."
+            },
+            {
+              "name": "md-menu-item",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "READONLY: self-identifies as a menu item and sets its identifying attribute"
+            },
+            {
+              "name": "menuItemController",
+              "value": {
+                "kind": "plain",
+                "type": "menuitemcontroller"
+              }
+            },
+            {
+              "name": "no-checkmark",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Suppresses the automatic checkmark indicator in checkable (`menuitemcheckbox`/`menuitemradio`) mode."
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Sets the item in the selected state."
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Sets the underlying `HTMLAnchorElement`'s `target` attribute when `href` is\nset."
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'menuitem' | 'menuitemcheckbox' | 'menuitemradio' | 'option' | 'button' | 'link'"
+              },
+              "description": "Sets the behavior and role of the menu item, defaults to \"menuitem\".\nSupported values: \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"option\", \"button\", \"link\"."
+            },
+            {
+              "name": "typeahead-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The text that is selectable via typeahead. If not set, defaults to the\ninnerText of the item slotted into the `\"headline\"` slot."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Optional value associated with this item when used in selectable menus."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for the option text."
+            },
+            {
+              "name": "end",
+              "description": "Trailing icon or content."
+            },
+            {
+              "name": "headline",
+              "description": "Primary option text."
+            },
+            {
+              "name": "overline",
+              "description": "Overline text above the headline."
+            },
+            {
+              "name": "start",
+              "description": "Leading icon or content."
+            },
+            {
+              "name": "supporting-text",
+              "description": "Secondary supporting text."
+            },
+            {
+              "name": "trailing-supporting-text",
+              "description": "Trailing text or keyboard shortcut hint."
+            }
+          ],
+          "events": [
+            {
+              "name": "close-menu",
+              "description": "{CustomEvent<{initiator: SelectOption, reason: object, itemPath: SelectOption[]}>} Closes the encapsulating menu on closable interaction. --bubbles --composed"
+            },
+            {
+              "name": "menu-item-select",
+              "description": "{CustomEvent<{item: MenuItem, originalEvent: Event}>} Fired when a checkable menu item (`menuitemcheckbox` or `menuitemradio`) is activated. --bubbles --composed"
+            },
+            {
+              "name": "request-deselection",
+              "description": "{Event} Requests the parent md-select to deselect this element when `selected` changed to `false`. --bubbles --composed"
+            },
+            {
+              "name": "request-selection",
+              "description": "{Event} Requests the parent md-select to select this element (and deselect others if single-selection) when `selected` changed to `true`. --bubbles --composed"
+            }
+          ]
+        },
+        {
+          "name": "md-sheet",
+          "source": {
+            "module": "./sheet/sheet.js",
+            "symbol": "Sheet"
+          },
+          "description": "Material 3 Sheet component supporting both Bottom Sheets and Side Sheets.\n\n- **Bottom sheets** (`position=\"bottom\"`, default) anchor secondary content to the bottom of the screen.\n- **Side sheets** (`position=\"end\" | \"start\" | \"right\" | \"left\"`) anchor supplementary content to the vertical edge of the screen.\n- Supports **modal** sheets (with a backdrop scrim) and **standard** sheets (`modal=\"false\"`, coplanar with primary content).",
+          "attributes": [
+            {
+              "name": "back-label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "close-label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "detached",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "divider",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "full-width",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "has-back-button",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "has-close-button",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "has-drag-handle",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "headline",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "inline",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "position",
+              "value": {
+                "kind": "plain",
+                "type": "'bottom' | 'end' | 'start' | 'side' | 'right' | 'left'"
+              }
+            },
+            {
+              "name": "prevent-scrim-close",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "quick",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "returnValue",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'' | 'modal' | 'standard'"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for sheet body content."
+            },
+            {
+              "name": "actions",
+              "description": "Footer action buttons."
+            },
+            {
+              "name": "back-button",
+              "description": "Custom back button in the sheet header."
+            },
+            {
+              "name": "close-button",
+              "description": "Custom close button in the sheet header."
+            },
+            {
+              "name": "drag-handle",
+              "description": "Custom drag handle override for bottom sheets."
+            },
+            {
+              "name": "headline",
+              "description": "Sheet header title."
+            }
+          ],
+          "events": [
+            {
+              "name": "back",
+              "description": "{CustomEvent} Dispatched when the optional header back button is clicked."
+            },
+            {
+              "name": "cancel",
+              "description": "{Event} Cancelable event dispatched when dismissed via scrim click, swipe gesture, or Escape."
+            },
+            {
+              "name": "close",
+              "description": "{CustomEvent<{returnValue: string}>} Cancelable event dispatched when the sheet begins closing."
+            },
+            {
+              "name": "closed",
+              "description": "{CustomEvent<{returnValue: string}>} Dispatched when the sheet has finished closing."
+            },
+            {
+              "name": "open",
+              "description": "{Event} Cancelable event dispatched when the sheet begins opening before animations."
+            },
+            {
+              "name": "opened",
+              "description": "{Event} Dispatched when the sheet has finished opening."
+            }
+          ]
+        },
+        {
+          "name": "md-slider",
+          "source": {
+            "module": "./slider/slider.js",
+            "symbol": "Slider"
+          },
+          "description": "Slider component.",
+          "attributes": [
+            {
+              "name": "aria-label-end",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Aria label for the slider's end handle displayed when\nrange is true."
+            },
+            {
+              "name": "aria-label-start",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Aria label for the slider's start handle displayed when\nrange is true."
+            },
+            {
+              "name": "aria-valuetext-end",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Aria value text for the slider's end value displayed when\nrange is true."
+            },
+            {
+              "name": "aria-valuetext-start",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Aria value text for the slider's start value displayed when\nrange is true."
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the control and prevents user interaction."
+            },
+            {
+              "name": "handleEndHover",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "handleStartHover",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "labeled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not to show a value label when activated."
+            },
+            {
+              "name": "max",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The slider maximum value"
+            },
+            {
+              "name": "min",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The slider minimum value"
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The HTML name to use in form submission."
+            },
+            {
+              "name": "range",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not to show a value range. When false, the slider displays\na slideable handle for the value property; when true, it displays\nslideable handles for the valueStart and valueEnd properties."
+            },
+            {
+              "name": "step",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The step between values."
+            },
+            {
+              "name": "ticks",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not to show tick marks."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "value-end",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "value-label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "An optional label for the slider's value displayed when range is\nfalse; if not set, the label is the value itself."
+            },
+            {
+              "name": "value-label-end",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "An optional label for the slider's end value displayed when\nrange is true; if not set, the label is the valueEnd itself."
+            },
+            {
+              "name": "value-label-start",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "An optional label for the slider's start value displayed when\nrange is true; if not set, the label is the valueStart itself."
+            },
+            {
+              "name": "value-start",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} The native `change` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/change_event) --bubbles"
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} The native `input` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/input_event) --bubbles --composed"
+            }
+          ]
+        },
+        {
+          "name": "md-snackbar",
+          "source": {
+            "module": "./snackbar/snackbar.js",
+            "symbol": "SnackBar"
+          },
+          "description": "Material Design 3 Snackbar component (`<md-snackbar>`).",
+          "attributes": [
+            {
+              "name": "action",
+              "value": {
+                "kind": "plain",
+                "type": "null"
+              }
+            },
+            {
+              "name": "duration",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "message",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "show-close-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "stacked",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for supporting message text."
+            },
+            {
+              "name": "action",
+              "description": "Optional action `<md-button>`."
+            },
+            {
+              "name": "icon",
+              "description": "Optional close `<md-icon-button>`."
+            }
+          ],
+          "events": [
+            {
+              "name": "close",
+              "description": "{Event} Dispatched when the snackbar begins closing."
+            },
+            {
+              "name": "closed",
+              "description": "{Event} Dispatched after the closing transition completes."
+            },
+            {
+              "name": "open",
+              "description": "{Event} Dispatched when the snackbar begins opening."
+            },
+            {
+              "name": "opened",
+              "description": "{Event} Dispatched after the opening transition completes."
+            }
+          ]
+        },
+        {
+          "name": "md-split-button",
+          "source": {
+            "module": "./buttons/split-button.js",
+            "symbol": "SplitButton"
+          },
+          "description": "Material 3 Split Button component combining a primary action button and a menu trigger button.",
+          "attributes": [
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "'outlined' | 'filled' | 'elevated' | 'tonal' | 'text'"
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "separator-type",
+              "value": {
+                "kind": "plain",
+                "type": "'filled' | 'outlined' | 'elevated' | 'tonal'"
+              }
+            },
+            {
+              "name": "size",
+              "value": {
+                "kind": "plain",
+                "type": "'extra-small' | 'small' | 'medium' | 'large' | 'extra-large'"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Label and optional icon for the leading primary action button."
+            },
+            {
+              "name": "menu",
+              "description": "`<md-menu-item>` items rendered in the dropdown menu."
+            }
+          ]
+        },
+        {
+          "name": "md-sub-menu",
+          "source": {
+            "module": "./menu/sub-menu.js",
+            "symbol": "SubMenu"
+          },
+          "description": "A Material 3 sub-menu container pairing a trigger item with a nested `<md-menu>`.",
+          "attributes": [
+            {
+              "name": "anchorCorner",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The anchorCorner to set on the submenu."
+            },
+            {
+              "name": "hoverCloseDelay",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The delay between ponterleave and the submenu closing."
+            },
+            {
+              "name": "hoverOpenDelay",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The delay between mouseenter and submenu opening."
+            },
+            {
+              "name": "isSubMenu",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "READONLY: self-identifies as a menu item and sets its identifying attribute"
+            },
+            {
+              "name": "menuCorner",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The menuCorner to set on the submenu."
+            }
+          ],
+          "slots": [
+            {
+              "name": "item",
+              "description": "The `<md-menu-item>` that triggers the nested submenu."
+            },
+            {
+              "name": "menu",
+              "description": "The nested `<md-menu>` to open."
+            }
+          ],
+          "events": [
+            {
+              "name": "activate-typeahead",
+              "description": "{Event} Requests the parent menu to activate the typeahead functionality when a submenu closes. --bubbles --composed"
+            },
+            {
+              "name": "deactivate-items",
+              "description": "{Event} Requests the parent menu to deselect other items when a submenu opens. --bubbles --composed"
+            },
+            {
+              "name": "deactivate-typeahead",
+              "description": "{Event} Requests the parent menu to deactivate the typeahead functionality when a submenu opens. --bubbles --composed"
+            },
+            {
+              "name": "request-activation",
+              "description": "{Event} Requests the parent to make the slotted item focusable and focus the item. --bubbles --composed"
+            }
+          ]
+        },
+        {
+          "name": "md-switch",
+          "source": {
+            "module": "./switch/switch.js",
+            "symbol": "Switch"
+          },
+          "description": "Material Design 3 Switch component (`<md-switch>`).",
+          "attributes": [
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the control and prevents user interaction."
+            },
+            {
+              "name": "icons",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shows both the selected and deselected icons."
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The HTML name to use in form submission."
+            },
+            {
+              "name": "required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When true, require the switch to be selected when participating in\nform submission.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/checkbox#validation"
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Puts the switch in the selected state and sets the form submission value to\nthe `value` property."
+            },
+            {
+              "name": "show-only-selected-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Shows only the selected icon, and not the deselected icon. If `true`,\noverrides the behavior of the `icons` property."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The value associated with this switch on form submission. `null` is\nsubmitted when `selected` is `false`."
+            }
+          ],
+          "slots": [
+            {
+              "name": "off-icon",
+              "description": "Custom icon displayed inside the handle when unselected."
+            },
+            {
+              "name": "on-icon",
+              "description": "Custom icon displayed inside the handle when selected."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Fired whenever `selected` changes due to user interaction (bubbles)."
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} Fired whenever `selected` changes due to user interaction (bubbles and composed)."
+            }
+          ]
+        },
+        {
+          "name": "md-tab",
+          "source": {
+            "module": "./tabs/tab.js",
+            "symbol": "Tab"
+          },
+          "description": "Material Design 3 Tab component (`<md-tab>`).",
+          "attributes": [
+            {
+              "name": "active",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the tab is selected."
+            },
+            {
+              "name": "badge-value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Optional badge count/text value (up to 4 characters, e.g. \"3\" or \"99+\")."
+            },
+            {
+              "name": "has-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "In SSR, set this to true when an icon is present."
+            },
+            {
+              "name": "hasBadge",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "href",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "icon-only",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "In SSR, set this to true when there is no label and only an icon."
+            },
+            {
+              "name": "inline-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the icon renders inline with label or stacked vertically."
+            },
+            {
+              "name": "md-tab",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "The attribute `md-tab` indicates that the element is a tab for the parent\nelement, `<md-tabs>`. Make sure if you're implementing your own `md-tab`\ncomponent that you have an `md-tab` attribute set."
+            },
+            {
+              "name": "selected",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "show-badge",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether to render a notification badge on the tab."
+            },
+            {
+              "name": "target",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'primary' | 'secondary'"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for the tab label text."
+            },
+            {
+              "name": "badge",
+              "description": "Optional `<md-badge>` displayed on the tab."
+            },
+            {
+              "name": "icon",
+              "description": "Optional icon displayed above or inline with the label."
+            }
+          ]
+        },
+        {
+          "name": "md-tabs",
+          "source": {
+            "module": "./tabs/tabs.js",
+            "symbol": "Tabs"
+          },
+          "attributes": [
+            {
+              "name": "active-tab-index",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The index of the currently selected tab."
+            },
+            {
+              "name": "auto-activate",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not to automatically select a tab when it is focused."
+            },
+            {
+              "name": "scrollable",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether tabs size to their content and scroll horizontally with M3's 52dp leading offset."
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot for `<md-tab>` children."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Dispatched when the active tab changes."
+            }
+          ]
+        },
+        {
+          "name": "md-text-field",
+          "source": {
+            "module": "./text/text-field.js",
+            "symbol": "TextField"
+          },
+          "description": "A text field component.",
+          "attributes": [
+            {
+              "name": "autocomplete",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Describes what, if any, type of autocomplete functionality the input\nshould provide.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/autocomplete"
+            },
+            {
+              "name": "color",
+              "value": {
+                "kind": "plain",
+                "type": "'outlined' | 'filled'"
+              },
+              "description": "Visual variant of the text field (`outlined` or `filled`)."
+            },
+            {
+              "name": "cols",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The number of cols to display for a `color=\"text\"area\"` text field.\nDefaults to 20."
+            },
+            {
+              "name": "dirty",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Returns true when the text field has been interacted with. Native\nvalidation errors only display in response to user interactions."
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Disables the control and prevents user interaction."
+            },
+            {
+              "name": "error",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Gets or sets whether or not the text field is in a visually invalid state.\n\nThis error state overrides the error state controlled by\n`reportValidity()`."
+            },
+            {
+              "name": "error-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The error message that replaces supporting text when `error` is true. If\n`errorText` is an empty string, then the supporting text will continue to\nshow.\n\nThis error message overrides the error message displayed by\n`reportValidity()`."
+            },
+            {
+              "name": "focused",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "has-leading-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the text field has a leading icon. Used for SSR."
+            },
+            {
+              "name": "has-trailing-icon",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not the text field has a trailing icon. Used for SSR."
+            },
+            {
+              "name": "inputMode",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The floating Material label of the textfield component. It informs the user\nabout what information is requested for a text field. It is aligned with\nthe input text, is always visible, and it floats when focused or when text\nis entered into the textfield. This label also sets accessibilty labels,\nbut the accessible label is overriden by `aria-label`.\n\nLearn more about floating labels from the Material Design guidelines:\nhttps://m3.material.io/components/text-fields/guidelines"
+            },
+            {
+              "name": "max",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Defines the greatest value in the range of permitted values.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#max"
+            },
+            {
+              "name": "maxLength",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The maximum number of characters a user can enter into the text field. Set\nto -1 for none.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#maxlength"
+            },
+            {
+              "name": "min",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Defines the most negative value in the range of permitted values.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#min"
+            },
+            {
+              "name": "minLength",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The minimum number of characters a user can enter into the text field. Set\nto -1 for none.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#minlength"
+            },
+            {
+              "name": "multiple",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Indicates that input accepts multiple email addresses.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/email#multiple"
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The HTML name to use in form submission."
+            },
+            {
+              "name": "native-error",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Whether or not a native error has been reported via `reportValidity()`."
+            },
+            {
+              "name": "native-error-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The validation message displayed from a native error via\n`reportValidity()`."
+            },
+            {
+              "name": "no-spinner",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "When true, hide the spinner for `type=\"number\"` text fields."
+            },
+            {
+              "name": "pattern",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "A regular expression that the text field's value must match to pass\nconstraint validation.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#pattern"
+            },
+            {
+              "name": "placeholder",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Defines the text displayed in the textfield when it has no value. Provides\na brief hint to the user as to the expected type of data that should be\nentered into the control. Unlike `label`, the placeholder is not visible\nand does not float when the textfield has a value.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/placeholder"
+            },
+            {
+              "name": "prefix-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "An optional prefix to display before the input value."
+            },
+            {
+              "name": "readOnly",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Indicates whether or not a user should be able to edit the text field's\nvalue.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#readonly"
+            },
+            {
+              "name": "required",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              },
+              "description": "Indicates that the user must specify a value for the input before the\nowning form can be submitted and will render an error state when\n`reportValidity()` is invoked when value is empty. Additionally the\nfloating label will render an asterisk `\"*\"` when true.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/required"
+            },
+            {
+              "name": "rows",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              },
+              "description": "The number of rows to display for a `color=\"text\"area\"` text field.\nDefaults to 2."
+            },
+            {
+              "name": "step",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Returns or sets the element's step attribute, which works with min and max\nto limit the increments at which a numeric or datetime value can be set.\n\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#step"
+            },
+            {
+              "name": "suffix-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "An optional suffix to display after the input value."
+            },
+            {
+              "name": "supporting-text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Conveys additional information below the text field, such as how it should\nbe used."
+            },
+            {
+              "name": "text-direction",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "Override the input text CSS `direction`. Useful for RTL languages that use\nLTR notation for fractions."
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'text' | 'textarea' | 'email' | 'number' | 'password' | 'search' | 'tel' | 'url' | 'color' | 'date' | 'time' | 'datetime-local'"
+              },
+              "description": "The `<input>` type to use, defaults to \"text\". The type greatly changes how\nthe text field behaves.\n\nText fields support a limited number of `<input>` types:\n\n- text\n- textarea\n- email\n- number\n- password\n- search\n- tel\n- url\n- color\n\nSee\nhttps://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#input_types\nfor more details on each input type."
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              },
+              "description": "The current value of the text field. It is always a string."
+            }
+          ],
+          "slots": [
+            {
+              "name": "error-icon",
+              "description": "Optional icon displayed when the field is in an error state."
+            },
+            {
+              "name": "leading-icon",
+              "description": "Optional leading icon inside the field."
+            },
+            {
+              "name": "trailing-icon",
+              "description": "Optional trailing icon inside the field."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} The native `change` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/change_event) --bubbles"
+            },
+            {
+              "name": "input",
+              "description": "{InputEvent} The native `input` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/input_event) --bubbles --composed"
+            },
+            {
+              "name": "select",
+              "description": "{Event} The native `select` event on [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/select_event) --bubbles"
+            }
+          ]
+        },
+        {
+          "name": "md-time-picker",
+          "source": {
+            "module": "./pickers/time-picker.js",
+            "symbol": "TimePicker"
+          },
+          "description": "Material Design 3 Time Picker component (`<md-time-picker>`).",
+          "attributes": [
+            {
+              "name": "format",
+              "value": {
+                "kind": "plain",
+                "type": "12 | 24"
+              }
+            },
+            {
+              "name": "input-mode",
+              "value": {
+                "kind": "plain",
+                "type": "'dial' | 'input'"
+              }
+            },
+            {
+              "name": "period",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "value",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "view",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "actions",
+              "description": "Optional custom footer action buttons."
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "description": "{Event} Dispatched when the selected time is committed."
+            },
+            {
+              "name": "input",
+              "description": "{Event} Dispatched when the selected time changes."
+            }
+          ]
+        },
+        {
+          "name": "md-tooltip",
+          "source": {
+            "module": "./tooltip/tooltip.js",
+            "symbol": "Tooltip"
+          },
+          "description": "Material Design 3 Tooltip component (`<md-tooltip>`).",
+          "attributes": [
+            {
+              "name": "headline",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "text",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "type",
+              "value": {
+                "kind": "plain",
+                "type": "'plain' | 'rich'"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "name": "",
+              "description": "Trigger element that shows the tooltip on hover or focus."
+            },
+            {
+              "name": "actions",
+              "description": "Optional action buttons for `type=\"rich\"` tooltips."
+            },
+            {
+              "name": "headline",
+              "description": "Optional headline for `type=\"rich\"` tooltips."
+            },
+            {
+              "name": "text",
+              "description": "Supporting tooltip body text."
+            }
+          ]
+        }
+      ]
+    },
+    "css": {
+      "properties": [
+        {
+          "name": "--md-app-bar-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-app-bar-headline-color",
+          "description": "Headline text color."
+        },
+        {
+          "name": "--md-app-bar-leading-icon-color",
+          "description": "Leading icon color."
+        },
+        {
+          "name": "--md-app-bar-scrolled-container-color",
+          "description": "Container background color when scrolled."
+        },
+        {
+          "name": "--md-app-bar-subtitle-color",
+          "description": "Subtitle text color."
+        },
+        {
+          "name": "--md-app-bar-trailing-icon-color",
+          "description": "Trailing icon color."
+        },
+        {
+          "name": "--md-assist-chip-container-shape",
+          "description": "Border radius for assist chips."
+        },
+        {
+          "name": "--md-badge-color",
+          "description": "Background color of the small badge dot."
+        },
+        {
+          "name": "--md-badge-large-color",
+          "description": "Background color of the large badge with value."
+        },
+        {
+          "name": "--md-badge-large-label-text-color",
+          "description": "Label text color for the large badge."
+        },
+        {
+          "name": "--md-badge-large-size",
+          "description": "Height of the large badge."
+        },
+        {
+          "name": "--md-badge-size",
+          "description": "Size of the small badge dot."
+        },
+        {
+          "name": "--md-button-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-button-container-height",
+          "description": "Height of the button container."
+        },
+        {
+          "name": "--md-button-container-shape",
+          "description": "Border radius of the button container."
+        },
+        {
+          "name": "--md-button-group-connected-gap",
+          "description": "Gap between buttons in a connected button group."
+        },
+        {
+          "name": "--md-button-icon-color",
+          "description": "Icon color."
+        },
+        {
+          "name": "--md-button-icon-size",
+          "description": "Icon width and height."
+        },
+        {
+          "name": "--md-button-label-text-color",
+          "description": "Label text color."
+        },
+        {
+          "name": "--md-carousel-item-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-carousel-item-elevation",
+          "description": "Elevation level."
+        },
+        {
+          "name": "--md-carousel-item-shape",
+          "description": "Border radius of the carousel item."
+        },
+        {
+          "name": "--md-carousel-shape",
+          "description": "Border radius for carousel items."
+        },
+        {
+          "name": "--md-checkbox-container-shape",
+          "description": "Border radius of the checkbox container."
+        },
+        {
+          "name": "--md-checkbox-container-size",
+          "description": "Width and height of the checkbox container."
+        },
+        {
+          "name": "--md-checkbox-outline-color",
+          "description": "Outline color when unselected."
+        },
+        {
+          "name": "--md-checkbox-selected-container-color",
+          "description": "Container color when checked."
+        },
+        {
+          "name": "--md-checkbox-selected-icon-color",
+          "description": "Checkmark icon color when checked."
+        },
+        {
+          "name": "--md-circular-progress-active-indicator-color",
+          "description": "Circular active indicator color."
+        },
+        {
+          "name": "--md-dialog-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-dialog-container-max-height",
+          "description": "Maximum height of the dialog container."
+        },
+        {
+          "name": "--md-dialog-container-max-width",
+          "description": "Maximum width of the dialog container."
+        },
+        {
+          "name": "--md-dialog-container-shape",
+          "description": "Border radius of the dialog container."
+        },
+        {
+          "name": "--md-dialog-headline-color",
+          "description": "Headline text color."
+        },
+        {
+          "name": "--md-dialog-supporting-text-color",
+          "description": "Content text color."
+        },
+        {
+          "name": "--md-divider-color",
+          "description": "Color of the divider line."
+        },
+        {
+          "name": "--md-divider-thickness",
+          "description": "Thickness of the divider line."
+        },
+        {
+          "name": "--md-elevated-card-container-color",
+          "description": "Container color for elevated cards."
+        },
+        {
+          "name": "--md-elevated-card-container-shape",
+          "description": "Border radius for elevated cards."
+        },
+        {
+          "name": "--md-elevation-level",
+          "description": "Elevation level from 0 to 5."
+        },
+        {
+          "name": "--md-elevation-shadow-color",
+          "description": "Color of the elevation shadow."
+        },
+        {
+          "name": "--md-fab-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-fab-container-elevation",
+          "description": "Container elevation level."
+        },
+        {
+          "name": "--md-fab-container-height",
+          "description": "Container height."
+        },
+        {
+          "name": "--md-fab-container-shape",
+          "description": "Container border radius."
+        },
+        {
+          "name": "--md-fab-container-width",
+          "description": "Container width."
+        },
+        {
+          "name": "--md-fab-icon-color",
+          "description": "Icon color."
+        },
+        {
+          "name": "--md-fab-icon-size",
+          "description": "Icon width and height."
+        },
+        {
+          "name": "--md-fab-menu-gap",
+          "description": "Vertical gap between menu items."
+        },
+        {
+          "name": "--md-fab-menu-item-container-color",
+          "description": "Item pill container color."
+        },
+        {
+          "name": "--md-fab-menu-item-label-text-color",
+          "description": "Item label text color."
+        },
+        {
+          "name": "--md-fab-menu-offset",
+          "description": "Distance between the trigger FAB and menu items."
+        },
+        {
+          "name": "--md-fab-menu-z-index",
+          "description": "Z-index of the open FAB menu."
+        },
+        {
+          "name": "--md-filled-card-container-color",
+          "description": "Container color for filled cards."
+        },
+        {
+          "name": "--md-filled-field-container-color",
+          "description": "Container color of the filled field."
+        },
+        {
+          "name": "--md-filled-select-text-field-container-color",
+          "description": "Container color for filled select."
+        },
+        {
+          "name": "--md-filled-text-field-container-color",
+          "description": "Container color of the filled text field."
+        },
+        {
+          "name": "--md-filter-chip-selected-container-color",
+          "description": "Container color for selected filter chips."
+        },
+        {
+          "name": "--md-focus-ring-active-width",
+          "description": "Active animated width of the focus ring."
+        },
+        {
+          "name": "--md-focus-ring-color",
+          "description": "Color of the focus ring."
+        },
+        {
+          "name": "--md-focus-ring-duration",
+          "description": "Animation duration of the focus ring."
+        },
+        {
+          "name": "--md-focus-ring-inward-offset",
+          "description": "Inward offset of the focus ring."
+        },
+        {
+          "name": "--md-focus-ring-outward-offset",
+          "description": "Outward offset of the focus ring."
+        },
+        {
+          "name": "--md-focus-ring-shape",
+          "description": "Corner radius of the focus ring."
+        },
+        {
+          "name": "--md-focus-ring-width",
+          "description": "Resting width of the focus ring."
+        },
+        {
+          "name": "--md-icon-button-container-height",
+          "description": "Height of the icon button container."
+        },
+        {
+          "name": "--md-icon-button-container-shape",
+          "description": "Border radius of the icon button container."
+        },
+        {
+          "name": "--md-icon-button-container-width",
+          "description": "Width of the icon button container."
+        },
+        {
+          "name": "--md-icon-button-icon-color",
+          "description": "Icon color."
+        },
+        {
+          "name": "--md-icon-button-icon-size",
+          "description": "Icon width and height."
+        },
+        {
+          "name": "--md-icon-font",
+          "description": "Font family used for icon ligatures."
+        },
+        {
+          "name": "--md-icon-size",
+          "description": "Icon width, height, and font-size."
+        },
+        {
+          "name": "--md-input-chip-avatar-size",
+          "description": "Avatar size for input chips."
+        },
+        {
+          "name": "--md-linear-progress-active-indicator-color",
+          "description": "Linear active indicator color."
+        },
+        {
+          "name": "--md-linear-progress-track-color",
+          "description": "Linear track color."
+        },
+        {
+          "name": "--md-list-container-color",
+          "description": "Background color of the list container."
+        },
+        {
+          "name": "--md-list-item-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-list-item-label-text-color",
+          "description": "Headline text color."
+        },
+        {
+          "name": "--md-list-item-selected-shape",
+          "description": "Border radius when selected."
+        },
+        {
+          "name": "--md-list-item-shape",
+          "description": "Border radius of the list item."
+        },
+        {
+          "name": "--md-list-item-supporting-text-color",
+          "description": "Supporting text color."
+        },
+        {
+          "name": "--md-list-segmented-container-color",
+          "description": "Container color for segmented list items."
+        },
+        {
+          "name": "--md-list-segmented-gap",
+          "description": "Gap between segmented list items."
+        },
+        {
+          "name": "--md-loading-contained-indicator-color",
+          "description": "Indicator color when `contained` is true."
+        },
+        {
+          "name": "--md-loading-container-color",
+          "description": "Circular background container color when `contained` is true."
+        },
+        {
+          "name": "--md-loading-indicator-color",
+          "description": "Shape indicator color."
+        },
+        {
+          "name": "--md-loading-size",
+          "description": "Width and height of the loading indicator."
+        },
+        {
+          "name": "--md-menu-container-color",
+          "description": "Background color of the menu surface."
+        },
+        {
+          "name": "--md-menu-container-elevation",
+          "description": "Elevation level of the menu surface."
+        },
+        {
+          "name": "--md-menu-container-max-width",
+          "description": "Maximum width of the menu surface."
+        },
+        {
+          "name": "--md-menu-container-shape",
+          "description": "Border radius of the menu surface."
+        },
+        {
+          "name": "--md-menu-item-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-menu-item-label-text-color",
+          "description": "Headline text color."
+        },
+        {
+          "name": "--md-menu-item-selected-shape",
+          "description": "Border radius when selected."
+        },
+        {
+          "name": "--md-menu-item-shape",
+          "description": "Border radius of the menu item."
+        },
+        {
+          "name": "--md-navigation-bar-active-icon-color",
+          "description": "Icon color for the active item."
+        },
+        {
+          "name": "--md-navigation-bar-active-indicator-color",
+          "description": "Active indicator pill background color."
+        },
+        {
+          "name": "--md-navigation-bar-active-label-text-color",
+          "description": "Label text color when active."
+        },
+        {
+          "name": "--md-navigation-bar-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-navigation-bar-container-height",
+          "description": "Container height."
+        },
+        {
+          "name": "--md-navigation-bar-inactive-icon-color",
+          "description": "Icon color for inactive items."
+        },
+        {
+          "name": "--md-outlined-card-container-color",
+          "description": "Container color for outlined cards."
+        },
+        {
+          "name": "--md-outlined-card-outline-color",
+          "description": "Outline border color for outlined cards."
+        },
+        {
+          "name": "--md-outlined-field-container-shape",
+          "description": "Corner radius of the outlined field."
+        },
+        {
+          "name": "--md-outlined-select-text-field-container-shape",
+          "description": "Border radius for outlined select."
+        },
+        {
+          "name": "--md-outlined-text-field-container-shape",
+          "description": "Border radius of the outlined text field."
+        },
+        {
+          "name": "--md-primary-tab-active-indicator-color",
+          "description": "Active indicator color for primary tabs."
+        },
+        {
+          "name": "--md-primary-tab-container-color",
+          "description": "Container background color for primary tabs."
+        },
+        {
+          "name": "--md-progress-active-indicator-color",
+          "description": "Active indicator color."
+        },
+        {
+          "name": "--md-progress-size",
+          "description": "Circular progress diameter."
+        },
+        {
+          "name": "--md-progress-track-color",
+          "description": "Track color."
+        },
+        {
+          "name": "--md-radio-icon-color",
+          "description": "Unselected radio outline color."
+        },
+        {
+          "name": "--md-radio-icon-size",
+          "description": "Width and height of the radio icon."
+        },
+        {
+          "name": "--md-radio-selected-icon-color",
+          "description": "Selected radio icon color."
+        },
+        {
+          "name": "--md-ripple-hover-color",
+          "description": "Color of the hover state layer."
+        },
+        {
+          "name": "--md-ripple-hover-opacity",
+          "description": "Opacity of the hover state layer."
+        },
+        {
+          "name": "--md-ripple-pressed-color",
+          "description": "Color of the pressed state layer."
+        },
+        {
+          "name": "--md-ripple-pressed-opacity",
+          "description": "Opacity of the pressed state layer."
+        },
+        {
+          "name": "--md-search-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-search-container-height",
+          "description": "Height of the search bar container."
+        },
+        {
+          "name": "--md-search-container-shape",
+          "description": "Border radius of the search bar container."
+        },
+        {
+          "name": "--md-search-max-width",
+          "description": "Maximum width of the search bar."
+        },
+        {
+          "name": "--md-search-min-width",
+          "description": "Minimum width of the search bar."
+        },
+        {
+          "name": "--md-secondary-tab-active-indicator-color",
+          "description": "Active indicator color for secondary tabs."
+        },
+        {
+          "name": "--md-secondary-tab-container-color",
+          "description": "Container background color for secondary tabs."
+        },
+        {
+          "name": "--md-sheet-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-sheet-container-shape",
+          "description": "Border radius of the sheet container."
+        },
+        {
+          "name": "--md-sheet-scrim-color",
+          "description": "Backdrop scrim color for modal sheets."
+        },
+        {
+          "name": "--md-sheet-scrim-opacity",
+          "description": "Backdrop scrim opacity."
+        },
+        {
+          "name": "--md-sheet-z-index",
+          "description": "Z-index of the sheet overlay."
+        },
+        {
+          "name": "--md-slider-active-track-color",
+          "description": "Color of the active slider track."
+        },
+        {
+          "name": "--md-slider-handle-color",
+          "description": "Color of the slider handle."
+        },
+        {
+          "name": "--md-slider-inactive-track-color",
+          "description": "Color of the inactive slider track."
+        },
+        {
+          "name": "--md-slider-label-container-color",
+          "description": "Background color of the value label tooltip."
+        },
+        {
+          "name": "--md-snackbar-bottom",
+          "description": "Distance from the bottom of the viewport."
+        },
+        {
+          "name": "--md-snackbar-container-color",
+          "description": "Container background color."
+        },
+        {
+          "name": "--md-snackbar-container-shape",
+          "description": "Border radius of the snackbar container."
+        },
+        {
+          "name": "--md-snackbar-supporting-text-color",
+          "description": "Message text color."
+        },
+        {
+          "name": "--md-switch-selected-handle-color",
+          "description": "Handle color when selected."
+        },
+        {
+          "name": "--md-switch-selected-track-color",
+          "description": "Track background color when selected."
+        },
+        {
+          "name": "--md-switch-track-height",
+          "description": "Height of the switch track."
+        },
+        {
+          "name": "--md-switch-track-shape",
+          "description": "Border radius of the switch track."
+        },
+        {
+          "name": "--md-switch-track-width",
+          "description": "Width of the switch track."
+        },
+        {
+          "name": "--md-tabs-scrollable-offset",
+          "description": "Leading inline padding offset for scrollable tabs."
+        }
+      ]
+    }
+  }
+}

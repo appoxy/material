@@ -909,10 +909,22 @@ function _unobserveProgressResize(el) {
 }
 
 /**
+ * @typedef {'circular' | 'linear'} ProgressType
+ * @typedef {'flat' | 'wavy'} ProgressShape
+ */
+
+/**
  * Material Design 3 Progress Indicator (`<md-progress>`).
  *
  * Supports `type="circular" | "linear"`, determinate and `indeterminate` states,
  * `four-color` indeterminate palette cycling, and M3 Expressive `shape="flat" | "wavy"`.
+ *
+ * @cssprop --md-progress-active-indicator-color - Active indicator color.
+ * @cssprop --md-progress-track-color - Track color.
+ * @cssprop [--md-progress-size=48px] - Circular progress diameter.
+ * @cssprop --md-circular-progress-active-indicator-color - Circular active indicator color.
+ * @cssprop --md-linear-progress-active-indicator-color - Linear active indicator color.
+ * @cssprop --md-linear-progress-track-color - Linear track color.
  */
 export class Progress extends LitElement {
   static properties = {
@@ -934,6 +946,10 @@ export class Progress extends LitElement {
 
   constructor() {
     super()
+    /**
+     * Progress variant: `'circular'` (default) or `'linear'`.
+     * @type {ProgressType}
+     */
     this.type = 'circular'
     /**
      * Progress to display, a fraction between 0 and `max`.
@@ -959,6 +975,7 @@ export class Progress extends LitElement {
     this.buffer = 0
     /**
      * Visual shape style: `'flat'` (default) or `'wavy'` (M3 Expressive).
+     * @type {ProgressShape}
      */
     this.shape = 'flat'
 

@@ -31,6 +31,13 @@ const FULL_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 })
 
+/**
+ * Material Design 3 Date Picker component (`<md-date-picker>`).
+ *
+ * @slot actions - Optional custom footer action buttons.
+ * @fires input {Event} Dispatched when the selected date changes.
+ * @fires change {Event} Dispatched when the selected date is committed.
+ */
 export class DatePicker extends LitElement {
   static properties = {
     value: { type: String, reflect: true }, // YYYY-MM-DD

@@ -19,6 +19,11 @@ function ensureSearchDep() {
 }
 
 /**
+ * @typedef {'small' | 'center-aligned' | 'medium-flexible' | 'large-flexible' | 'search'} AppBarType
+ * @typedef {'none' | 'scroll' | 'collapse'} AppBarScrollBehavior
+ */
+
+/**
  * Material Design 3 Top App Bar component.
  *
  * Implements the Material Design 3 App Bar specification:
@@ -31,9 +36,25 @@ function ensureSearchDep() {
  * - `large-flexible`: 120px–152px two-row flexible bar, collapses to 64px on scroll.
  * - `search`: 64px search app bar with embedded M3 search bar.
  *
+ * @slot - Default slot for action items or content.
+ * @slot navigation-icon - Leading navigation icon button (e.g. menu or back button).
+ * @slot leading-icon - Alias for leading navigation icon.
+ * @slot headline - Custom headline markup.
+ * @slot title - Alias for headline slot.
+ * @slot subtitle - Custom subtitle markup.
+ * @slot action-items - Trailing action icon buttons.
+ * @slot trailing-icon - Trailing icon button or avatar.
+ * @slot search-field - Custom search field override for `type="search"`.
+ * @slot suggestions - Search suggestion items when `type="search"`.
  * @fires search {CustomEvent<{value: string}>} Dispatched when search is submitted.
  * @fires input {Event} Dispatched when search input value changes.
  * @fires change {Event} Dispatched when search input commits value.
+ * @cssprop --md-app-bar-container-color - Container background color.
+ * @cssprop --md-app-bar-scrolled-container-color - Container background color when scrolled.
+ * @cssprop --md-app-bar-headline-color - Headline text color.
+ * @cssprop --md-app-bar-subtitle-color - Subtitle text color.
+ * @cssprop --md-app-bar-leading-icon-color - Leading icon color.
+ * @cssprop --md-app-bar-trailing-icon-color - Trailing icon color.
  */
 export class AppBar extends LitElement {
   static properties = {
@@ -75,7 +96,9 @@ export class AppBar extends LitElement {
 
   constructor() {
     super()
+    /** @type {AppBarType} */
     this.type = 'small'
+    /** @type {AppBarType | ''} */
     this.variant = ''
     this.headline = ''
     this.title = ''
@@ -84,6 +107,7 @@ export class AppBar extends LitElement {
     this.centerAligned = false
     this.scrolled = false
     this.collapsed = false
+    /** @type {AppBarScrollBehavior} */
     this.scrollBehavior = 'none'
     this.scrollTarget = 'window'
     this.placeholder = 'Search'
