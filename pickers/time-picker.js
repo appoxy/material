@@ -1,111 +1,308 @@
 import { html, css, LitElement, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
+import '../icon/icon.js'
+import '../buttons/icon-button.js'
+
+let _textFieldDepPromise = null
+export function ensureTextFieldDep() {
+  if (!_textFieldDepPromise) {
+    _textFieldDepPromise = import('../text/text-field.js').catch((err) => {
+      _textFieldDepPromise = null
+      throw err
+    })
+  }
+  return _textFieldDepPromise
+}
 
 export class TimePicker extends LitElement {
   static properties = {
     value: { type: String, reflect: true }, // HH:MM (24h format)
     format: { type: Number }, // 12 or 24
+    inputMode: { type: String, attribute: 'input-mode' }, // 'dial' | 'input'
     view: { state: true }, // 'hour' | 'minute'
     period: { state: true }, // 'AM' | 'PM'
+    _hourInput: { state: true },
+    _minuteInput: { state: true },
+    _hourError: { state: true },
+    _minuteError: { state: true },
   }
 
   constructor() {
     super()
     this.value = '00:00'
     this.format = 12
+    this.inputMode = 'dial'
     this.view = 'hour'
     this.period = 'AM'
+    this._hourInput = '12'
+    this._minuteInput = '00'
+    this._hourError = false
+    this._minuteError = false
+    this._suppressInputSync = false
+  }
+
+  get _is24Hour() {
+    return Number(this.format) === 24
   }
 
   updated(changedProperties) {
-    if (changedProperties.has('value') && this.value) {
+    const suppressInputSync = this._suppressInputSync
+    this._suppressInputSync = false
+    if (changedProperties.has('format') || (changedProperties.has('value') && !suppressInputSync)) {
+      this.syncFromValue()
+    }
+    if (changedProperties.has('inputMode') && this.inputMode === 'input') {
+      ensureTextFieldDep().catch(() => {})
       this.syncFromValue()
     }
   }
 
-  syncFromValue() {
-    if (!this.value) return
-    const [h, m] = this.value.split(':').map(Number)
-    if (isNaN(h) || isNaN(m)) return
-
-    if (this.format === 12) {
-      this.period = h >= 12 ? 'PM' : 'AM'
-      let hour12 = h % 12
-      if (hour12 === 0) hour12 = 12
-      // We don't store displayHour separately, we derive it or use a getter?
-      // But for editing, we might want state.
-      // Let's rely on internal state matching value for now, unless interaction changes it.
+  resetView(value = this.value) {
+    this.view = 'hour'
+    this._suppressInputSync = false
+    if (value !== undefined) {
+      const normalized = value || '00:00'
+      if (this.value !== normalized) {
+        this.value = normalized
+      }
     }
+    this.syncFromValue()
+  }
+
+  validateInputs() {
+    if (this.inputMode !== 'input') return true
+    const h24 = this._parseHourString(this._hourInput)
+    const minute = this._parseMinuteString(this._minuteInput)
+    this._hourError = h24 === null
+    this._minuteError = minute === null
+    if (this._hourError) {
+      this.renderRoot?.querySelector('.hour-input')?.focus?.()
+      return false
+    }
+    if (this._minuteError) {
+      this.renderRoot?.querySelector('.minute-input')?.focus?.()
+      return false
+    }
+    const { h, m } = this._parsedTime
+    this._hourInput = String(this._getDisplayHour(h24)).padStart(2, '0')
+    this._minuteInput = String(minute).padStart(2, '0')
+    if (h !== h24 || m !== minute) {
+      this.updateValue(h24, minute)
+    }
+    return true
+  }
+
+  syncFromValue() {
+    const { h, m } = this._parsedTime
+    if (!this._is24Hour) {
+      this.period = h >= 12 ? 'PM' : 'AM'
+    }
+    const displayHour = this._getDisplayHour(h)
+    this._hourInput = String(displayHour).padStart(2, '0')
+    this._hourError = false
+    this._minuteInput = String(m).padStart(2, '0')
+    this._minuteError = false
+  }
+
+  _getDisplayHour(h) {
+    if (this._is24Hour) {
+      return h
+    }
+    const hour12 = h % 12
+    return hour12 === 0 ? 12 : hour12
   }
 
   get _parsedTime() {
-    if (!this.value) return { h: 0, m: 0 }
-    const [h, m] = this.value.split(':').map(Number)
-    return { h: isNaN(h) ? 0 : h, m: isNaN(m) ? 0 : m }
+    if (!this.value || typeof this.value !== 'string') return { h: 0, m: 0 }
+    const [rawH, rawM] = this.value.split(':').map(Number)
+    const h = Number.isInteger(rawH) && rawH >= 0 && rawH <= 23 ? rawH : 0
+    const m = Number.isInteger(rawM) && rawM >= 0 && rawM <= 59 ? rawM : 0
+    return { h, m }
   }
 
   render() {
-    return html` <div class="container">${this.renderHeader()} ${this.renderClock()} ${this.renderActions()}</div> `
+    const isInput = this.inputMode === 'input'
+    return html`
+      <div class="container ${isInput ? 'input-mode' : 'dial-mode'}">
+        <div class="subhead">${isInput ? 'Enter time' : 'Select time'}</div>
+        ${isInput ? this.renderInputMode() : html`${this.renderHeader()} ${this.renderClock()}`} ${this.renderActions()}
+      </div>
+    `
+  }
+
+  renderPeriodSelector() {
+    if (this._is24Hour) return nothing
+    const amActive = this.period === 'AM'
+    const pmActive = this.period === 'PM'
+    return html`
+      <div class="period-selector" role="group" aria-label="AM or PM">
+        <button
+          type="button"
+          class="period ${amActive ? 'active' : ''}"
+          aria-pressed=${amActive ? 'true' : 'false'}
+          @click=${() => this.setPeriod('AM')}>
+          AM
+        </button>
+        <button
+          type="button"
+          class="period ${pmActive ? 'active' : ''}"
+          aria-pressed=${pmActive ? 'true' : 'false'}
+          @click=${() => this.setPeriod('PM')}>
+          PM
+        </button>
+      </div>
+    `
   }
 
   renderHeader() {
     const { h, m } = this._parsedTime
-    let displayHour = h
-    if (this.format === 12) {
-      displayHour = h % 12
-      if (displayHour === 0) displayHour = 12
-    }
+    const displayHour = String(this._getDisplayHour(h)).padStart(2, '0')
     const displayMinute = String(m).padStart(2, '0')
 
     const hourClasses = { active: this.view === 'hour' }
     const minuteClasses = { active: this.view === 'minute' }
 
-    // AM/PM selector
-    const amActive = this.period === 'AM'
-    const pmActive = this.period === 'PM'
-
     return html`
       <div class="header">
         <div class="time-display">
-          <span class="time-part ${classMap(hourClasses)}" @click=${() => (this.view = 'hour')}>${displayHour}</span>
-          <span class="separator">:</span>
-          <span class="time-part ${classMap(minuteClasses)}" @click=${() => (this.view = 'minute')}
-            >${displayMinute}</span
-          >
+          <button
+            type="button"
+            class="time-part ${classMap(hourClasses)}"
+            aria-label=${`Hour, ${displayHour}`}
+            aria-pressed=${this.view === 'hour' ? 'true' : 'false'}
+            @click=${() => (this.view = 'hour')}
+            @keydown=${(e) => this.handleTimePartKeydown(e, 'hour')}>
+            ${displayHour}
+          </button>
+          <span class="separator" aria-hidden="true">:</span>
+          <button
+            type="button"
+            class="time-part ${classMap(minuteClasses)}"
+            aria-label=${`Minute, ${displayMinute}`}
+            aria-pressed=${this.view === 'minute' ? 'true' : 'false'}
+            @click=${() => (this.view = 'minute')}
+            @keydown=${(e) => this.handleTimePartKeydown(e, 'minute')}>
+            ${displayMinute}
+          </button>
         </div>
-        ${this.format === 12
-          ? html`
-              <div class="period-selector">
-                <div class="period ${amActive ? 'active' : ''}" @click=${() => this.setPeriod('AM')}>AM</div>
-                <div class="period ${pmActive ? 'active' : ''}" @click=${() => this.setPeriod('PM')}>PM</div>
-              </div>
-            `
-          : nothing}
+        ${this.renderPeriodSelector()}
+      </div>
+    `
+  }
+
+  renderInputMode() {
+    const minHour = this._is24Hour ? 0 : 1
+    const maxHour = this._is24Hour ? 23 : 12
+
+    return html`
+      <div class="input-row">
+        <div class="input-column">
+          <md-text-field
+            class="time-input hour-input"
+            color="outlined"
+            type="number"
+            no-spinner
+            required
+            inputmode="numeric"
+            aria-label="Hour"
+            min=${String(minHour)}
+            max=${String(maxHour)}
+            step="1"
+            ?error=${this._hourError}
+            .value=${this._hourInput}
+            @input=${this.handleHourInput}
+            @change=${this.handleHourChange}
+            @blur=${this.handleHourBlur}></md-text-field>
+          <span class="input-caption ${this._hourError ? 'error' : ''}" role=${this._hourError ? 'alert' : nothing}>
+            ${this._hourError ? `${minHour}–${maxHour}` : 'Hour'}
+          </span>
+        </div>
+        <span class="separator input-separator" aria-hidden="true">:</span>
+        <div class="input-column">
+          <md-text-field
+            class="time-input minute-input"
+            color="outlined"
+            type="number"
+            no-spinner
+            required
+            inputmode="numeric"
+            aria-label="Minute"
+            min="0"
+            max="59"
+            step="1"
+            ?error=${this._minuteError}
+            .value=${this._minuteInput}
+            @input=${this.handleMinuteInput}
+            @change=${this.handleMinuteChange}
+            @blur=${this.handleMinuteBlur}></md-text-field>
+          <span class="input-caption ${this._minuteError ? 'error' : ''}" role=${this._minuteError ? 'alert' : nothing}>
+            ${this._minuteError ? '0–59' : 'Minute'}
+          </span>
+        </div>
+        ${this.renderPeriodSelector()}
       </div>
     `
   }
 
   renderClock() {
-    // Clock face size 256px
-    // Numbers positioned at radius
-    const numbers = this.view === 'hour' ? this.getHourNumbers() : this.getMinuteNumbers()
+    const { h, m } = this._parsedTime
+    const isHourView = this.view === 'hour'
+    const numbers = isHourView ? this.getHourNumbers() : this.getMinuteNumbers()
     const rotation = this.getHandRotation()
+    const handRadius = this.getHandRadius()
+
+    let valueMin = 0
+    let valueMax = 59
+    let valueNow = m
+    let valueText = `${String(m).padStart(2, '0')} minutes`
+    let sliderLabel = 'Select minutes'
+
+    if (isHourView) {
+      sliderLabel = 'Select hour'
+      if (this._is24Hour) {
+        valueMin = 0
+        valueMax = 23
+        valueNow = h
+        valueText = `${String(h).padStart(2, '0')} hours`
+      } else {
+        const h12 = this._getDisplayHour(h)
+        valueMin = 1
+        valueMax = 12
+        valueNow = h12
+        valueText = `${h12} ${this.period}`
+      }
+    }
 
     return html`
       <div
         class="clock-face"
+        tabindex="0"
+        role="slider"
+        aria-label=${sliderLabel}
+        aria-valuemin=${String(valueMin)}
+        aria-valuemax=${String(valueMax)}
+        aria-valuenow=${String(valueNow)}
+        aria-valuetext=${valueText}
+        @keydown=${this.handleClockKeydown}
         @pointerdown=${this.handlePointerDown}
         @pointermove=${this.handlePointerMove}
         @pointerup=${this.handlePointerUp}
         @pointercancel=${this.handlePointerUp}>
         <div class="center-dot"></div>
-        <div class="hand" style="transform: rotate(${rotation}deg)">
+        <div
+          class="hand ${handRadius < 100 ? 'inner' : ''}"
+          style="height: ${handRadius}px; margin-top: -${handRadius}px; transform: rotate(${rotation}deg)">
           <div class="hand-line"></div>
           <div class="hand-circle"></div>
         </div>
         ${numbers.map(
           (n) => html`
-            <div class="number ${n.selected ? 'selected' : ''}" style="left: ${n.x}px; top: ${n.y}px">${n.label}</div>
+            <div
+              class="number ${n.inner ? 'inner' : ''} ${n.selected ? 'selected' : ''}"
+              aria-hidden="true"
+              style="left: ${n.x}px; top: ${n.y}px">
+              ${n.label}
+            </div>
           `,
         )}
       </div>
@@ -114,30 +311,57 @@ export class TimePicker extends LitElement {
 
   getHourNumbers() {
     const { h } = this._parsedTime
-    const radius = 100 // clock radius is 128, numbers at ~100
+    const outerRadius = 100
+    const innerRadius = 64
     const center = 128
     const nums = []
 
-    const is12 = this.format === 12
-    const count = is12 ? 12 : 12 // Simplified for 24h first ring for now, assume 12h first
+    if (this._is24Hour) {
+      for (let i = 0; i < 12; i++) {
+        const angle = (i * 30 - 90) * (Math.PI / 180)
+        const cos = Math.cos(angle)
+        const sin = Math.sin(angle)
 
+        nums.push({
+          value: i,
+          label: String(i).padStart(2, '0'),
+          x: center + outerRadius * cos,
+          y: center + outerRadius * sin,
+          inner: false,
+          selected: h === i,
+        })
+      }
+      for (let i = 0; i < 12; i++) {
+        const val = i + 12
+        const angle = (i * 30 - 90) * (Math.PI / 180)
+        const cos = Math.cos(angle)
+        const sin = Math.sin(angle)
+
+        nums.push({
+          value: val,
+          label: String(val).padStart(2, '0'),
+          x: center + innerRadius * cos,
+          y: center + innerRadius * sin,
+          inner: true,
+          selected: h === val,
+        })
+      }
+      return nums
+    }
+
+    const currentH12 = this._getDisplayHour(h)
     for (let i = 1; i <= 12; i++) {
       const angle = (i * 30 - 90) * (Math.PI / 180)
-      const x = center + radius * Math.cos(angle)
-      const y = center + radius * Math.sin(angle)
-
-      let val = i
-      if (val === 12 && !is12) val = 0 // for 24h? tricky.
-      // Let's focus on 12h format primarily as per spec example
-
-      let selected = false
-      if (is12) {
-        let currentH12 = h % 12
-        if (currentH12 === 0) currentH12 = 12
-        if (currentH12 === i) selected = true
-      }
-
-      nums.push({ label: i, x, y, selected })
+      const x = center + outerRadius * Math.cos(angle)
+      const y = center + outerRadius * Math.sin(angle)
+      nums.push({
+        value: i,
+        label: String(i),
+        x,
+        y,
+        inner: false,
+        selected: currentH12 === i,
+      })
     }
     return nums
   }
@@ -153,46 +377,287 @@ export class TimePicker extends LitElement {
       const angle = (i * 30 - 90) * (Math.PI / 180)
       const x = center + radius * Math.cos(angle)
       const y = center + radius * Math.sin(angle)
-
-      // Only show numbers for multiples of 5
       const selected = m === val
-      nums.push({ label: String(val).padStart(2, '0'), x, y, selected })
+      nums.push({ value: val, label: String(val).padStart(2, '0'), x, y, inner: false, selected })
     }
     return nums
+  }
+
+  getHandRadius() {
+    const { h } = this._parsedTime
+    if (this.view === 'hour' && this._is24Hour && h >= 12) {
+      return 64
+    }
+    return 100
   }
 
   getHandRotation() {
     const { h, m } = this._parsedTime
     if (this.view === 'hour') {
-      // 12 hours = 360 deg, 1 hour = 30 deg
-      let val = h % 12
-      // if (val === 0) val = 12; // 12 should be at top (0 deg visual, but 270 math).
-      // 12 -> 0 deg (top). 3 -> 90 deg.
-      // (val * 30) gives 12->360->0, 3->90.
-      return val * 30
-    } else {
-      // 60 minutes = 360 deg, 1 min = 6 deg
-      return m * 6
+      return (h % 12) * 30
     }
+    return m * 6
   }
 
   renderActions() {
+    const isInput = this.inputMode === 'input'
+    const toggleLabel = isInput ? 'Switch to clock dial' : 'Switch to text input'
+    const toggleIcon = isInput ? 'schedule' : 'keyboard'
+
     return html`
       <div class="actions">
-        <slot name="actions"></slot>
+        <md-icon-button
+          class="mode-toggle"
+          aria-label=${toggleLabel}
+          title=${toggleLabel}
+          @click=${this.toggleInputMode}>
+          <md-icon>${toggleIcon}</md-icon>
+        </md-icon-button>
+        <div class="actions-slot">
+          <slot name="actions"></slot>
+        </div>
       </div>
     `
   }
 
+  async toggleInputMode() {
+    const nextMode = this.inputMode === 'input' ? 'dial' : 'input'
+    if (nextMode === 'input') {
+      try {
+        await ensureTextFieldDep()
+      } catch {
+        // Ignore dynamic import error in non-browser stubs
+      }
+    }
+    this.inputMode = nextMode
+    await this.updateComplete
+    if (nextMode === 'input') {
+      const hourInput = this.renderRoot?.querySelector('.hour-input')
+      await hourInput?.updateComplete
+      hourInput?.focus?.()
+    } else {
+      this.renderRoot?.querySelector('.clock-face')?.focus?.()
+    }
+  }
+
+  _hour12To24(hour12, period = this.period) {
+    if (period === 'PM') {
+      return hour12 === 12 ? 12 : hour12 + 12
+    }
+    return hour12 === 12 ? 0 : hour12
+  }
+
+  _parseHourString(rawValue) {
+    const trimmed = String(rawValue ?? '').trim()
+    if (!/^\d+$/.test(trimmed)) return null
+    const num = Number(trimmed)
+    if (!Number.isInteger(num)) return null
+    if (this._is24Hour) {
+      if (num < 0 || num > 23) return null
+      return num
+    }
+    if (num < 1 || num > 12) return null
+    return this._hour12To24(num)
+  }
+
+  _parseMinuteString(rawValue) {
+    const trimmed = String(rawValue ?? '').trim()
+    if (!/^\d+$/.test(trimmed)) return null
+    const num = Number(trimmed)
+    if (!Number.isInteger(num) || num < 0 || num > 59) return null
+    return num
+  }
+
+  handleHourInput(e) {
+    e.stopPropagation?.()
+    const raw = e.target?.value ?? ''
+    this._hourInput = raw
+    if (String(raw).trim() === '') {
+      this._hourError = false
+      return
+    }
+    const h24 = this._parseHourString(raw)
+    if (h24 === null) {
+      this._hourError = true
+      return
+    }
+    this._hourError = false
+    const { h, m } = this._parsedTime
+    if (h !== h24) {
+      this._suppressInputSync = true
+      this.updateValue(h24, m)
+    }
+  }
+
+  handleHourChange(e) {
+    e.stopPropagation?.()
+    const raw = e.target?.value ?? this._hourInput
+    const h24 = this._parseHourString(raw)
+    if (h24 === null) {
+      this._hourError = true
+      return
+    }
+    this._hourError = false
+    this._hourInput = String(this._getDisplayHour(h24)).padStart(2, '0')
+    const { h, m } = this._parsedTime
+    if (h !== h24) {
+      this._suppressInputSync = true
+      this.updateValue(h24, m)
+    }
+  }
+
+  handleHourBlur() {
+    const h24 = this._parseHourString(this._hourInput)
+    if (h24 === null) {
+      this._hourError = true
+      return
+    }
+    this._hourError = false
+    this._hourInput = String(this._getDisplayHour(h24)).padStart(2, '0')
+  }
+
+  handleMinuteInput(e) {
+    e.stopPropagation?.()
+    const raw = e.target?.value ?? ''
+    this._minuteInput = raw
+    if (String(raw).trim() === '') {
+      this._minuteError = false
+      return
+    }
+    const minute = this._parseMinuteString(raw)
+    if (minute === null) {
+      this._minuteError = true
+      return
+    }
+    this._minuteError = false
+    const { h, m } = this._parsedTime
+    if (m !== minute) {
+      this._suppressInputSync = true
+      this.updateValue(h, minute)
+    }
+  }
+
+  handleMinuteChange(e) {
+    e.stopPropagation?.()
+    const raw = e.target?.value ?? this._minuteInput
+    const minute = this._parseMinuteString(raw)
+    if (minute === null) {
+      this._minuteError = true
+      return
+    }
+    this._minuteError = false
+    this._minuteInput = String(minute).padStart(2, '0')
+    const { h, m } = this._parsedTime
+    if (m !== minute) {
+      this._suppressInputSync = true
+      this.updateValue(h, minute)
+    }
+  }
+
+  handleMinuteBlur() {
+    const minute = this._parseMinuteString(this._minuteInput)
+    if (minute === null) {
+      this._minuteError = true
+      return
+    }
+    this._minuteError = false
+    this._minuteInput = String(minute).padStart(2, '0')
+  }
+
+  handleTimePartKeydown(e, part) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      this.view = part
+      this._stepTime(part, 1)
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+      e.preventDefault()
+      this.view = part
+      this._stepTime(part, -1)
+    }
+  }
+
+  handleClockKeydown(e) {
+    const { h, m } = this._parsedTime
+    const isHour = this.view === 'hour'
+
+    switch (e.key) {
+      case 'ArrowUp':
+      case 'ArrowRight':
+        e.preventDefault()
+        this._stepTime(this.view, 1)
+        break
+      case 'ArrowDown':
+      case 'ArrowLeft':
+        e.preventDefault()
+        this._stepTime(this.view, -1)
+        break
+      case 'PageUp':
+        e.preventDefault()
+        this._stepTime(this.view, isHour ? 3 : 5)
+        break
+      case 'PageDown':
+        e.preventDefault()
+        this._stepTime(this.view, isHour ? -3 : -5)
+        break
+      case 'Home':
+        e.preventDefault()
+        if (isHour) {
+          const minH = this._is24Hour ? 0 : this._hour12To24(1)
+          this.updateValue(minH, m)
+        } else {
+          this.updateValue(h, 0)
+        }
+        break
+      case 'End':
+        e.preventDefault()
+        if (isHour) {
+          const maxH = this._is24Hour ? 23 : this._hour12To24(12)
+          this.updateValue(maxH, m)
+        } else {
+          this.updateValue(h, 59)
+        }
+        break
+      case 'Enter':
+      case ' ':
+        if (isHour) {
+          e.preventDefault()
+          this.view = 'minute'
+        }
+        break
+      default:
+        break
+    }
+  }
+
+  _stepTime(part, delta) {
+    const { h, m } = this._parsedTime
+    if (part === 'hour') {
+      if (this._is24Hour) {
+        const nextH = (((h + delta) % 24) + 24) % 24
+        this.updateValue(nextH, m)
+      } else {
+        const currentH12 = this._getDisplayHour(h)
+        const nextH12 = ((((currentH12 - 1 + delta) % 12) + 12) % 12) + 1
+        const nextH24 = this._hour12To24(nextH12)
+        this.updateValue(nextH24, m)
+      }
+    } else {
+      const nextM = (((m + delta) % 60) + 60) % 60
+      this.updateValue(h, nextM)
+    }
+  }
+
   setPeriod(p) {
-    if (this.period === p) return
+    if (this._is24Hour || this.period === p) return
     this.period = p
-    // Update value
     let { h, m } = this._parsedTime
     if (p === 'AM' && h >= 12) {
       h -= 12
     } else if (p === 'PM' && h < 12) {
       h += 12
+    }
+    if (this.inputMode === 'input') {
+      this._suppressInputSync = true
     }
     this.updateValue(h, m)
   }
@@ -214,7 +679,7 @@ export class TimePicker extends LitElement {
 
   handlePointerMove(e) {
     if (!this._isDragging) return
-    e.preventDefault() // prevent scroll
+    e.preventDefault()
     this.setClockTimeFromEvent(e)
   }
 
@@ -231,39 +696,35 @@ export class TimePicker extends LitElement {
   }
 
   setClockTimeFromEvent(e) {
-    const rect = this.shadowRoot.querySelector('.clock-face').getBoundingClientRect()
+    const clockEl = this.renderRoot?.querySelector('.clock-face')
+    if (!clockEl) return
+    const rect = clockEl.getBoundingClientRect()
     const centerX = rect.width / 2
     const centerY = rect.height / 2
     const x = e.clientX - rect.left - centerX
     const y = e.clientY - rect.top - centerY
 
-    // Calculate angle
-    // atan2(y, x) returns -PI to PI.
-    // 0 is right (3 o'clock).
-    // We want 0 at top (12 o'clock).
-    // top: x=0, y=-1. atan2(-1, 0) = -PI/2.
-
     let angle = Math.atan2(y, x) * (180 / Math.PI) + 90
     if (angle < 0) angle += 360
 
-    // angle is now 0 at top, increasing clockwise.
-
     if (this.view === 'hour') {
-      // 360 deg / 12 = 30 deg per hour
-      let hour = Math.round(angle / 30)
-      if (hour === 0) hour = 12
-
-      // Handle AM/PM logic for internal 24h storage
-      if (this.period === 'PM' && hour !== 12) hour += 12
-      if (this.period === 'AM' && hour === 12) hour = 0
-
       const { m } = this._parsedTime
-      this.updateValue(hour, m)
+      if (this._is24Hour) {
+        const scale = rect.width > 0 ? rect.width / 256 : 1
+        const dist = Math.hypot(x, y)
+        const isInner = dist < 82 * scale
+        const base = Math.round(angle / 30) % 12
+        const hour24 = isInner ? base + 12 : base
+        this.updateValue(hour24, m)
+      } else {
+        let hour = Math.round(angle / 30) % 12
+        if (hour === 0) hour = 12
+        const hour24 = this._hour12To24(hour)
+        this.updateValue(hour24, m)
+      }
     } else {
-      // 360 deg / 60 = 6 deg per minute
       let minute = Math.round(angle / 6)
       if (minute === 60) minute = 0
-
       const { h } = this._parsedTime
       this.updateValue(h, minute)
     }
@@ -282,31 +743,62 @@ export class TimePicker extends LitElement {
       display: flex;
       flex-direction: column;
       align-items: center;
-      width: 320px; /* Standard width? */
-      padding-bottom: 24px;
+      width: 320px;
+      padding: 20px 24px 16px;
+      box-sizing: border-box;
+    }
+
+    .subhead {
+      align-self: flex-start;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      color: var(--md-sys-color-on-surface-variant, #49454f);
+      margin-bottom: 16px;
     }
 
     .header {
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 24px 0;
+      margin: 0 0 24px;
       gap: 12px;
+      width: 100%;
     }
 
     .time-display {
       display: flex;
-      align-items: baseline;
-      font-size: 57px; /* display-large */
-      line-height: 64px;
-      color: var(--md-sys-color-on-surface);
+      align-items: center;
+      gap: 4px;
+      color: var(--md-sys-color-on-surface, #1d1b20);
     }
 
     .time-part {
+      appearance: none;
+      border: none;
+      font-family: inherit;
+      font-size: 45px;
+      line-height: 52px;
+      font-weight: 400;
+      min-width: 92px;
+      height: 72px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
       border-radius: 8px;
-      padding: 0 4px;
-      background-color: transparent;
+      padding: 0 8px;
+      box-sizing: border-box;
+      color: var(--md-sys-color-on-surface, #1d1b20);
+      background-color: var(--md-sys-color-surface-container-highest, #e6e0e9);
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
+    }
+
+    .time-part:hover:not(.active) {
+      filter: brightness(0.97);
     }
 
     .time-part.active {
@@ -315,31 +807,128 @@ export class TimePicker extends LitElement {
     }
 
     .separator {
-      margin: 0 4px;
+      font-size: 45px;
+      line-height: 52px;
+      margin: 0 2px;
+      color: var(--md-sys-color-on-surface, #1d1b20);
+    }
+
+    .input-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .input-column {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .time-input {
+      width: 92px;
+      height: 72px;
+      text-align: center;
+      user-select: text;
+      border-radius: 8px;
+      background-color: var(--md-sys-color-surface-container-highest, #e6e0e9);
+      --md-text-field-container-shape: 8px;
+      --md-text-field-input-text-size: 40px;
+      --md-text-field-input-text-line-height: 48px;
+      --md-text-field-top-space: 12px;
+      --md-text-field-bottom-space: 12px;
+      --md-text-field-leading-space: 6px;
+      --md-text-field-trailing-space: 6px;
+      --md-text-field-focus-outline-width: 2px;
+    }
+
+    .time-input[focused] {
+      background-color: var(--md-sys-color-primary-container, #eaddff);
+      --md-text-field-focus-input-text-color: var(--md-sys-color-on-primary-container, #21005d);
+    }
+
+    .time-input[error] {
+      --md-text-field-input-text-size: 24px;
+      --md-text-field-input-text-line-height: 32px;
+      --md-text-field-leading-space: 6px;
+      --md-text-field-trailing-space: 2px;
+    }
+
+    .input-separator {
+      display: inline-flex;
+      align-items: center;
+      height: 72px;
+      font-size: 40px;
+      line-height: 1;
+      margin: 0;
+    }
+
+    .input-caption {
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--md-sys-color-on-surface-variant, #49454f);
+    }
+
+    .input-caption.error {
+      color: var(--md-sys-color-error, #b3261e);
     }
 
     .period-selector {
       display: flex;
       flex-direction: column;
+      width: 52px;
+      height: 72px;
+      margin-left: 6px;
       border: 1px solid var(--md-sys-color-outline, #79747e);
       border-radius: 8px;
       overflow: hidden;
+      box-sizing: border-box;
+      flex-shrink: 0;
     }
 
     .period {
-      padding: 8px 10px;
-      font-size: 16px;
+      appearance: none;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+      font-size: 14px;
+      font-weight: 500;
       cursor: pointer;
-      color: var(--md-sys-color-on-surface-variant);
+      color: var(--md-sys-color-on-surface-variant, #49454f);
     }
 
-    .period:hover {
-      background-color: var(--md-sys-color-surface-variant);
+    .period + .period {
+      border-top: 1px solid var(--md-sys-color-outline, #79747e);
+    }
+
+    .period:hover:not(.active) {
+      background-color: var(--md-sys-color-surface-variant, #e7e0ec);
     }
 
     .period.active {
       background-color: var(--md-sys-color-tertiary-container, #ffd8e4);
       color: var(--md-sys-color-on-tertiary-container, #31111d);
+    }
+
+    .time-part:focus-visible,
+    .clock-face:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary, #6750a4);
+      outline-offset: 2px;
+    }
+
+    .period:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary, #6750a4);
+      outline-offset: -2px;
+      position: relative;
+      z-index: 1;
     }
 
     .clock-face {
@@ -349,15 +938,15 @@ export class TimePicker extends LitElement {
       background-color: var(--md-sys-color-surface-variant, #e7e0ec);
       border-radius: 50%;
       cursor: pointer;
-      touch-action: none; /* Prevent scrolling while dragging */
+      touch-action: none;
     }
 
     .center-dot {
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 10px;
-      height: 10px;
+      width: 8px;
+      height: 8px;
       background-color: var(--md-sys-color-primary, #6750a4);
       border-radius: 50%;
       transform: translate(-50%, -50%);
@@ -369,14 +958,11 @@ export class TimePicker extends LitElement {
       top: 50%;
       left: 50%;
       width: 2px;
-      height: 100px; /* Radius */
+      height: 100px;
       background-color: transparent;
       transform-origin: bottom center;
-      /* Rotate from bottom center which is clock center */
-      /* Note: height is radius. We need to position it so bottom is at center. */
-      /* top: 50% - 100px = top position */
       margin-top: -100px;
-      /* Actually simpler: wrapper 0 height at center? */
+      margin-left: -1px;
       pointer-events: none;
     }
 
@@ -388,39 +974,62 @@ export class TimePicker extends LitElement {
     }
 
     .hand-circle {
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       background-color: var(--md-sys-color-primary, #6750a4);
       position: absolute;
-      top: -24px; /* Center circle at tip */
+      top: -22px;
       left: 50%;
       transform: translateX(-50%);
-      opacity: 0.8; /* See number through it? M3 usually solid but behind text. */
-      /* Actually in M3, the selected number is white text on primary circle. */
-      /* The hand circle is the background for the selected number. */
       z-index: 1;
+    }
+
+    .hand.inner .hand-circle {
+      width: 36px;
+      height: 36px;
+      top: -18px;
     }
 
     .number {
       position: absolute;
-      width: 48px;
-      height: 48px;
-      line-height: 48px;
+      width: 44px;
+      height: 44px;
+      line-height: 44px;
       text-align: center;
       transform: translate(-50%, -50%);
-      font-size: 16px;
-      color: var(--md-sys-color-on-surface);
+      font-size: 15px;
+      color: var(--md-sys-color-on-surface, #1d1b20);
       pointer-events: none;
-      z-index: 3; /* Above hand circle */
+      z-index: 3;
+    }
+
+    .number.inner {
+      width: 36px;
+      height: 36px;
+      line-height: 36px;
+      font-size: 13px;
+      color: var(--md-sys-color-on-surface-variant, #49454f);
     }
 
     .number.selected {
       color: var(--md-sys-color-on-primary, #ffffff);
+      font-weight: 500;
     }
 
     .actions {
-      display: none; /* Embedded doesn't enforce actions, dialog does */
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      margin-top: 16px;
+      margin-left: -8px;
+    }
+
+    .actions-slot {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
   `
 }

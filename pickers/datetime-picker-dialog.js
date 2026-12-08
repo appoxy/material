@@ -4,6 +4,29 @@ import '../buttons/button.js'
 import './date-picker.js'
 import './time-picker.js'
 
+function getDeepActiveElement() {
+  if (typeof document === 'undefined') return null
+  let active = document.activeElement
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement
+  }
+  return active
+}
+
+function isNodeInsideRoot(root, node) {
+  if (!root || !node) return false
+  let current = node
+  while (current) {
+    if (current === root) return true
+    if (typeof root.contains === 'function' && root.contains(current)) return true
+    const nodeRoot = typeof current.getRootNode === 'function' ? current.getRootNode() : null
+    if (!nodeRoot || nodeRoot === current) break
+    if (nodeRoot === root) return true
+    current = nodeRoot.host || null
+  }
+  return false
+}
+
 export class DateTimePickerDialog extends LitElement {
   static properties = {
     open: { type: Boolean, reflect: true },
@@ -26,16 +49,39 @@ export class DateTimePickerDialog extends LitElement {
     this.format = 12
     this._date = ''
     this._time = ''
+    this._valueOnOpen = ''
+    this._hasOpenSnapshot = false
+    this._returnFocusEl = null
+  }
+
+  willUpdate(changedProperties) {
+    if (changedProperties.has('open') && this.open && !changedProperties.get('open')) {
+      this._captureReturnFocus()
+    }
   }
 
   updated(changedProperties) {
     if (changedProperties.has('open') && this.open) {
+      this._valueOnOpen = this.value
+      this._hasOpenSnapshot = true
+      this._captureReturnFocus()
       this.syncInternalState()
       this.renderRoot?.querySelector('md-date-picker')?.resetView?.(this._date)
+      this.renderRoot?.querySelector('md-time-picker')?.resetView?.(this._time)
     } else if (changedProperties.has('value') && !this.open) {
       // If value changes while closed, also sync (optional, but good practice)
       this.syncInternalState()
     }
+  }
+
+  _captureReturnFocus() {
+    if (this._returnFocusEl) return
+    const active = getDeepActiveElement()
+    if (!active || (typeof document !== 'undefined' && active === document.body)) return
+    if (isNodeInsideRoot(this.renderRoot, active)) {
+      return
+    }
+    this._returnFocusEl = active
   }
 
   syncInternalState() {
@@ -57,7 +103,13 @@ export class DateTimePickerDialog extends LitElement {
 
   render() {
     return html`
-      <md-dialog ?open=${this.open} @close=${this.handleClose} .quick=${true} class="dialog">
+      <md-dialog
+        ?open=${this.open}
+        @cancel=${this.handleDialogCancel}
+        @close=${this.handleClose}
+        @closed=${this.handleDialogClosed}
+        .quick=${true}
+        class="dialog">
         <div slot="headline">${this.getHeadline()}</div>
         <div slot="content" class="content">${this.renderPickers()}</div>
         <div slot="actions">
@@ -99,7 +151,7 @@ export class DateTimePickerDialog extends LitElement {
           @change=${this.handleDateChange}
           hide-header></md-date-picker>
         <div class="separator"></div>
-        <md-time-picker .value=${this._time} @change=${this.handleTimeChange}></md-time-picker>
+        <md-time-picker .value=${this._time} .format=${this.format} @change=${this.handleTimeChange}></md-time-picker>
       </div>
     `
   }
@@ -132,40 +184,89 @@ export class DateTimePickerDialog extends LitElement {
 
   confirm() {
     if (this.type === 'datetime-local') {
-      const pickerDate = this._date || this.renderRoot.querySelector('md-date-picker')?.value || ''
-      const pickerTime = this._time || this.renderRoot.querySelector('md-time-picker')?.value || '00:00'
+      const timePicker = this.renderRoot?.querySelector('md-time-picker')
+      if (timePicker && typeof timePicker.validateInputs === 'function' && !timePicker.validateInputs()) {
+        return
+      }
+      const pickerDate = this._date || this.renderRoot?.querySelector('md-date-picker')?.value || ''
+      const pickerTime = this._time || timePicker?.value || '00:00'
       if (!pickerDate) return // Date is mandatory
       this._date = pickerDate
       this._time = pickerTime
       this.value = `${pickerDate}T${pickerTime}`
     } else if (this.type === 'date') {
-      const pickerDate = this._date || this.renderRoot.querySelector('md-date-picker')?.value || ''
+      const pickerDate = this._date || this.renderRoot?.querySelector('md-date-picker')?.value || ''
       if (pickerDate) {
         this._date = pickerDate
         this.value = pickerDate
       }
     } else if (this.type === 'time') {
-      const pickerTime = this._time || this.renderRoot.querySelector('md-time-picker')?.value || '00:00'
+      const timePicker = this.renderRoot?.querySelector('md-time-picker')
+      if (timePicker && typeof timePicker.validateInputs === 'function' && !timePicker.validateInputs()) {
+        return
+      }
+      const pickerTime = this._time || timePicker?.value || '00:00'
       this._time = pickerTime
       this.value = pickerTime
     }
 
+    this._hasOpenSnapshot = false
     this.open = false
     this.dispatchEvent(new Event('change', { bubbles: true }))
     this.dispatchEvent(new Event('confirm', { bubbles: true, composed: true }))
   }
 
+  _revertUncommittedValue() {
+    if (this._hasOpenSnapshot) {
+      this.value = this._valueOnOpen
+      this._hasOpenSnapshot = false
+      this.syncInternalState()
+    }
+  }
+
+  handleDialogCancel(e) {
+    const allowed = this.dispatchEvent(new Event('cancel', { bubbles: true, composed: true, cancelable: true }))
+    if (!allowed) {
+      e.preventDefault()
+      return
+    }
+    this._revertUncommittedValue()
+  }
+
   cancel() {
+    const allowed = this.dispatchEvent(new Event('cancel', { bubbles: true, composed: true, cancelable: true }))
+    if (!allowed) {
+      return
+    }
+    this._revertUncommittedValue()
     this.open = false
-    this.dispatchEvent(new Event('cancel', { bubbles: true, composed: true }))
   }
 
   handleClose() {
+    this._hasOpenSnapshot = false
     this.open = false
     this.dispatchEvent(new Event('close', { bubbles: true, composed: true }))
   }
 
+  handleDialogClosed() {
+    const target = this._returnFocusEl
+    this._returnFocusEl = null
+    if (!target || target.isConnected === false) return
+    const current = getDeepActiveElement()
+    const focusLost =
+      !current ||
+      (typeof document !== 'undefined' && current === document.body) ||
+      isNodeInsideRoot(this.renderRoot, current)
+    if (focusLost) {
+      target.focus?.()
+    }
+  }
+
   show() {
+    if (!this.open) {
+      this._returnFocusEl = null
+    }
+    this._captureReturnFocus()
     this.open = true
   }
 
