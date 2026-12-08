@@ -243,4 +243,108 @@ describe('md-time-picker accessibility, dual-mode input, and 24-hour dial', () =
     assert.equal(picker.inputMode, 'dial')
     assert.equal(focusedSelector, '.clock-face')
   })
+
+  it('stops inner input/change propagation, avoids no-op updates, and clears _suppressInputSync cleanly', () => {
+    const picker = new TimePicker()
+    picker.value = '07:05'
+    picker.format = 12
+    picker.inputMode = 'input'
+    picker.updated(new Map([['value', '00:00']]))
+
+    const emitted = []
+    picker.addEventListener('input', () => emitted.push(`input:${picker.value}`))
+    picker.addEventListener('change', () => emitted.push(`change:${picker.value}`))
+
+    const makeEvent = (value) => ({
+      target: { value },
+      stopped: false,
+      stopPropagation() {
+        this.stopped = true
+      },
+    })
+
+    // Invalid and empty inputs stop propagation and emit no picker events
+    const invalidEv = makeEvent('99')
+    picker.handleHourInput(invalidEv)
+    assert.equal(invalidEv.stopped, true)
+    assert.equal(picker._hourError, true)
+    assert.deepEqual(emitted, [])
+
+    const emptyEv = makeEvent('')
+    picker.handleHourInput(emptyEv)
+    assert.equal(emptyEv.stopped, true)
+    assert.equal(picker._hourError, false)
+    assert.deepEqual(emitted, [])
+
+    // Equivalent edit ('07' -> '7') stops propagation, emits no no-op event, and does not poison subsequent sync
+    const equivEv = makeEvent('7')
+    picker.handleHourInput(equivEv)
+    assert.equal(equivEv.stopped, true)
+    assert.equal(picker.value, '07:05')
+    assert.deepEqual(emitted, [])
+    picker.updated(new Map()) // render triggered by _hourInput change without value change
+
+    // Subsequent external value change must still sync _hourInput
+    picker.value = '15:20'
+    picker.updated(new Map([['value', '07:05']]))
+    assert.equal(picker._hourInput, '03')
+    assert.equal(picker._minuteInput, '20')
+    assert.equal(picker.period, 'PM')
+
+    // Change handlers also stop inner propagation
+    const changeEv = makeEvent('4')
+    picker.handleHourChange(changeEv)
+    assert.equal(changeEv.stopped, true)
+    assert.equal(picker.value, '16:20')
+
+    const minChangeEv = makeEvent('25')
+    picker.handleMinuteChange(minChangeEv)
+    assert.equal(minChangeEv.stopped, true)
+    assert.equal(picker.value, '16:25')
+  })
+
+  it('validates input fields via validateInputs() and clears stale state via resetView()', () => {
+    const picker = new TimePicker()
+    picker.value = '09:30'
+    picker.inputMode = 'input'
+    picker.view = 'minute'
+    picker.updated(new Map([['value', '00:00']]))
+
+    const focused = []
+    picker.renderRoot = {
+      querySelector(sel) {
+        if (sel === '.hour-input' || sel === '.minute-input') {
+          return {
+            focus() {
+              focused.push(sel)
+            },
+          }
+        }
+        return null
+      },
+    }
+
+    // Invalid hour blocks validateInputs and focuses .hour-input
+    picker.handleHourInput({ target: { value: '99' } })
+    assert.equal(picker.validateInputs(), false)
+    assert.equal(picker._hourError, true)
+    assert.equal(focused.at(-1), '.hour-input')
+
+    // Valid hour + invalid minute blocks validateInputs and focuses .minute-input
+    picker.handleHourInput({ target: { value: '8' } })
+    picker.handleMinuteInput({ target: { value: '75' } })
+    assert.equal(picker.validateInputs(), false)
+    assert.equal(picker._hourError, false)
+    assert.equal(picker._minuteError, true)
+    assert.equal(focused.at(-1), '.minute-input')
+
+    // resetView restores view='hour' and clears invalid draft text even when value is unchanged
+    picker.resetView('08:30')
+    assert.equal(picker.view, 'hour')
+    assert.equal(picker._hourInput, '08')
+    assert.equal(picker._minuteInput, '30')
+    assert.equal(picker._hourError, false)
+    assert.equal(picker._minuteError, false)
+    assert.equal(picker.validateInputs(), true)
+  })
 })

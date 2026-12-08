@@ -13,6 +13,20 @@ function getDeepActiveElement() {
   return active
 }
 
+function isNodeInsideRoot(root, node) {
+  if (!root || !node) return false
+  let current = node
+  while (current) {
+    if (current === root) return true
+    if (typeof root.contains === 'function' && root.contains(current)) return true
+    const nodeRoot = typeof current.getRootNode === 'function' ? current.getRootNode() : null
+    if (!nodeRoot || nodeRoot === current) break
+    if (nodeRoot === root) return true
+    current = nodeRoot.host || null
+  }
+  return false
+}
+
 export class DateTimePickerDialog extends LitElement {
   static properties = {
     open: { type: Boolean, reflect: true },
@@ -53,6 +67,7 @@ export class DateTimePickerDialog extends LitElement {
       this._captureReturnFocus()
       this.syncInternalState()
       this.renderRoot?.querySelector('md-date-picker')?.resetView?.(this._date)
+      this.renderRoot?.querySelector('md-time-picker')?.resetView?.(this._time)
     } else if (changedProperties.has('value') && !this.open) {
       // If value changes while closed, also sync (optional, but good practice)
       this.syncInternalState()
@@ -63,7 +78,7 @@ export class DateTimePickerDialog extends LitElement {
     if (this._returnFocusEl) return
     const active = getDeepActiveElement()
     if (!active || (typeof document !== 'undefined' && active === document.body)) return
-    if (this.renderRoot && typeof this.renderRoot.contains === 'function' && this.renderRoot.contains(active)) {
+    if (isNodeInsideRoot(this.renderRoot, active)) {
       return
     }
     this._returnFocusEl = active
@@ -169,20 +184,28 @@ export class DateTimePickerDialog extends LitElement {
 
   confirm() {
     if (this.type === 'datetime-local') {
-      const pickerDate = this._date || this.renderRoot.querySelector('md-date-picker')?.value || ''
-      const pickerTime = this._time || this.renderRoot.querySelector('md-time-picker')?.value || '00:00'
+      const timePicker = this.renderRoot?.querySelector('md-time-picker')
+      if (timePicker && typeof timePicker.validateInputs === 'function' && !timePicker.validateInputs()) {
+        return
+      }
+      const pickerDate = this._date || this.renderRoot?.querySelector('md-date-picker')?.value || ''
+      const pickerTime = this._time || timePicker?.value || '00:00'
       if (!pickerDate) return // Date is mandatory
       this._date = pickerDate
       this._time = pickerTime
       this.value = `${pickerDate}T${pickerTime}`
     } else if (this.type === 'date') {
-      const pickerDate = this._date || this.renderRoot.querySelector('md-date-picker')?.value || ''
+      const pickerDate = this._date || this.renderRoot?.querySelector('md-date-picker')?.value || ''
       if (pickerDate) {
         this._date = pickerDate
         this.value = pickerDate
       }
     } else if (this.type === 'time') {
-      const pickerTime = this._time || this.renderRoot.querySelector('md-time-picker')?.value || '00:00'
+      const timePicker = this.renderRoot?.querySelector('md-time-picker')
+      if (timePicker && typeof timePicker.validateInputs === 'function' && !timePicker.validateInputs()) {
+        return
+      }
+      const pickerTime = this._time || timePicker?.value || '00:00'
       this._time = pickerTime
       this.value = pickerTime
     }
@@ -233,13 +256,16 @@ export class DateTimePickerDialog extends LitElement {
     const focusLost =
       !current ||
       (typeof document !== 'undefined' && current === document.body) ||
-      (this.renderRoot && typeof this.renderRoot.contains === 'function' && this.renderRoot.contains(current))
+      isNodeInsideRoot(this.renderRoot, current)
     if (focusLost) {
       target.focus?.()
     }
   }
 
   show() {
+    if (!this.open) {
+      this._returnFocusEl = null
+    }
     this._captureReturnFocus()
     this.open = true
   }

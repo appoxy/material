@@ -13,6 +13,24 @@ const WEEKDAYS = [
   { short: 'S', full: 'Saturday' },
 ]
 
+const HEADER_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+const MONTH_LONG_EN_FORMATTER = new Intl.DateTimeFormat('en-US', { month: 'long' })
+const MONTH_SHORT_EN_FORMATTER = new Intl.DateTimeFormat('en-US', { month: 'short' })
+const FULL_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+})
+const FULL_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: 'long',
+  year: 'numeric',
+})
+
 export class DatePicker extends LitElement {
   static properties = {
     value: { type: String, reflect: true }, // YYYY-MM-DD
@@ -135,9 +153,7 @@ export class DatePicker extends LitElement {
   renderHeader() {
     const selectedDate = this._parseDate(this.value)
 
-    const dateString = selectedDate
-      ? new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(selectedDate)
-      : 'Select date'
+    const dateString = selectedDate ? HEADER_DATE_FORMATTER.format(selectedDate) : 'Select date'
 
     return html`
       <div class="header">
@@ -161,7 +177,7 @@ export class DatePicker extends LitElement {
 
   renderControls() {
     const date = this._displayDate
-    const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(date)
+    const monthLabel = MONTH_LONG_EN_FORMATTER.format(date)
     const yearLabel = date.getFullYear()
 
     return html`
@@ -233,13 +249,7 @@ export class DatePicker extends LitElement {
     const displayDate = this._displayDate
     const year = displayDate.getFullYear()
     const month = displayDate.getMonth()
-    const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(displayDate)
-    const fullDateFormatter = new Intl.DateTimeFormat(undefined, {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    })
+    const monthLabel = MONTH_LONG_EN_FORMATTER.format(displayDate)
 
     const firstDay = new Date(year, month, 1)
     const lastDay = new Date(year, month + 1, 0)
@@ -260,7 +270,7 @@ export class DatePicker extends LitElement {
       const isToday = this.isToday(date)
       const isDisabled = this.isDateDisabled(date)
       const isFocusable = i === activeDay && !isDisabled
-      const fullLabel = fullDateFormatter.format(date)
+      const fullLabel = FULL_DATE_FORMATTER.format(date)
 
       const classes = {
         day: true,
@@ -332,8 +342,6 @@ export class DatePicker extends LitElement {
     const year = this._displayDate.getFullYear()
     const selectedMonth = this._displayDate.getMonth()
     const activeMonth = this._getActiveMonth(year)
-    const shortFormatter = new Intl.DateTimeFormat('en-US', { month: 'short' })
-    const fullFormatter = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
     const months = []
 
     for (let m = 0; m < 12; m++) {
@@ -341,8 +349,8 @@ export class DatePicker extends LitElement {
       const isDisabled = this.isMonthDisabled(year, m)
       const isFocusable = m === activeMonth && !isDisabled
       const monthDate = new Date(year, m, 1)
-      const label = shortFormatter.format(monthDate)
-      const fullLabel = fullFormatter.format(monthDate)
+      const label = MONTH_SHORT_EN_FORMATTER.format(monthDate)
+      const fullLabel = FULL_MONTH_YEAR_FORMATTER.format(monthDate)
       months.push(html`
         <button
           type="button"

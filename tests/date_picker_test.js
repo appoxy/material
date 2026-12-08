@@ -439,13 +439,105 @@ describe('md-date-picker year/month selection and scrolling', () => {
     const field = new TextField()
     field.type = 'date'
     assert.equal(field.getPickerTriggerLabel('Choose date'), 'Choose date')
+    field.ariaLabel = 'Start Date'
+    assert.equal(field.getPickerTriggerLabel('Choose date'), 'Choose date, Start Date')
     field.label = 'Birthday'
     assert.equal(field.getPickerTriggerLabel('Choose date'), 'Choose date, Birthday')
     assert.equal(field.getPickerTriggerLabel('Choose time'), 'Choose time, Birthday')
     assert.equal(field.getPickerTriggerLabel('Choose date and time'), 'Choose date and time, Birthday')
 
+    field.readOnly = true
     const dateIcon = field.renderDefaultDateIcon()
     assert.ok(dateIcon.strings.join('').includes('aria-haspopup="dialog"'))
     assert.ok(dateIcon.values.includes('Choose date, Birthday'))
+    assert.ok(dateIcon.values.includes(true), 'expected readOnly picker trigger to be disabled')
+  })
+
+  it('resets child time-picker on open, blocks confirm on invalid time input, and checks nested shadow containment for focus restoration', () => {
+    const dialog = new DateTimePickerDialog()
+    dialog.type = 'time'
+    dialog.value = '09:30'
+    dialog.open = true
+
+    const resetCalls = []
+    let timeValid = false
+    const timePickerMock = {
+      value: '09:30',
+      resetView(val) {
+        resetCalls.push(val)
+      },
+      validateInputs() {
+        return timeValid
+      },
+    }
+    const dialogRenderRoot = {
+      contains(node) {
+        return node === timePickerMock
+      },
+      querySelector(sel) {
+        if (sel === 'md-time-picker') return timePickerMock
+        return null
+      },
+    }
+    dialog.renderRoot = dialogRenderRoot
+
+    dialog.updated(new Map([['open', false]]))
+    assert.deepEqual(resetCalls, ['09:30'])
+
+    // Confirm is blocked while time-picker inputs are invalid
+    let confirmed = false
+    dialog.addEventListener('confirm', () => {
+      confirmed = true
+    })
+    dialog.confirm()
+    assert.equal(confirmed, false)
+    assert.equal(dialog.open, true)
+
+    // Once valid, confirm succeeds
+    timeValid = true
+    dialog.confirm()
+    assert.equal(confirmed, true)
+    assert.equal(dialog.open, false)
+
+    // Nested shadow root containment check: inner child element inside child shadow root should NOT be captured as return focus,
+    // and focus still inside a nested shadow root on close SHOULD restore focus to trigger.
+    const prevDoc = globalThis.document
+    let triggerFocused = false
+    const triggerEl = {
+      isConnected: true,
+      focus() {
+        triggerFocused = true
+      },
+      getRootNode() {
+        return globalThis.document
+      },
+    }
+    const nestedInnerEl = {
+      getRootNode() {
+        return { host: timePickerMock }
+      },
+    }
+
+    try {
+      globalThis.document = { body: {}, activeElement: nestedInnerEl }
+      dialog._returnFocusEl = null
+      dialog._captureReturnFocus()
+      assert.equal(dialog._returnFocusEl, null, 'must not capture element inside nested dialog shadow root')
+
+      globalThis.document = { body: {}, activeElement: triggerEl }
+      dialog.show()
+      assert.equal(dialog._returnFocusEl, triggerEl)
+
+      // Simulate focus still sitting inside nested shadow tree when dialog finishes closing
+      globalThis.document = { body: {}, activeElement: nestedInnerEl }
+      dialog.handleDialogClosed()
+      assert.equal(triggerFocused, true, 'expected focus restoration when active element is inside nested shadow tree')
+    } finally {
+      if (prevDoc === undefined) {
+        delete globalThis.document
+      } else {
+        globalThis.document = prevDoc
+      }
+    }
   })
 })
