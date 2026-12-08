@@ -161,17 +161,18 @@ Use `<md-datetime-picker-dialog type="datetime-local">` to allow selecting both 
 
 #### Properties & Attributes
 
-| Property | Attribute | Type     | Default   | Description                                |
-| -------- | --------- | -------- | --------- | ------------------------------------------ |
-| `value`  | `value`   | `string` | `'00:00'` | Selected time in 24-hour `HH:MM` format.   |
-| `format` | `format`  | `number` | `12`      | Time format display: `12` (AM/PM) or `24`. |
+| Property    | Attribute    | Type     | Default   | Description                                              |
+| ----------- | ------------ | -------- | --------- | -------------------------------------------------------- |
+| `value`     | `value`      | `string` | `'00:00'` | Selected time in 24-hour `HH:MM` format.                 |
+| `format`    | `format`     | `number` | `12`      | Time format display: `12` (AM/PM) or `24`.               |
+| `inputMode` | `input-mode` | `string` | `'dial'`  | Active entry mode: `'dial'` (clock) or `'input'` (text). |
 
 #### Events
 
 | Event    | Description                                               |
 | -------- | --------------------------------------------------------- |
 | `change` | Dispatched when time is updated. Bubbles and is composed. |
-| `input`  | Dispatched as the clock dial is dragged or clicked.       |
+| `input`  | Dispatched as the clock dial is dragged or clicked, stepped via keyboard, or updated via numeric text input. |
 
 ---
 
@@ -200,7 +201,7 @@ Use `<md-datetime-picker-dialog type="datetime-local">` to allow selecting both 
 | Event     | Description                                                                   |
 | --------- | ----------------------------------------------------------------------------- |
 | `confirm` | Dispatched when the user clicks OK. The confirmed value is on `dialog.value`. |
-| `cancel`  | Dispatched when the user clicks Cancel.                                       |
+| `cancel`  | Cancelable, bubbling, composed event dispatched when the user clicks Cancel, presses Escape, or dismisses via scrim. Calling `preventDefault()` keeps the dialog open. |
 | `close`   | Dispatched when the dialog is closed.                                         |
 | `change`  | Dispatched when the confirmed value updates.                                  |
 

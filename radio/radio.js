@@ -245,13 +245,15 @@ export class SingleSelectionController {
    * Updates the `tabindex` of the host and its siblings.
    */
   updateTabIndices() {
+    const isDisabled = (el) => Boolean(el.disabled || el.hasAttribute?.('disabled'))
     // There are three tabindex states for a group of elements:
-    // 1. If any are checked, that element is focusable.
+    // 1. If any enabled radio is checked, that element is focusable.
     const siblings = this.controls
-    const checkedSibling = siblings.find((sibling) => sibling.checked)
-    // 2. If an element is focused, the others are no longer focusable.
-    if (checkedSibling || this.focused) {
-      const focusable = checkedSibling || this.host
+    const checkedSibling = siblings.find((sibling) => sibling.checked && !isDisabled(sibling))
+    const focusedSibling = this.focused && !isDisabled(this.host) ? this.host : null
+    // 2. If an enabled element is focused, the others are no longer focusable.
+    if (checkedSibling || focusedSibling) {
+      const focusable = checkedSibling || focusedSibling
       focusable.tabIndex = 0
       for (const sibling of siblings) {
         if (sibling !== focusable) {
@@ -260,9 +262,9 @@ export class SingleSelectionController {
       }
       return
     }
-    // 3. If none are checked or focused, all are focusable.
+    // 3. If none are checked or focused, all enabled radios are focusable.
     for (const sibling of siblings) {
-      sibling.tabIndex = 0
+      sibling.tabIndex = isDisabled(sibling) ? -1 : 0
     }
   }
 }
@@ -319,6 +321,12 @@ export class Radio extends radioBaseClass {
       this.addEventListener('keydown', this.handleKeydown.bind(this))
     }
   }
+  attributeChangedCallback(name, old, value) {
+    super.attributeChangedCallback(name, old, value)
+    if (name === 'disabled') {
+      this.selectionController?.updateTabIndices()
+    }
+  }
   render() {
     const classes = { checked: this.checked }
     return html`
@@ -333,19 +341,16 @@ export class Radio extends radioBaseClass {
           <circle class="outer circle" cx="10" cy="10" r="10" mask="url(#${this.maskId})" />
           <circle class="inner circle" cx="10" cy="10" r="5" />
         </svg>
-
-        <input
-          id="input"
-          type="radio"
-          tabindex="-1"
-          .checked=${this.checked}
-          .value=${this.value}
-          ?disabled=${this.disabled} />
       </div>
     `
   }
-  updated() {
+  updated(changed) {
+    super.updated?.(changed)
     this[internals].ariaChecked = String(this.checked)
+    this[internals].ariaDisabled = String(this.disabled)
+    if (changed?.has?.('disabled')) {
+      this.selectionController.updateTabIndices()
+    }
   }
   async handleClick(event) {
     if (this.disabled) {
@@ -395,6 +400,9 @@ export class Radio extends radioBaseClass {
       }
       return this.selectionController.controls
     })
+  }
+  get container() {
+    return this.renderRoot?.querySelector('.container')
   }
   [getValidityAnchor]() {
     return this.container
@@ -446,15 +454,13 @@ export class Radio extends radioBaseClass {
           );
           --md-ripple-pressed-opacity: var(--md-radio-selected-pressed-state-layer-opacity, 0.12);
         }
-        input {
-          appearance: none;
+        .container::after {
+          content: '';
           height: 48px;
-          margin: 0;
           position: absolute;
           width: 48px;
-          cursor: inherit;
         }
-        :host([touch-target='none']) input {
+        :host([touch-target='none']) .container::after {
           width: 100%;
           height: 100%;
         }
