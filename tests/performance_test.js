@@ -559,4 +559,386 @@ describe('ESM network & runtime performance guards', () => {
       globalThis.cancelAnimationFrame = prevCancel
     }
   })
+
+  it('multiplexes active md-loading instances onto one rAF loop and isolates frame errors', () => {
+    const prevRaf = globalThis.requestAnimationFrame
+    const prevCancel = globalThis.cancelAnimationFrame
+    const prevConsoleError = console.error
+    let nextId = 1
+    let pendingCb = null
+    let rafScheduleCount = 0
+    let cancelCount = 0
+    const errors = []
+
+    globalThis.requestAnimationFrame = (cb) => {
+      rafScheduleCount++
+      pendingCb = cb
+      return nextId++
+    }
+    globalThis.cancelAnimationFrame = () => {
+      cancelCount++
+      pendingCb = null
+    }
+    console.error = (err) => errors.push(err)
+
+    const makeMockCtx = () => ({
+      clearRect() {},
+      save() {},
+      beginPath() {},
+      arc() {},
+      fill() {},
+      restore() {},
+      translate() {},
+      rotate() {},
+      moveTo() {},
+      lineTo() {},
+      closePath() {},
+    })
+
+    try {
+      const loaders = Array.from({ length: 4 }, () => {
+        const el = new Loading()
+        el.ctx = makeMockCtx()
+        el.renderRoot = {
+          querySelector(sel) {
+            return sel === '#canvas' ? {} : null
+          },
+        }
+        return el
+      })
+
+      for (const el of loaders) {
+        el.startAnimation()
+      }
+
+      assert.equal(rafScheduleCount, 1, 'expected 4 loaders to share 1 initial requestAnimationFrame')
+      const sharedId = loaders[0].rafId
+      assert.ok(sharedId > 0)
+      for (const el of loaders) {
+        assert.equal(el.rafId, sharedId)
+      }
+
+      // Tick frame 1 -> all 4 advance on 1 callback and schedule 1 next frame
+      const cb1 = pendingCb
+      pendingCb = null
+      cb1(16)
+      assert.equal(rafScheduleCount, 2)
+      for (const el of loaders) {
+        assert.equal(el.frameCount, 1)
+        assert.ok(el.rafId > 0)
+      }
+
+      // Stopping one loader leaves the shared loop running for the others
+      loaders[1].stopAnimation()
+      assert.equal(loaders[1].rafId, 0)
+      assert.equal(cancelCount, 0)
+
+      // One throwing loader is evicted without breaking sibling loaders
+      loaders[2]._drawCurrentFrame = () => {
+        throw new Error('canvas draw failure')
+      }
+      const cb2 = pendingCb
+      pendingCb = null
+      cb2(32)
+      assert.equal(errors.length, 1)
+      assert.equal(loaders[2].rafId, 0)
+      assert.equal(loaders[0].frameCount, 2)
+      assert.equal(loaders[3].frameCount, 2)
+      assert.equal(rafScheduleCount, 3)
+
+      // Stopping remaining loaders cancels the shared loop
+      for (const el of loaders) {
+        el.stopAnimation()
+        assert.equal(el.rafId, 0)
+      }
+      assert.equal(cancelCount, 1)
+      assert.equal(pendingCb, null)
+    } finally {
+      globalThis.requestAnimationFrame = prevRaf
+      globalThis.cancelAnimationFrame = prevCancel
+      console.error = prevConsoleError
+    }
+  })
+
+  it('multiplexes active circular wavy md-progress instances onto one rAF loop and isolates frame errors', () => {
+    const prevRaf = globalThis.requestAnimationFrame
+    const prevCancel = globalThis.cancelAnimationFrame
+    const prevConsoleError = console.error
+    let nextId = 1
+    let pendingCb = null
+    let rafScheduleCount = 0
+    let cancelCount = 0
+    const errors = []
+
+    globalThis.requestAnimationFrame = (cb) => {
+      rafScheduleCount++
+      pendingCb = cb
+      return nextId++
+    }
+    globalThis.cancelAnimationFrame = () => {
+      cancelCount++
+      pendingCb = null
+    }
+    console.error = (err) => errors.push(err)
+
+    try {
+      const items = Array.from({ length: 3 }, (_, idx) => {
+        const el = new Progress()
+        el.type = 'circular'
+        el.shape = 'wavy'
+        el.indeterminate = idx % 2 === 0
+        el.value = 0.65
+        const attrs = new Map()
+        el._attrs = attrs
+        el.renderRoot = {
+          querySelector(sel) {
+            if (sel === '.active-track.wavy-circle' || sel === '.circular .track') {
+              return {
+                setAttribute(k, v) {
+                  attrs.set(`${sel}:${k}`, v)
+                },
+              }
+            }
+            return null
+          },
+        }
+        return el
+      })
+
+      for (const el of items) {
+        el._updateWavyAnimationState()
+        assert.equal(el._wavyAnimationActive, true)
+      }
+
+      assert.equal(rafScheduleCount, 1, 'expected wavy Progress instances to share 1 rAF loop')
+      const cb1 = pendingCb
+      pendingCb = null
+      cb1(16)
+      assert.equal(rafScheduleCount, 2)
+      for (const el of items) {
+        assert.ok((el._attrs.get('.active-track.wavy-circle:d') ?? '').startsWith('M '))
+      }
+
+      // One throwing progress element is evicted while siblings keep running
+      items[1]._renderWavyCircularFrame = () => {
+        throw new Error('svg render failure')
+      }
+      const cb2 = pendingCb
+      pendingCb = null
+      cb2(32)
+      assert.equal(errors.length, 1)
+      assert.equal(items[1]._wavyAnimationActive, false)
+      assert.equal(items[1]._wavyRafId, 0)
+      assert.equal(items[0]._wavyAnimationActive, true)
+      assert.equal(items[2]._wavyAnimationActive, true)
+      assert.equal(rafScheduleCount, 3)
+
+      items[0]._stopWavyAnimation()
+      assert.equal(cancelCount, 0)
+
+      items[2]._stopWavyAnimation()
+      assert.equal(cancelCount, 1)
+      assert.equal(pendingCb, null)
+    } finally {
+      globalThis.requestAnimationFrame = prevRaf
+      globalThis.cancelAnimationFrame = prevCancel
+      console.error = prevConsoleError
+    }
+  })
+
+  it('shares lazy v1 IntersectionObservers and ResizeObservers and gates by variant and explicit size', () => {
+    const prevDoc = globalThis.document
+    const prevIO = globalThis.IntersectionObserver
+    const prevRO = globalThis.ResizeObserver
+    const prevRaf = globalThis.requestAnimationFrame
+    const prevCancel = globalThis.cancelAnimationFrame
+
+    const ioInstances = []
+    const roInstances = []
+    let nextId = 1
+
+    globalThis.document = {}
+    globalThis.requestAnimationFrame = () => nextId++
+    globalThis.cancelAnimationFrame = () => {}
+
+    globalThis.IntersectionObserver = class MockIO {
+      constructor(cb, options) {
+        this.cb = cb
+        this.options = options
+        this.targets = new Set()
+        this.disconnected = false
+        ioInstances.push(this)
+      }
+      observe(target) {
+        this.targets.add(target)
+      }
+      unobserve(target) {
+        this.targets.delete(target)
+      }
+      disconnect() {
+        this.disconnected = true
+        this.targets.clear()
+      }
+    }
+
+    globalThis.ResizeObserver = class MockRO {
+      constructor(cb) {
+        this.cb = cb
+        this.targets = new Set()
+        this.disconnected = false
+        roInstances.push(this)
+      }
+      observe(target) {
+        this.targets.add(target)
+      }
+      unobserve(target) {
+        this.targets.delete(target)
+      }
+      disconnect() {
+        this.disconnected = true
+        this.targets.clear()
+      }
+    }
+
+    try {
+      // 1) Loading: 4 implicit-size + 1 explicit size="64" share 1 IO and 1 RO (4 RO targets)
+      const loaders = Array.from({ length: 5 }, (_, i) => {
+        const el = new Loading()
+        el.scheduleUpdate = () => {}
+        el.ctx = {}
+        el.renderRoot = {
+          querySelector(sel) {
+            return sel === '#canvas' ? {} : null
+          },
+        }
+        if (i === 4) el.size = 64
+        el.connectedCallback()
+        return el
+      })
+
+      assert.equal(ioInstances.length, 1, 'expected 1 shared IntersectionObserver for Loading')
+      assert.equal(ioInstances[0].options.trackVisibility, undefined, 'must not enable expensive IOv2 trackVisibility')
+      assert.equal(ioInstances[0].options.delay, undefined, 'must not add IOv2 delay')
+      assert.equal(ioInstances[0].targets.size, 5)
+
+      assert.equal(roInstances.length, 1, 'expected 1 shared ResizeObserver for Loading')
+      assert.equal(roInstances[0].targets.size, 4, 'explicit size="64" Loading must attach 0 ResizeObserver targets')
+      assert.equal(roInstances[0].targets.has(loaders[4]), false)
+
+      // Dynamic size toggle updates ResizeObserver membership immediately
+      loaders[0].size = 64
+      assert.equal(roInstances[0].targets.size, 3)
+      loaders[4].size = null
+      assert.equal(roInstances[0].targets.size, 4)
+
+      // IO callbacks pause and resume Loading
+      loaders[0].startAnimation()
+      assert.ok(loaders[0].rafId > 0)
+      ioInstances[0].cb([{ target: loaders[0], isIntersecting: false }])
+      assert.equal(loaders[0]._isOffscreen, true)
+      assert.equal(loaders[0].rafId, 0)
+      ioInstances[0].cb([{ target: loaders[0], isIntersecting: true }])
+      assert.equal(loaders[0]._isOffscreen, false)
+      assert.ok(loaders[0].rafId > 0)
+
+      // 2) CSS-only Progress variants create 0 IntersectionObservers
+      const linearFlat = new Progress()
+      linearFlat.scheduleUpdate = () => {}
+      linearFlat.type = 'linear'
+      linearFlat.shape = 'flat'
+      linearFlat.connectedCallback()
+
+      const linearWavy = new Progress()
+      linearWavy.scheduleUpdate = () => {}
+      linearWavy.type = 'linear'
+      linearWavy.shape = 'wavy'
+      linearWavy.connectedCallback()
+
+      const circularFlat = new Progress()
+      circularFlat.scheduleUpdate = () => {}
+      circularFlat.type = 'circular'
+      circularFlat.shape = 'flat'
+      circularFlat.connectedCallback()
+
+      assert.equal(ioInstances.length, 1, 'CSS-only Progress variants must create 0 IntersectionObservers')
+      assert.equal(roInstances.length, 2, 'circular Progress creates 1 shared ResizeObserver')
+      assert.equal(roInstances[1].targets.size, 1)
+      assert.equal(roInstances[1].targets.has(circularFlat), true)
+
+      // 3) Circular wavy Progress creates 1 shared v1 IntersectionObserver
+      const wavy1 = new Progress()
+      wavy1.scheduleUpdate = () => {}
+      wavy1.type = 'circular'
+      wavy1.shape = 'wavy'
+      wavy1.indeterminate = true
+      wavy1.connectedCallback()
+
+      const wavy2 = new Progress()
+      wavy2.scheduleUpdate = () => {}
+      wavy2.type = 'circular'
+      wavy2.shape = 'wavy'
+      wavy2.value = 0.7
+      wavy2.connectedCallback()
+
+      assert.equal(ioInstances.length, 2, 'expected 2 total IntersectionObservers across Loading + Progress')
+      assert.equal(ioInstances[1].options.trackVisibility, undefined)
+      assert.equal(ioInstances[1].options.delay, undefined)
+      assert.equal(ioInstances[1].targets.size, 2)
+      assert.equal(roInstances[1].targets.size, 3)
+
+      // IO callback pauses and resumes wavy Progress
+      wavy1._updateWavyAnimationState()
+      assert.equal(wavy1._wavyAnimationActive, true)
+      ioInstances[1].cb([{ target: wavy1, isIntersecting: false }])
+      assert.equal(wavy1._wavyAnimationActive, false)
+      ioInstances[1].cb([{ target: wavy1, isIntersecting: true }])
+      assert.equal(wavy1._wavyAnimationActive, true)
+
+      // Variant changes detach cleanly
+      wavy1.shape = 'flat'
+      wavy1.updated(new Map([['shape', 'wavy']]))
+      assert.equal(ioInstances[1].targets.size, 1)
+      assert.equal(ioInstances[1].targets.has(wavy1), false)
+
+      wavy2.type = 'linear'
+      wavy2.updated(new Map([['type', 'circular']]))
+      assert.equal(ioInstances[1].targets.size, 0)
+      assert.equal(ioInstances[1].disconnected, true)
+      assert.equal(roInstances[1].targets.has(wavy2), false)
+
+      // Disconnecting all elements disconnects shared observers cleanly
+      for (const el of [...loaders, linearFlat, linearWavy, circularFlat, wavy1, wavy2]) {
+        el.disconnectedCallback()
+      }
+      assert.equal(ioInstances[0].disconnected, true)
+      assert.equal(roInstances[0].disconnected, true)
+      assert.equal(roInstances[1].disconnected, true)
+    } finally {
+      globalThis.document = prevDoc
+      globalThis.IntersectionObserver = prevIO
+      globalThis.ResizeObserver = prevRO
+      globalThis.requestAnimationFrame = prevRaf
+      globalThis.cancelAnimationFrame = prevCancel
+    }
+  })
+
+  it('adds zero extra static or dynamic imports to indicators/loading.js and indicators/progress.js', () => {
+    const loadingSrc = fs.readFileSync(path.join(rootDir, 'indicators/loading.js'), 'utf8')
+    const loadingImports = [...loadingSrc.matchAll(/^\s*import\s+.*$/gm)].map((m) => m[0].trim())
+    assert.deepEqual(loadingImports, [
+      "import { html, css, LitElement } from 'lit'",
+      "import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'",
+    ])
+    assert.doesNotMatch(loadingSrc, /\bimport\s*\(/)
+
+    const progressSrc = fs.readFileSync(path.join(rootDir, 'indicators/progress.js'), 'utf8')
+    const progressImports = [...progressSrc.matchAll(/^\s*import\s+.*$/gm)].map((m) => m[0].trim())
+    assert.deepEqual(progressImports, [
+      "import { css, html, LitElement, nothing, svg } from 'lit'",
+      "import { classMap } from 'lit/directives/class-map.js'",
+      "import { styleMap } from 'lit/directives/style-map.js'",
+      "import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'",
+    ])
+    assert.doesNotMatch(progressSrc, /\bimport\s*\(/)
+  })
 })
