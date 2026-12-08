@@ -32,6 +32,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { html as staticHtml } from 'lit/static-html.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
+import { isActivationClick } from '../internal/events/form-label-activation.js'
 import { redispatchEvent } from '../internal/events/redispatch-event.js'
 import {
   createValidator,
@@ -117,9 +118,9 @@ export class Select extends selectBaseClass {
     color: { type: String },
     quick: { type: Boolean },
     required: { type: Boolean },
-    errorText: { type: String },
+    errorText: { type: String, attribute: 'error-text' },
     label: { type: String },
-    supportingText: { type: String },
+    supportingText: { type: String, attribute: 'supporting-text' },
     error: { type: Boolean, reflect: true },
     menuPositioning: { type: String, attribute: 'menu-positioning' },
     clampMenuWidth: { type: Boolean, attribute: 'clamp-menu-width' },
@@ -297,6 +298,12 @@ export class Select extends selectBaseClass {
     }
     this.addEventListener('focus', this.handleFocus.bind(this))
     this.addEventListener('blur', this.handleBlur.bind(this))
+    this.addEventListener('click', (event) => {
+      if (!isActivationClick(event) || !this.field) {
+        return
+      }
+      this.focus()
+    })
   }
   /**
    * Selects an option given the value of the option, and updates MdSelect's
@@ -389,6 +396,7 @@ export class Select extends selectBaseClass {
     }
   }
   renderField() {
+    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()
     return staticHtml`
       <md-field
           aria-haspopup="listbox"
@@ -396,10 +404,12 @@ export class Select extends selectBaseClass {
           part="field"
           id="field"
           tabindex=${this.disabled ? '-1' : '0'}
-          aria-label=${this.ariaLabel || nothing}
+          aria-label=${ariaLabel || nothing}
           aria-describedby="description"
           aria-expanded=${this.open ? 'true' : 'false'}
           aria-controls="listbox"
+          aria-invalid=${this.hasError ? 'true' : this.ariaInvalid || 'false'}
+          aria-required=${this.required ? 'true' : this.ariaRequired || nothing}
           class="field"
           color=${this.color}
           label=${this.label}
@@ -446,7 +456,7 @@ export class Select extends selectBaseClass {
     return html`<div id="label">${this.displayText || html`&nbsp;`}</div>`
   }
   renderMenu() {
-    const ariaLabel = this.label || this.ariaLabel
+    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()
     return html`<div class="menu-wrapper">
       <md-menu
         id="listbox"
@@ -542,6 +552,9 @@ export class Select extends selectBaseClass {
     }
   }
   handleClick() {
+    if (this.disabled) {
+      return
+    }
     this.open = !this.open
   }
   handleFocus() {
@@ -740,6 +753,12 @@ export class Select extends selectBaseClass {
   }
   formStateRestoreCallback(state) {
     this.value = state
+  }
+  focus(options) {
+    if (this.disabled) {
+      return
+    }
+    this.field?.focus(options)
   }
   click() {
     this.field?.click()
