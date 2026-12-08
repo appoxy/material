@@ -41,7 +41,7 @@ import {
 } from '../labs/behaviors/constraint-validation.js'
 import { mixinElementInternals } from '../labs/behaviors/element-internals.js'
 import { getFormValue, mixinFormAssociated } from '../labs/behaviors/form-associated.js'
-import { mixinOnReportValidity, onReportValidity } from '../labs/behaviors/on-report-validity.js'
+import { mixinOnReportValidity, onReportValidity, resetReportedValidity } from '../labs/behaviors/on-report-validity.js'
 import { Validator } from '../labs/behaviors/validators/validator.js'
 import { getActiveItem } from '../list/internal/list-navigation-helpers.js'
 import { FocusState, isElementInSubtree, isSelectableKey } from '../menu/controllers/shared.js'
@@ -329,6 +329,7 @@ export class Select extends selectBaseClass {
    * Reset the select to its default value.
    */
   reset() {
+    this[resetReportedValidity]?.()
     for (const option of this.options) {
       option.selected = option.hasAttribute('selected')
     }
@@ -341,7 +342,7 @@ export class Select extends selectBaseClass {
     invalidEvent?.preventDefault()
     const prevMessage = this.getErrorText()
     this.nativeError = !!invalidEvent
-    this.nativeErrorText = this.validationMessage
+    this.nativeErrorText = this.nativeError ? this.validationMessage : ''
     if (this.nativeError && prevMessage === this.getErrorText()) {
       this.field?.reannounceError()
     }

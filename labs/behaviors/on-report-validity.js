@@ -9,6 +9,11 @@ import { internals } from './element-internals.js';
  * A symbol property used for a callback when validity has been reported.
  */
 export const onReportValidity = Symbol('onReportValidity');
+/**
+ * A symbol property used to clear tracked reported-invalid state (e.g., on
+ * programmatic `reset()`).
+ */
+export const resetReportedValidity = Symbol('resetReportedValidity');
 // Private symbol members, used to avoid name clashing.
 const privateCleanupFormListeners = Symbol('privateCleanupFormListeners');
 const privateDoNotReportInvalid = Symbol('privateDoNotReportInvalid');
@@ -117,13 +122,13 @@ export function mixinOnReportValidity(base) {
         }
         setCustomValidity(error) {
             super.setCustomValidity(error);
-            if (this[privateHasReportedInvalid] && this.checkValidity()) {
+            if (this[privateHasReportedInvalid] && (!this.willValidate || this.validity.valid)) {
                 this[privateCallOnReportValidity](null);
             }
         }
         requestUpdate(name, oldValue, options) {
             super.requestUpdate(name, oldValue, options);
-            if (this[privateHasReportedInvalid] && this.checkValidity()) {
+            if (this[privateHasReportedInvalid] && (!this.willValidate || this.validity.valid)) {
                 this[privateCallOnReportValidity](null);
             }
         }
@@ -178,8 +183,11 @@ export function mixinOnReportValidity(base) {
                 this[privateCallOnReportValidity](null);
             }, this[privateCleanupFormListeners].signal);
         }
-        formResetCallback() {
+        [resetReportedValidity]() {
             this[privateHasReportedInvalid] = false;
+        }
+        formResetCallback() {
+            this[resetReportedValidity]();
             if (super.formResetCallback) {
                 super.formResetCallback();
             }

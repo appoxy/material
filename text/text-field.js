@@ -15,7 +15,7 @@ import {
 } from '../labs/behaviors/constraint-validation.js'
 import { internals, mixinElementInternals } from '../labs/behaviors/element-internals.js'
 import { getFormValue, mixinFormAssociated } from '../labs/behaviors/form-associated.js'
-import { mixinOnReportValidity, onReportValidity } from '../labs/behaviors/on-report-validity.js'
+import { mixinOnReportValidity, onReportValidity, resetReportedValidity } from '../labs/behaviors/on-report-validity.js'
 import { Validator } from '../labs/behaviors/validators/validator.js'
 
 /**
@@ -651,6 +651,7 @@ export class TextField extends textFieldBaseClass {
    * Reset the text field to its default value.
    */
   reset() {
+    this[resetReportedValidity]?.()
     this.dirty = false
     this.value = this.getAttribute('value') ?? (this.type === 'color' ? '#000000' : '')
     this.nativeError = false
@@ -977,7 +978,7 @@ export class TextField extends textFieldBaseClass {
       this.nativeErrorText = this.validationMessage
     }
   }
-  handleKeydown(event) {
+  async handleKeydown(event) {
     if (
       event.key !== 'Enter' ||
       event.defaultPrevented ||
@@ -991,6 +992,12 @@ export class TextField extends textFieldBaseClass {
       this.type === 'textarea' ||
       this.type === 'color'
     ) {
+      return
+    }
+    // Wait a full task so bubble-phase keydown listeners on <md-text-field>
+    // or <form> can call event.preventDefault() before implicit submission.
+    await new Promise((resolve) => setTimeout(resolve))
+    if (event.defaultPrevented || this.disabled || this.type === 'textarea' || this.type === 'color') {
       return
     }
     const form = this.form
@@ -1067,7 +1074,7 @@ export class TextField extends textFieldBaseClass {
     invalidEvent?.preventDefault()
     const prevMessage = this.getErrorText()
     this.nativeError = !!invalidEvent
-    this.nativeErrorText = this.validationMessage
+    this.nativeErrorText = this.nativeError ? this.validationMessage : ''
     if (this.nativeError && prevMessage === this.getErrorText()) {
       this.field?.reannounceError()
     }

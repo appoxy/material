@@ -7,8 +7,10 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
+import { findBrowserExecutable } from './fab-menu-harness.js'
 
 globalThis.customElements ??= {
   registry: new Map(),
@@ -31,12 +33,14 @@ const rootDir = path.resolve(import.meta.dirname, '..')
 /**
  * Attaches a controllable mock ElementInternals to an element instance for Node unit tests.
  */
-function attachMockInternals(el, { valid = true, validationMessage = '', form = null } = {}) {
+function attachMockInternals(el, { valid = true, willValidate = true, validationMessage = '', form = null } = {}) {
   const state = {
     valid,
+    willValidate,
     validationMessage,
     form,
     formValues: [],
+    checkValidityCalls: 0,
   }
   const mockInternals = {
     get form() {
@@ -49,7 +53,7 @@ function attachMockInternals(el, { valid = true, validationMessage = '', form = 
       return state.validationMessage
     },
     get willValidate() {
-      return true
+      return state.willValidate
     },
     setFormValue(value) {
       state.formValues.push(value)
@@ -61,7 +65,8 @@ function attachMockInternals(el, { valid = true, validationMessage = '', form = 
       state.validationMessage = state.valid ? '' : (message ?? '')
     },
     checkValidity() {
-      return state.valid
+      state.checkValidityCalls++
+      return !state.willValidate || state.valid
     },
     reportValidity() {
       if (!state.valid) {
@@ -166,12 +171,13 @@ describe('form error recovery and Enter submission (unit)', () => {
     field[reportInvalidSym](makeInvalidEvent())
     assert.equal(reannounceCount, 1)
 
-    // Partial edit that remains invalid updates nativeErrorText live
+    // Partial edit that remains invalid updates nativeErrorText live without invoking checkValidity()
     state.valid = false
     state.validationMessage = 'Please lengthen this text to 4 characters or more.'
     field.handleInput({ target: { value: 'ab' } })
     assert.equal(field.nativeError, true)
     assert.equal(field.nativeErrorText, 'Please lengthen this text to 4 characters or more.')
+    assert.equal(state.checkValidityCalls, 0, 'requestUpdate must not call checkValidity() while invalid')
 
     // Valid edit immediately clears nativeError and nativeErrorText without reannouncing
     state.valid = true
@@ -180,6 +186,7 @@ describe('form error recovery and Enter submission (unit)', () => {
     assert.equal(field.nativeError, false)
     assert.equal(field.nativeErrorText, '')
     assert.equal(reannounceCount, 1)
+    assert.equal(state.checkValidityCalls, 0)
 
     // Subsequent edit back to invalid does not show error until reported again
     state.valid = false
@@ -217,13 +224,27 @@ describe('form error recovery and Enter submission (unit)', () => {
     assert.equal(field.nativeError, true)
     assert.equal(field.nativeErrorText, 'Username already taken')
 
-    // Clearing custom validity makes checkValidity() true and clears nativeError immediately
+    // Clearing custom validity makes validity.valid true and clears nativeError immediately
     state.valid = true
     state.validationMessage = ''
     field.setCustomValidity('')
     assert.equal(field.nativeError, false)
     assert.equal(field.nativeErrorText, '')
     assert.equal(reannounceCount, 0)
+    assert.equal(state.checkValidityCalls, 0, 'setCustomValidity must not call checkValidity()')
+
+    // Becoming barred from constraint validation (!willValidate) also clears reported nativeError
+    state.valid = false
+    state.willValidate = true
+    state.validationMessage = 'Please fill out this field.'
+    field[reportInvalidSym](makeInvalidEvent())
+    assert.equal(field.nativeError, true)
+    state.willValidate = false
+    field.disabled = true
+    assert.equal(field.nativeError, false)
+    assert.equal(field.nativeErrorText, '')
+    field.disabled = false
+    state.willValidate = true
 
     // Preserves custom error / errorText properties when nativeError clears
     field.error = true
@@ -266,6 +287,21 @@ describe('form error recovery and Enter submission (unit)', () => {
     state.validationMessage = ''
     field.requestUpdate('value', '')
     assert.equal(reportCallsAfterReset, 0, 'formResetCallback should clear reported-invalid tracking')
+
+    // Direct reset() also clears reported-invalid tracking even when the reset value remains invalid
+    state.valid = false
+    state.validationMessage = 'Please fill out this field.'
+    field[reportInvalidSym](makeInvalidEvent())
+    assert.equal(field.nativeError, true)
+    reportCallsAfterReset = 0
+
+    field.reset()
+    assert.equal(field.nativeError, false)
+    assert.equal(field.nativeErrorText, '')
+    state.valid = true
+    state.validationMessage = ''
+    field.requestUpdate('value', '')
+    assert.equal(reportCallsAfterReset, 0, 'direct reset() should clear reported-invalid tracking')
   })
 
   it('requests a value update in Select.updateValueAndDisplayText even when displayText is empty', () => {
@@ -336,18 +372,28 @@ describe('form error recovery and Enter submission (unit)', () => {
     assert.equal(select.nativeErrorText, '')
     assert.equal(reannounceCount, 0)
 
-    // reset() clears nativeError without reannouncing
+    // reset() clears nativeError and reported-invalid tracking without reannouncing
     state.valid = false
     state.validationMessage = 'Please select an item in the list.'
     select[reportInvalidSym](makeInvalidEvent())
     assert.equal(select.nativeError, true)
+    let selectReportCallsAfterReset = 0
+    const origSelectOnReport = select[onReportValidity].bind(select)
+    select[onReportValidity] = (ev) => {
+      selectReportCallsAfterReset++
+      origSelectOnReport(ev)
+    }
     select.reset()
     assert.equal(select.nativeError, false)
     assert.equal(select.nativeErrorText, '')
     assert.equal(reannounceCount, 0)
+    state.valid = true
+    state.validationMessage = ''
+    select.requestUpdate('value', '')
+    assert.equal(selectReportCallsAfterReset, 0, 'Select.reset() should clear reported-invalid tracking')
   })
 
-  it('binds @keydown on <input> only and submits form on unmodified Enter with native and md-button submitters', () => {
+  it('binds @keydown on <input> only and submits form on unmodified Enter with native and md-button submitters', async () => {
     const textFieldSrc = fs.readFileSync(path.join(rootDir, 'text/text-field.js'), 'utf8')
     const textareaBlock = textFieldSrc.match(/<textarea[\s\S]*?<\/textarea>/)?.[0] ?? ''
     const inputBlock = textFieldSrc.match(/<input[\s\S]*?\/>/)?.[0] ?? ''
@@ -384,7 +430,7 @@ describe('form error recovery and Enter submission (unit)', () => {
     attachMockInternals(field, { valid: true, form: mockForm })
 
     // 1. Form with no submitter -> form.requestSubmit()
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(calls.length, 1)
     assert.equal(calls[0].arg, undefined)
     assert.equal(calls[0].eventSubmitter, null)
@@ -393,7 +439,7 @@ describe('form error recovery and Enter submission (unit)', () => {
     const cancelBtn = { localName: 'button', type: 'button', disabled: false, form: mockForm }
     const nativeSubmit = { localName: 'button', type: 'submit', disabled: false, form: mockForm }
     candidates = [cancelBtn, nativeSubmit]
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(calls.length, 2)
     assert.equal(calls[1].arg, nativeSubmit)
     assert.equal(calls[1].eventSubmitter, nativeSubmit)
@@ -416,7 +462,7 @@ describe('form error recovery and Enter submission (unit)', () => {
     }
     const linkMdBtn = { localName: 'md-button', type: 'submit', disabled: false, href: '/docs', form: mockForm }
     candidates = [linkMdBtn, mdSubmit]
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(calls.length, 3)
     assert.equal(calls[2].arg, undefined)
     assert.equal(calls[2].eventSubmitter, mdSubmit)
@@ -433,12 +479,12 @@ describe('form error recovery and Enter submission (unit)', () => {
       form: mockForm,
     }
     candidates = [mdIconSubmit]
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(calls.length, 4)
     assert.equal(calls[3].eventSubmitter, mdIconSubmit)
   })
 
-  it('skips Enter submission for IME composition, modifiers, canceled events, excluded types, and disabled submitters', () => {
+  it('skips Enter submission for IME composition, modifiers, canceled events, excluded types, and disabled submitters', async () => {
     let submitCount = 0
     let candidates = []
     const mockForm = {
@@ -454,30 +500,35 @@ describe('form error recovery and Enter submission (unit)', () => {
     attachMockInternals(field, { valid: true, form: mockForm })
 
     // Non-Enter key
-    field.handleKeydown(makeKeyEvent({ key: 'a' }))
+    await field.handleKeydown(makeKeyEvent({ key: 'a' }))
     // IME guards
-    field.handleKeydown(makeKeyEvent({ isComposing: true }))
-    field.handleKeydown(makeKeyEvent({ keyCode: 229 }))
-    // Canceled event
-    field.handleKeydown(makeKeyEvent({ defaultPrevented: true }))
+    await field.handleKeydown(makeKeyEvent({ isComposing: true }))
+    await field.handleKeydown(makeKeyEvent({ keyCode: 229 }))
+    // Canceled event (already defaultPrevented)
+    await field.handleKeydown(makeKeyEvent({ defaultPrevented: true }))
+    // Canceled during bubble phase (after target-phase handleKeydown starts)
+    const bubbleCanceledEvent = makeKeyEvent()
+    const bubblePromise = field.handleKeydown(bubbleCanceledEvent)
+    bubbleCanceledEvent.preventDefault()
+    await bubblePromise
     // Modifier keys
-    field.handleKeydown(makeKeyEvent({ shiftKey: true }))
-    field.handleKeydown(makeKeyEvent({ ctrlKey: true }))
-    field.handleKeydown(makeKeyEvent({ metaKey: true }))
-    field.handleKeydown(makeKeyEvent({ altKey: true }))
+    await field.handleKeydown(makeKeyEvent({ shiftKey: true }))
+    await field.handleKeydown(makeKeyEvent({ ctrlKey: true }))
+    await field.handleKeydown(makeKeyEvent({ metaKey: true }))
+    await field.handleKeydown(makeKeyEvent({ altKey: true }))
     assert.equal(submitCount, 0)
 
     // Disabled field
     field.disabled = true
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(submitCount, 0)
     field.disabled = false
 
     // Excluded types: textarea and color
     field.type = 'textarea'
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     field.type = 'color'
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(submitCount, 0)
     field.type = 'text'
 
@@ -486,18 +537,18 @@ describe('form error recovery and Enter submission (unit)', () => {
       { localName: 'md-button', type: 'submit', disabled: true, href: '', form: mockForm },
       { localName: 'md-button', type: 'submit', disabled: false, href: '', form: mockForm },
     ]
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(submitCount, 0)
 
     // Native disabled default submitter also blocks implicit submission
     candidates = [{ localName: 'button', type: 'submit', disabled: true, form: mockForm }]
-    field.handleKeydown(makeKeyEvent())
+    await field.handleKeydown(makeKeyEvent())
     assert.equal(submitCount, 0)
   })
 })
 
-const CHROME_PATH = '/usr/bin/google-chrome'
-const hasChrome = fs.existsSync(CHROME_PATH) && typeof globalThis.WebSocket === 'function'
+const CHROME_PATH = findBrowserExecutable()
+const hasChrome = Boolean(CHROME_PATH) && typeof globalThis.WebSocket === 'function'
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -573,14 +624,16 @@ function startTestServer() {
 }
 
 async function withChromiumPage(url, callback) {
-  const userDataDir = fs.mkdtempSync('/tmp/md-chrome-test-')
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-chrome-test-'))
   const proc = spawn(
     CHROME_PATH,
     [
-      '--headless',
+      '--headless=new',
       '--no-sandbox',
       '--disable-gpu',
       '--disable-dev-shm-usage',
+      '--no-first-run',
+      '--no-default-browser-check',
       '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
       'about:blank',
@@ -727,6 +780,10 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
             const plan = document.getElementById('plan')
             const valid = form.reportValidity()
             await Promise.all([username.updateComplete, plan.updateComplete])
+            window.__spuriousInvalidEvents = 0
+            username.addEventListener('invalid', () => {
+              window.__spuriousInvalidEvents++
+            })
             username.focus()
             return {
               valid,
@@ -743,7 +800,11 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
           (async () => {
             const username = document.getElementById('username')
             await username.updateComplete
-            return { error: username.nativeError, msg: username.nativeErrorText }
+            return {
+              error: username.nativeError,
+              msg: username.nativeErrorText,
+              spuriousInvalidEvents: window.__spuriousInvalidEvents,
+            }
           })()
         `)
 
@@ -787,6 +848,7 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
             const submitBtn = document.getElementById('submit-btn')
             const input = username.shadowRoot.querySelector('input')
 
+            await new Promise((r) => setTimeout(r, 20))
             const submitsWhileSiblingInvalid = window.__submissions.length
 
             await optQuiet.updateComplete
@@ -804,7 +866,7 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
             await plan.updateComplete
             const clearedHeadlineSelectError = plan.nativeError
 
-            // Enter guards: IME isComposing, keyCode 229, Shift+Enter, disabled submitter
+            // Enter guards: IME isComposing, keyCode 229, Shift+Enter, bubble-phase preventDefault, disabled submitter
             input.dispatchEvent(
               new KeyboardEvent('keydown', {
                 key: 'Enter',
@@ -831,11 +893,22 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
                 cancelable: true,
               }),
             )
+            const cancelEnter = (e) => {
+              if (e.key === 'Enter') e.preventDefault()
+            }
+            username.addEventListener('keydown', cancelEnter)
+            input.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
+            )
+            await new Promise((r) => setTimeout(r, 20))
+            username.removeEventListener('keydown', cancelEnter)
+
             submitBtn.disabled = true
             await submitBtn.updateComplete
             input.dispatchEvent(
               new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
             )
+            await new Promise((r) => setTimeout(r, 20))
             const submitsAfterGuards = window.__submissions.length
 
             submitBtn.disabled = false
@@ -869,7 +942,12 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
           nativeVirtualKeyCode: 13,
         })
 
-        const submissions = await evaluate(`window.__submissions`)
+        const submissions = await evaluate(`
+          (async () => {
+            await new Promise((r) => setTimeout(r, 20))
+            return window.__submissions
+          })()
+        `)
 
         return {
           untouchedNativeError,
@@ -879,6 +957,7 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
           initialSelectError: initial.selectError,
           partialError: partial.error,
           partialMsg: partial.msg,
+          spuriousInvalidEvents: partial.spuriousInvalidEvents,
           clearedTextFieldError: afterValidInput.textFieldError,
           clearedTextFieldMsg: afterValidInput.textFieldMsg,
           siblingStillInvalid: afterValidInput.siblingStillInvalid,
@@ -896,6 +975,7 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
       assert.equal(results.partialError, true)
       assert.notEqual(results.partialMsg, results.initialTextFieldMsg)
       assert.match(results.partialMsg, /4/)
+      assert.equal(results.spuriousInvalidEvents, 0)
 
       assert.equal(results.clearedTextFieldError, false)
       assert.equal(results.clearedTextFieldMsg, '')
