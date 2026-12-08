@@ -160,6 +160,183 @@ describe('Quickstart snippets & version badge in index.html', () => {
 })
 
 describe('Inline <md-sheet> documentation viewer & path security', () => {
+  function extractDocsControllerSource() {
+    const moduleBlocks = [...indexHtml.matchAll(/<script\s+type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1])
+    const docsControllerSrc = moduleBlocks.find((src) => src.includes('DOCS_CATALOG'))
+    assert.ok(docsControllerSrc, 'Expected inline docs controller module script in index.html')
+    return docsControllerSrc
+  }
+
+  function createDocsControllerHarness({
+    initialHash = '',
+    fetchImpl = async () => ({ ok: false, status: 404 }),
+    importSheetImpl = async () => ({}),
+  } = {}) {
+    const docsControllerSrc = extractDocsControllerSource().replace(
+      /import\(['"]material\/sheet\/sheet\.js['"]\)/g,
+      "__importModule('material/sheet/sheet.js')",
+    )
+
+    const bodyClasses = new Set()
+    const compItemClasses = new Set()
+    const sheetListeners = new Map()
+    const docListeners = new Map()
+    const winListeners = new Map()
+    let showCalls = 0
+    let closeCalls = 0
+    let closeDeferred = null
+
+    const makeClassList = (set) => ({
+      add(c) {
+        set.add(c)
+      },
+      remove(c) {
+        set.delete(c)
+      },
+      toggle(c, force) {
+        if (force) set.add(c)
+        else set.delete(c)
+      },
+      contains: (c) => set.has(c),
+    })
+
+    const docsSheet = {
+      open: false,
+      isOpening: false,
+      isClosing: false,
+      isModal: false,
+      style: { setProperty() {} },
+      scroller: { scrollTop: 50 },
+      addEventListener(type, fn) {
+        if (!sheetListeners.has(type)) sheetListeners.set(type, [])
+        sheetListeners.get(type).push(fn)
+      },
+      dispatchClosed() {
+        this.open = false
+        this.isClosing = false
+        for (const fn of sheetListeners.get('closed') || []) fn()
+      },
+      async show() {
+        showCalls++
+        if (closeDeferred) {
+          const resolvePrev = closeDeferred
+          closeDeferred = null
+          resolvePrev()
+        }
+        this.isClosing = false
+        this.isOpening = false
+        this.open = true
+      },
+      close() {
+        closeCalls++
+        this.isClosing = true
+        return new Promise((resolve) => {
+          closeDeferred = resolve
+        })
+      },
+      finishClose() {
+        if (closeDeferred) {
+          const resolvePrev = closeDeferred
+          closeDeferred = null
+          this.dispatchClosed()
+          resolvePrev()
+        }
+      },
+    }
+
+    const docsSheetBody = { innerHTML: '', addEventListener() {}, querySelector: () => null }
+    const docsFullLink = { href: './docs/', addEventListener() {} }
+    const docsGithubLink = { href: 'https://github.com/appoxy/material', addEventListener() {} }
+    const snackbar = {
+      message: '',
+      shownCount: 0,
+      show() {
+        this.shownCount++
+      },
+    }
+    const noopEl = {
+      style: { setProperty() {} },
+      classList: makeClassList(new Set()),
+      appendChild() {},
+      addEventListener() {},
+      querySelector: () => null,
+      textContent: '',
+      value: '',
+    }
+    const buttonsCompItem = {
+      getAttribute: (name) => (name === 'href' ? 'docs/?component=buttons' : null),
+      hasAttribute: () => false,
+      classList: makeClassList(compItemClasses),
+    }
+
+    const elementsById = {
+      docsSheet,
+      docsSheetBody,
+      docsFullLink,
+      docsGithubLink,
+      globalSnackbar: snackbar,
+    }
+
+    const historyOps = []
+    const sandboxWindow = {
+      location: { hash: initialHash, pathname: '/', search: '' },
+      matchMedia: () => ({ matches: true, addEventListener() {} }),
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, [])
+        winListeners.get(type).push(fn)
+      },
+    }
+    const context = vm.createContext({
+      window: sandboxWindow,
+      history: {
+        pushState(_state, _title, url) {
+          historyOps.push({ type: 'push', url })
+          sandboxWindow.location.hash = url.startsWith('#') ? url : ''
+        },
+        replaceState(_state, _title, url) {
+          historyOps.push({ type: 'replace', url })
+          sandboxWindow.location.hash = url.startsWith('#') ? url : ''
+        },
+      },
+      document: {
+        body: { classList: makeClassList(bodyClasses) },
+        getElementById: (id) => elementsById[id] || noopEl,
+        querySelector: () => noopEl,
+        querySelectorAll: (sel) => (sel === '.comp-item' ? [buttonsCompItem] : []),
+        createElement: () => ({}),
+        addEventListener(type, fn) {
+          if (!docListeners.has(type)) docListeners.set(type, [])
+          docListeners.get(type).push(fn)
+        },
+      },
+      CSS: { escape: (s) => s },
+      fetch: fetchImpl,
+      __importModule: importSheetImpl,
+      decodeURIComponent,
+      encodeURIComponent,
+    })
+
+    vm.runInContext(docsControllerSrc, context)
+
+    return {
+      api: sandboxWindow.__materialDocs,
+      window: sandboxWindow,
+      docsSheet,
+      docsSheetBody,
+      docsFullLink,
+      docsGithubLink,
+      snackbar,
+      buttonsCompItem,
+      bodyClasses,
+      compItemClasses,
+      docListeners,
+      winListeners,
+      historyOps,
+      getShowCalls: () => showCalls,
+      getCloseCalls: () => closeCalls,
+    }
+  }
+
   it('preserves all 36 docs/? fallback links and lazy-loads material/sheet/sheet.js via dynamic import()', () => {
     const docsHrefs = [...indexHtml.matchAll(/<a\s+[^>]*href="(docs\/\?[^"]+)"/g)].map((m) => m[1])
     assert.equal(docsHrefs.length, 36, 'Expected all 36 docs/? links in index.html to retain fallback hrefs')
@@ -174,58 +351,23 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
       /import\(['"]material\/sheet\/sheet\.js['"]\)/,
       'index.html must lazy-load material/sheet/sheet.js via dynamic import()',
     )
+    assert.match(indexHtml, /id="docsFullLink"[^>]*data-docs-external/)
+    assert.match(
+      indexHtml,
+      /if\s*\(e\.key === 'Escape' && themeMenu\?\.classList\.contains\('open'\)\)\s*\{\s*e\.preventDefault\(\)/,
+      'themeMenu Escape handler must call e.preventDefault() so Escape does not also close #docsSheet',
+    )
   })
 
-  it('restricts doc paths to allowlisted repo .md files, handles docs/? routes, and escapes raw HTML entities', () => {
-    const moduleBlocks = [...indexHtml.matchAll(/<script\s+type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1])
-    const docsControllerSrc = moduleBlocks.find((src) => src.includes('DOCS_CATALOG'))
-    assert.ok(docsControllerSrc, 'Expected inline docs controller module script in index.html')
-
-    const noopEl = {
-      style: { setProperty() {} },
-      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-      appendChild() {},
-      addEventListener() {},
-      querySelector: () => null,
-    }
-    const clickListeners = []
-    const compItemClasses = new Set()
-    const buttonsCompItem = {
-      getAttribute: (name) => (name === 'href' ? 'docs/?component=buttons' : null),
-      classList: {
-        toggle(cls, force) {
-          if (force) compItemClasses.add(cls)
-          else compItemClasses.delete(cls)
-        },
-      },
-    }
-    const sandboxWindow = {
-      location: { hash: '#doc=%E0%A4%A', pathname: '/', search: '' },
-      matchMedia: () => ({ matches: true, addEventListener() {} }),
-      addEventListener() {},
-    }
-    const context = vm.createContext({
-      window: sandboxWindow,
-      history: { pushState() {}, replaceState() {} },
-      document: {
-        body: noopEl,
-        getElementById: () => noopEl,
-        querySelector: () => noopEl,
-        querySelectorAll: (sel) => (sel === '.comp-item' ? [buttonsCompItem] : []),
-        createElement: () => ({}),
-        addEventListener(type, fn) {
-          if (type === 'click') clickListeners.push(fn)
-        },
-      },
-      CSS: { escape: (s) => s },
-      fetch: async () => ({ ok: false }),
-      decodeURIComponent,
-      encodeURIComponent,
+  it('restricts doc paths to allowlisted repo .md files, handles docs/? routes, and escapes raw HTML entities', async () => {
+    const harness = createDocsControllerHarness({
+      initialHash: '#doc=%E0%A4%A',
+      fetchImpl: async (url) =>
+        url === './buttons/README.md'
+          ? { ok: true, text: async () => '# Buttons\n\nSee [llms.txt](llms.txt).' }
+          : { ok: false, status: 404 },
     })
-
-    // Malformed #doc=%E0%A4%A in initial hash must not abort initialization
-    vm.runInContext(docsControllerSrc, context)
-    const api = sandboxWindow.__materialDocs
+    const { api, docListeners, buttonsCompItem, compItemClasses, docsFullLink, docsSheetBody } = harness
     assert.ok(api, 'Expected window.__materialDocs helper API')
 
     // Every docs/? link in index.html must resolve via resolveDocEntry to an existing .md file
@@ -250,8 +392,29 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
     assert.equal(api.resolveDocEntry('index.html'), null)
     assert.equal(api.resolveDocEntry('https://evil.example/buttons/README.md'), null)
 
-    // Verify click interceptor handles docs/?component=buttons and highlights matching .comp-item
+    // Verify click interceptor handles docs/?component=buttons and skips data-docs-external links
+    const clickListeners = docListeners.get('click') || []
     assert.equal(clickListeners.length, 1, 'Expected document click interceptor to be registered')
+    let externalPrevented = false
+    clickListeners[0]({
+      defaultPrevented: false,
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      target: {
+        closest: () => ({
+          getAttribute: () => 'docs/?component=buttons',
+          hasAttribute: (attr) => attr === 'data-docs-external',
+        }),
+      },
+      preventDefault() {
+        externalPrevented = true
+      },
+    })
+    assert.equal(externalPrevented, false, 'Links marked data-docs-external must bypass inline sheet interception')
+
     let prevented = false
     clickListeners[0]({
       defaultPrevented: false,
@@ -270,13 +433,17 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
     assert.equal(prevented, true, 'Expected click on docs/?component=buttons link to be intercepted')
     assert.equal(compItemClasses.has('docs-active'), true, 'Expected matching .comp-item to receive docs-active class')
 
-    // XSS, HTML entity escaping, and single-escape checks on rejected URLs
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(docsFullLink.href, 'docs/?component=buttons')
+    assert.match(docsSheetBody.innerHTML, /href="\.\/llms\.txt"/)
+
+    // XSS, HTML entity escaping, llms.txt allowlist, and single-escape checks on rejected URLs
     const maliciousMd = [
       '# Malicious <script>alert(1)</script>',
       '',
       '## Section <img src=x onerror=alert(1)>',
       '',
-      'Raw tag <script>evil()</script> and `<md-button color="filled">` and [**Bad**](javascript:alert(1)) and ![<alt>](javascript:alert(1)) and [Broken](%E0%A4%A).',
+      'Raw tag <script>evil()</script> and `<md-button color="filled">` and [llms.txt](llms.txt) and [**Bad**](javascript:alert(1)) and ![<alt>](javascript:alert(1)) and [Broken](%E0%A4%A).',
       '',
       '```html',
       '<md-button color="filled">Click</md-button>',
@@ -289,6 +456,7 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
     assert.doesNotMatch(rendered, /href=["']javascript:/i)
     assert.match(rendered, /&lt;img src=x onerror=alert\(1\)&gt;/)
     assert.match(rendered, /&lt;script&gt;evil\(\)&lt;\/script&gt;/)
+    assert.match(rendered, /<a href="\.\/llms\.txt"[^>]*>llms\.txt<\/a>/)
     assert.match(
       rendered,
       /<strong>Bad<\/strong>/,
@@ -311,6 +479,84 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
       assert.ok(html.length > 0, `Expected non-empty rendered HTML for ${entry.path}`)
       assert.doesNotMatch(html, /<script\b/i, `${entry.path} rendered HTML must not contain raw <script> tags`)
     }
+  })
+
+  it('retries sheet import after transient failure, opens sheet on markdown fetch error, and handles close/hash races', async () => {
+    let importAttempts = 0
+    let failSheetImport = true
+    let failMarkdownFetch = false
+    let resolveDeferredFetch = null
+
+    const harness = createDocsControllerHarness({
+      importSheetImpl: async () => {
+        importAttempts++
+        if (failSheetImport) throw new Error('Network blip loading sheet')
+        return {}
+      },
+      fetchImpl: async (url) => {
+        if (url === './menu/README.md') {
+          return new Promise((resolve) => {
+            resolveDeferredFetch = () => resolve({ ok: true, text: async () => '# Menu\n\nMenu docs.' })
+          })
+        }
+        if (failMarkdownFetch) return { ok: false, status: 503 }
+        return { ok: true, text: async () => '# Buttons\n\nButton docs.' }
+      },
+    })
+
+    // 1. Sheet import failure resets state, clears hash, shows snackbar, and allows retry
+    const firstResult = await harness.api.openDoc('buttons')
+    assert.equal(firstResult, false)
+    assert.equal(importAttempts, 1)
+    assert.equal(harness.docsSheet.open, false)
+    assert.equal(harness.bodyClasses.has('docs-sheet-open'), false)
+    assert.equal(harness.window.location.hash, '')
+    assert.equal(harness.snackbar.shownCount, 1)
+
+    // 2. Retry succeeds after transient failure; markdown fetch error still opens sheet to display error
+    failSheetImport = false
+    failMarkdownFetch = true
+    const fetchErrResult = await harness.api.openDoc('slider')
+    assert.equal(fetchErrResult, false)
+    assert.equal(importAttempts, 2)
+    assert.equal(harness.docsSheet.open, true, 'Sheet must open so markdown fetch error is visible')
+    assert.match(harness.docsSheetBody.innerHTML, /Failed to load slider\/README\.md \(503\)/)
+
+    // 3. Duplicate popstate + hashchange while closing only invokes close() once and keeps hash clean
+    harness.window.location.hash = ''
+    for (const fn of harness.winListeners.get('popstate') || []) fn()
+    for (const fn of harness.winListeners.get('hashchange') || []) fn()
+    assert.equal(harness.getCloseCalls(), 1, 'Duplicate popstate + hashchange must not invoke close() twice')
+    assert.equal(harness.docsSheet.isClosing, true)
+
+    // 4. Reopening during close transition calls show() to cancel the close animation
+    failMarkdownFetch = false
+    const showsBeforeReopen = harness.getShowCalls()
+    const reopenResult = await harness.api.openDoc('buttons')
+    assert.equal(reopenResult, true)
+    assert.equal(harness.getShowCalls(), showsBeforeReopen + 1, 'Reopening while isClosing must call docsSheet.show()')
+    assert.equal(harness.docsSheet.open, true)
+    assert.equal(harness.docsSheet.isClosing, false)
+
+    // Finish closing cleanly so sheet is closed before testing in-flight cancellation
+    harness.window.location.hash = ''
+    for (const fn of harness.winListeners.get('popstate') || []) fn()
+    harness.docsSheet.finishClose()
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(harness.docsSheet.open, false)
+
+    // 5. Navigating away while openDoc() is in-flight cancels the stale open
+    const pendingOpen = harness.api.openDoc('menu')
+    harness.window.location.hash = ''
+    for (const fn of harness.winListeners.get('popstate') || []) fn()
+    assert.ok(resolveDeferredFetch, 'Expected deferred menu markdown fetch to start')
+    resolveDeferredFetch()
+    await pendingOpen
+    assert.equal(
+      harness.docsSheet.open,
+      false,
+      'Cancelled in-flight openDoc() must not open sheet after navigating away',
+    )
   })
 })
 

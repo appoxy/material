@@ -1210,6 +1210,15 @@
         color: var(--md-sys-color-on-surface-variant);
       }
 
+      .docs-sheet-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
       .docs-github-link {
         display: inline-flex;
         align-items: center;
@@ -2842,15 +2851,21 @@ import 'material/indicators/progress.js'</code></pre>
           <h2 id="docsSheetTitle" class="docs-sheet-title">Buttons</h2>
           <p id="docsSheetPath" class="docs-sheet-path">buttons/README.md</p>
         </div>
-        <a
-          id="docsGithubLink"
-          class="docs-github-link"
-          href="https://github.com/appoxy/material"
-          target="_blank"
-          rel="noopener noreferrer">
-          <span>GitHub</span>
-          <span aria-hidden="true">↗</span>
-        </a>
+        <div class="docs-sheet-actions">
+          <a id="docsFullLink" class="docs-github-link" href="./docs/" data-docs-external>
+            <span>Full Docs</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a
+            id="docsGithubLink"
+            class="docs-github-link"
+            href="https://github.com/appoxy/material"
+            target="_blank"
+            rel="noopener noreferrer">
+            <span>GitHub</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
       </div>
       <div id="docsSheetBody" class="docs-md"></div>
     </md-sheet>
@@ -3040,6 +3055,7 @@ import 'material/indicators/progress.js'</code></pre>
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && themeMenu?.classList.contains('open')) {
+          e.preventDefault()
           closeThemeMenu()
           themeToggleBtn?.focus()
         }
@@ -3377,6 +3393,9 @@ md-carousel { width: 100%; height: 220px; }`,
               : `docs/?component=${encodeURIComponent(docEntry.slug)}`
           return { type: 'doc', url: docHref, entry: docEntry }
         }
+        if (/^(?:\.\/)?llms\.txt$/i.test(trimmed)) {
+          return { type: 'asset', url: './llms.txt' }
+        }
         if (/^\.\/(?:docs|demo)\/[a-zA-Z0-9._/-]+$/.test(trimmed)) {
           return { type: 'asset', url: trimmed }
         }
@@ -3670,6 +3689,7 @@ md-carousel { width: 100%; height: 220px; }`,
       const docsSwitcherLabel = document.getElementById('docsSwitcherLabel')
       const docsSwitcherPill = document.getElementById('docsSwitcherPill')
       const docsComponentSwitcher = document.getElementById('docsComponentSwitcher')
+      const docsFullLink = document.getElementById('docsFullLink')
       const docsGithubLink = document.getElementById('docsGithubLink')
       const navbarEl = document.querySelector('header.navbar')
 
@@ -3751,6 +3771,12 @@ md-carousel { width: 100%; height: 220px; }`,
         if (docsSheetPath) docsSheetPath.textContent = entry.path
         if (docsSwitcherLabel) docsSwitcherLabel.textContent = entry.title
         if (docsComponentSwitcher) docsComponentSwitcher.value = entry.slug
+        if (docsFullLink) {
+          docsFullLink.href =
+            entry.slug === 'readme'
+              ? 'docs/?guide=getting-started'
+              : `docs/?component=${encodeURIComponent(entry.slug)}`
+        }
         if (docsGithubLink) {
           docsGithubLink.href =
             entry.path === 'README.md'
@@ -3785,9 +3811,10 @@ md-carousel { width: 100%; height: 220px; }`,
           }
           document.body.classList.add('docs-sheet-open')
 
-          if (!docsSheet.open) {
+          if (!docsSheet.open || docsSheet.isClosing) {
             await docsSheet.show()
           }
+          if (reqId !== activeRequestId) return true
           const scroller = docsSheet.scroller || docsSheet.shadowRoot?.querySelector('[part="content"]')
           if (scroller) scroller.scrollTop = 0
           return mdResult.status === 'fulfilled'
@@ -3810,8 +3837,9 @@ md-carousel { width: 100%; height: 220px; }`,
         }
       }
 
-      // Prevent header touch-drag tracking from interfering with switcher <select> or GitHub link
+      // Prevent header touch-drag tracking from interfering with switcher <select> or header links
       docsSwitcherPill?.addEventListener('pointerdown', (e) => e.stopPropagation())
+      docsFullLink?.addEventListener('pointerdown', (e) => e.stopPropagation())
       docsGithubLink?.addEventListener('pointerdown', (e) => e.stopPropagation())
 
       docsComponentSwitcher?.addEventListener('change', (e) => {
@@ -3854,7 +3882,7 @@ md-carousel { width: 100%; height: 220px; }`,
           return
         }
         const link = e.target.closest('a[href]')
-        if (!link) return
+        if (!link || link.hasAttribute('data-docs-external')) return
         const rawHref = link.getAttribute('href') || ''
         if (!rawHref || rawHref.startsWith('#') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawHref)) return
         const baseHref = rawHref.split('#')[0].replace(/^\.\//, '').toLowerCase()
@@ -3882,7 +3910,6 @@ md-carousel { width: 100%; height: 220px; }`,
       // Support Escape dismissal when docked as a standard non-modal desktop side sheet
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return
-        if (document.getElementById('themeMenu')?.classList.contains('open')) return
         if (docsSheet?.open && !docsSheet.isModal) {
           docsSheet.close('escape')
         }
@@ -3894,14 +3921,24 @@ md-carousel { width: 100%; height: 220px; }`,
         if (hash.startsWith('#doc=')) {
           const slugParam = hash.slice('#doc='.length)
           const entry = resolveDocEntry(slugParam)
-          if (entry && entry.slug !== activeDocSlug) {
+          if (entry && (entry.slug !== activeDocSlug || docsSheet?.isClosing || !docsSheet?.open)) {
             openDoc(entry.slug, { updateHistory: false })
           }
-        } else if (docsSheet?.open) {
-          suppressHashSync = true
-          Promise.resolve(docsSheet.close('navigation')).finally(() => {
-            suppressHashSync = false
-          })
+        } else {
+          activeRequestId++
+          if (docsSheet?.open || docsSheet?.isOpening) {
+            if (!docsSheet.isClosing) {
+              suppressHashSync = true
+              Promise.resolve(docsSheet.close('navigation')).finally(() => {
+                suppressHashSync = false
+              })
+            }
+          }
+          if (!docsSheet?.open) {
+            activeDocSlug = null
+            document.body.classList.remove('docs-sheet-open')
+            updateActiveDocLinks(null)
+          }
         }
       }
 
