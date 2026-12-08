@@ -269,11 +269,28 @@ const styles = css`
 
   .sheet > md-focus-ring {
     z-index: 2;
-    --md-focus-ring-shape: 0px;
     border-radius: inherit;
   }
 
-  /* Drag Handle (32dp x 4dp pill in centered pill button with 48dp touch target) */
+  /* Drag Handle (32dp x 4dp pill in centered pill button inside full-width 48dp drag band) */
+  .drag-handle-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    flex-shrink: 0;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .drag-handle-bar:active {
+    cursor: grabbing;
+  }
+
   .drag-handle-container {
     position: relative;
     display: flex;
@@ -284,7 +301,6 @@ const styles = css`
     background: transparent;
     border: none;
     padding: 0;
-    margin: 10px auto;
     width: 64px;
     height: 28px;
     min-height: 28px;
@@ -1456,9 +1472,16 @@ export class Sheet extends LitElement {
     )
   }
 
-  // Drag handle gesture (immediate drag start)
+  // Drag handle gesture (immediate drag start across full 48dp handle band)
   handleHandlePointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return
+    if (
+      e.currentTarget?.classList?.contains?.('drag-handle-bar') &&
+      typeof e.target?.closest === 'function' &&
+      e.target.closest('.drag-handle-container')
+    ) {
+      return
+    }
     this.beginPointerTracking(e, false)
   }
 
@@ -1633,7 +1656,7 @@ export class Sheet extends LitElement {
       }
     }
 
-    if (distance === 0) {
+    if (distance === 0 || totalMove < DRAG_CLICK_SUPPRESS_PX) {
       sheet.style.transition = ''
       sheet.style.transform = ''
       if (this.scrim) {
@@ -1739,18 +1762,20 @@ export class Sheet extends LitElement {
           ${
             showDragHandle
               ? html`
-                  <button
-                    type="button"
-                    class="drag-handle-container"
-                    part="drag-handle"
-                    aria-label=${this.closeLabel || 'Close sheet'}
-                    @pointerdown=${this.handleHandlePointerDown}
-                    @click=${this.handleHandleClick}>
-                    <md-focus-ring></md-focus-ring>
-                    <slot name="drag-handle">
-                      <div class="drag-handle"></div>
-                    </slot>
-                  </button>
+                  <div class="drag-handle-bar" @pointerdown=${this.handleHandlePointerDown}>
+                    <button
+                      type="button"
+                      class="drag-handle-container"
+                      part="drag-handle"
+                      aria-label=${this.closeLabel || 'Close sheet'}
+                      @pointerdown=${this.handleHandlePointerDown}
+                      @click=${this.handleHandleClick}>
+                      <md-focus-ring></md-focus-ring>
+                      <slot name="drag-handle">
+                        <div class="drag-handle"></div>
+                      </slot>
+                    </button>
+                  </div>
                 `
               : nothing
           }

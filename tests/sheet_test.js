@@ -340,6 +340,11 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
     assert.ok(sheetFocusRing, 'expected .sheet > md-focus-ring rule')
     assert.equal(sheetFocusRing['border-radius'], 'inherit')
 
+    const handleBarRule = rules.get('.drag-handle-bar')
+    assert.ok(handleBarRule, 'expected full-width .drag-handle-bar rule')
+    assert.equal(handleBarRule['width'], '100%')
+    assert.equal(handleBarRule['height'], '48px')
+
     const handleRule = rules.get('.drag-handle-container')
     assert.ok(handleRule, 'expected .drag-handle-container button rule')
     assert.equal(handleRule['appearance'], 'none')
@@ -359,7 +364,10 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
     const markup = renderTemplateToString(el.render())
 
     assert.match(markup, /<md-focus-ring[^>]*part="focus-ring"[^>]*inward><\/md-focus-ring>/)
-    assert.match(markup, /<button[\s\S]*?type="button"[\s\S]*?class="drag-handle-container"/)
+    assert.match(
+      markup,
+      /<div[^>]*class="drag-handle-bar"[\s\S]*?<button[\s\S]*?type="button"[\s\S]*?class="drag-handle-container"/,
+    )
     assert.doesNotMatch(markup, /class="drag-handle-container"[\s\S]*?aria-hidden="true"/)
     assert.match(markup, /class="drag-handle-container"[\s\S]*?aria-label=Close/)
     assert.match(markup, /class="drag-handle-container"[\s\S]*?<md-focus-ring><\/md-focus-ring>/)
