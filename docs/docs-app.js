@@ -742,62 +742,24 @@ body {
   }
 }
 
-/**
- * Lightweight syntax highlighter for HTML, JS, CSS, and Shell code blocks.
- * Returns escaped, span-highlighted safe HTML.
- */
-export function highlightCode(code = '', lang = '') {
-  const lower = (lang || '').toLowerCase()
-  const escaped = escapeHtml(String(code).replace(/\n$/, ''))
-
-  if (lower === 'html' || lower === 'xml') {
-    return escaped
-      .replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-comment">$1</span>')
-      .replace(/(&lt;\/?)([a-zA-Z][\w:-]*)([\s\S]*?)(\/?&gt;)/g, (_m, open, tag, attrs, close) => {
-        const coloredAttrs = attrs.replace(
-          /([@.]?[a-zA-Z_:][\w:.-]*)(\s*=\s*)(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)/g,
-          '<span class="tok-attr">$1</span>$2<span class="tok-str">$3</span>',
-        )
-        return `${open}<span class="tok-tag">${tag}</span>${coloredAttrs}${close}`
-      })
-  }
-
-  if (lower === 'js' || lower === 'javascript' || lower === 'ts') {
-    const tokens = []
-    const stash = (cls, text) => {
-      const idx = tokens.length
-      tokens.push(`<span class="${cls}">${text}</span>`)
-      return `\u0000TOK${idx}\u0000`
-    }
-    let work = escaped
-    work = work.replace(
-      /(&#39;(?:(?!&#39;)[^\n])*?&#39;|&quot;(?:(?!&quot;)[^\n])*?&quot;|`[^`]*?`)|(\/\/[^\n]*)/g,
-      (_m, str, comment) => (str ? stash('tok-str', str) : stash('tok-comment', comment)),
-    )
-    work = work.replace(
-      /\b(import|from|export|const|let|var|class|extends|static|return|async|await|new|function|if|else)\b/g,
-      '<span class="tok-kw">$1</span>',
-    )
-    return work.replace(/\u0000TOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)])
-  }
-
-  return escaped
-}
+const DIVIDER_PREVIEW_MARKUP =
+  '<div class="flex col g12" style="width: 100%">\n  <div>Above divider</div>\n  <md-divider></md-divider>\n  <div>Inset divider</div>\n  <md-divider inset></md-divider>\n</div>'
 
 /**
  * Rewrites relative Markdown links so internal component README links navigate inside the viewer.
  */
-function rewriteMarkdownHref(href = '') {
-  const trimmed = href.trim()
-  const compMatch = trimmed.match(/^(?:\.\/)?([a-z-]+)\/README\.md(?:#.*)?$/i)
+export function rewriteMarkdownHref(href = '') {
+  const trimmed = String(href).trim()
+  const compMatch = trimmed.match(/^(?:\.\/)?([a-z-]+)\/README\.md(#.*)?$/i)
   if (compMatch) {
     const slug = compMatch[1].toLowerCase()
     if (COMPONENT_BY_SLUG.has(slug)) {
-      return `?component=${slug}`
+      return `?component=${slug}${compMatch[2] || ''}`
     }
   }
-  if (/^(?:\.\/)?README\.md$/i.test(trimmed)) {
-    return '?guide=getting-started'
+  if (/^(?:\.\/)?README\.md(#.*)?$/i.test(trimmed)) {
+    const hash = trimmed.includes('#') ? trimmed.slice(trimmed.indexOf('#')) : ''
+    return `?guide=getting-started${hash}`
   }
   if (trimmed === 'llms.txt' || trimmed === './llms.txt') {
     return '../llms.txt'
@@ -806,96 +768,36 @@ function rewriteMarkdownHref(href = '') {
 }
 
 /**
- * Formats inline Markdown (code, linked badges, images, links, bold, italics) into sanitized HTML.
+ * Lightweight inline formatter for short `llms.txt` API table descriptions and subtitles.
+ * Full README Markdown is rendered by `<marked-down>` (`treeder/marked-down`).
  */
 export function renderInlineMarkdown(text = '') {
   const codeSpans = []
-  let work = String(text)
-
-  // Extract inline code spans first so inner characters are never altered
-  work = work.replace(/`([^`]+)`/g, (_m, code) => {
+  let work = String(text).replace(/`([^`]+)`/g, (_m, code) => {
     const idx = codeSpans.length
     codeSpans.push(`<code class="inline-code">${escapeHtml(code)}</code>`)
     return `\u0000CODE${idx}\u0000`
   })
-
-  // Allow safe inline <code> tags if present, escape everything else
   work = escapeHtml(work)
-
-  // Linked image: [![alt](img)](href)
-  work = work.replace(/\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)/g, (_m, alt, imgSrc, href) => {
-    const cleanImg = isSafeUrlValue(imgSrc) ? imgSrc : ''
-    const cleanHref = isSafeUrlValue(href) ? rewriteMarkdownHref(href) : '#'
-    const external = /^https?:\/\//i.test(cleanHref) ? ' target="_blank" rel="noopener noreferrer"' : ''
-    return `<a href="${cleanHref}"${external}><img src="${cleanImg}" alt="${alt}" class="md-inline-badge" /></a>`
-  })
-
-  // Standalone image: ![alt](src)
-  work = work.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, src) => {
-    if (!isSafeUrlValue(src)) return ''
-    let resolved = src
-    if (resolved.startsWith('./docs/')) {
-      resolved = './' + resolved.slice('./docs/'.length)
-    }
-    return `<img src="${resolved}" alt="${alt}" class="md-img" />`
-  })
-
-  // Links: [label](href)
-  work = work.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) => {
-    if (!isSafeUrlValue(href)) {
-      return label
-    }
-    const resolved = rewriteMarkdownHref(href)
-    const external = /^https?:\/\//i.test(resolved) ? ' target="_blank" rel="noopener noreferrer"' : ''
-    return `<a href="${resolved}"${external}>${label}</a>`
-  })
-
-  // Bold & italic
   work = work.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   work = work.replace(/(^|[\s(])\*([^*]+)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
-
-  // Restore inline code spans
-  work = work.replace(/\u0000CODE(\d+)\u0000/g, (_m, idx) => codeSpans[Number(idx)])
-  return work
-}
-
-function splitTableCells(rowLine = '') {
-  let trimmed = rowLine.trim()
-  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1)
-  if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1)
-
-  const cells = []
-  let current = ''
-  let inTicks = false
-  for (let i = 0; i < trimmed.length; i++) {
-    const ch = trimmed[i]
-    if (ch === '`') {
-      inTicks = !inTicks
-      current += ch
-    } else if (ch === '\\' && i + 1 < trimmed.length && trimmed[i + 1] === '|') {
-      current += '|'
-      i++
-    } else if (ch === '|' && !inTicks) {
-      cells.push(current.trim())
-      current = ''
-    } else {
-      current += ch
-    }
-  }
-  cells.push(current.trim())
-  return cells
+  return work.replace(/\u0000CODE(\d+)\u0000/g, (_m, idx) => codeSpans[Number(idx)])
 }
 
 /**
- * Parses a component or guide `README.md` into structured render blocks, outline headings, and metadata.
+ * Extracts lightweight route metadata (title, outline headings, canonical imports, live preview tags,
+ * and README table coverage) from a Markdown document. Actual Markdown-to-HTML rendering,
+ * syntax highlighting, and prose sanitization are delegated to `<marked-down>`.
  */
 export function parseMarkdown(markdown = '', options = {}) {
   const { slug = '' } = options
-  const lines = String(markdown).replace(/\r\n/g, '\n').split('\n')
-  const blocks = []
+  const normalized = String(markdown).replace(/\r\n/g, '\n')
+  const lines = normalized.split('\n')
   const headings = []
   const usedIds = new Map()
   const importsInMarkdown = []
+  const exampleTags = new Set()
+  let exampleCount = 0
   let title = ''
   let hasTables = false
   let hasUntaggedTables = false
@@ -909,24 +811,11 @@ export function parseMarkdown(markdown = '', options = {}) {
     return count === 0 ? base : `${base}-${count + 1}`
   }
 
+  let firstTitleLineIdx = -1
   let i = 0
   while (i < lines.length) {
     const line = lines[i]
     const trimmed = line.trim()
-
-    if (!trimmed) {
-      i++
-      continue
-    }
-
-    // HTML comment lines
-    if (trimmed.startsWith('<!--')) {
-      while (i < lines.length && !lines[i].includes('-->')) {
-        i++
-      }
-      i++
-      continue
-    }
 
     // Fenced code blocks
     const fenceMatch = trimmed.match(/^```([\w-]*)\s*$/)
@@ -941,7 +830,6 @@ export function parseMarkdown(markdown = '', options = {}) {
       if (i < lines.length) i++
       const code = codeLines.join('\n')
 
-      // Record any canonical material/... imports inside fences
       for (const m of code.matchAll(/^\s*(import\s+[^\n;]*?['"]material\/[^'"]+['"]);?\s*$/gm)) {
         const stmt = m[1].trim().replace(/;$/, '')
         if (!importsInMarkdown.includes(stmt)) {
@@ -951,29 +839,12 @@ export function parseMarkdown(markdown = '', options = {}) {
 
       const mdTags = [...code.matchAll(/<(md-[\w-]+)\b/gi)].map((m) => m[1].toLowerCase())
       const isHtmlPreview = lang === 'html' && mdTags.length > 0 && !/<script\s+type=["']importmap["']/i.test(code)
-
-      // Special case: divider/README.md puts `<md-divider></md-divider>` inside a ```js fence
       if (slug === 'divider' && !isHtmlPreview && mdTags.includes('md-divider')) {
-        blocks.push({
-          type: 'example',
-          lang: 'html',
-          code: '<div class="flex col g12" style="width: 100%">\n  <div>Above divider</div>\n  <md-divider></md-divider>\n  <div>Inset divider</div>\n  <md-divider inset></md-divider>\n</div>',
-          tags: ['md-divider'],
-        })
+        exampleCount++
+        exampleTags.add('md-divider')
       } else if (isHtmlPreview) {
-        blocks.push({
-          type: 'example',
-          lang: 'html',
-          code,
-          tags: [...new Set(mdTags)],
-        })
-      } else {
-        blocks.push({
-          type: 'code',
-          lang: lang || 'text',
-          code,
-          tags: [...new Set(mdTags)],
-        })
+        exampleCount++
+        for (const t of mdTags) exampleTags.add(t)
       }
       continue
     }
@@ -985,6 +856,7 @@ export function parseMarkdown(markdown = '', options = {}) {
       const rawText = headingMatch[2].trim()
       if (level === 1 && !title) {
         title = rawText.replace(/`([^`]+)`/g, '$1').trim()
+        firstTitleLineIdx = i
         i++
         continue
       }
@@ -1006,52 +878,16 @@ export function parseMarkdown(markdown = '', options = {}) {
       if (level === 2) {
         headings.push({ id, level, text: label })
       }
-      blocks.push({
-        type: 'heading',
-        level,
-        id,
-        html: renderInlineMarkdown(rawText),
-        rawText,
-      })
       i++
       continue
     }
 
-    // Horizontal rule
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      blocks.push({ type: 'hr' })
-      i++
-      continue
-    }
-
-    // Multi-line raw `<img ...>` block (e.g. hero GIF in root README.md)
-    if (/^<img\b/i.test(trimmed)) {
-      const imgLines = [line]
-      while (i < lines.length - 1 && !imgLines[imgLines.length - 1].includes('>')) {
-        i++
-        imgLines.push(lines[i])
-      }
-      i++
-      blocks.push({
-        type: 'html',
-        html: sanitizeHtmlFragment(imgLines.join(' '), { isPreview: false }),
-      })
-      continue
-    }
-
-    // GFM Table
+    // GFM table header detection (for per-element API table coverage)
     if (
       trimmed.includes('|') &&
       i + 1 < lines.length &&
       /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])
     ) {
-      const headers = splitTableCells(lines[i]).map((cell) => renderInlineMarkdown(cell))
-      i += 2
-      const rows = []
-      while (i < lines.length && lines[i].trim().includes('|') && lines[i].trim() !== '') {
-        rows.push(splitTableCells(lines[i]).map((cell) => renderInlineMarkdown(cell)))
-        i++
-      }
       hasTables = true
       let activeTableTag = ''
       for (let lvl = 4; lvl >= 1; lvl--) {
@@ -1065,95 +901,28 @@ export function parseMarkdown(markdown = '', options = {}) {
       } else {
         hasUntaggedTables = true
       }
-      blocks.push({
-        type: 'table',
-        headers,
-        rows,
-      })
-      continue
-    }
-
-    // Blockquote
-    if (trimmed.startsWith('>')) {
-      const quoteLines = []
-      while (i < lines.length && lines[i].trim().startsWith('>')) {
-        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''))
+      i += 2
+      while (i < lines.length && lines[i].trim().includes('|') && lines[i].trim() !== '') {
         i++
       }
-      blocks.push({
-        type: 'blockquote',
-        html: renderInlineMarkdown(quoteLines.join(' ')),
-      })
       continue
     }
 
-    // Unordered or ordered list
-    const ulMatch = line.match(/^\s*[-*]\s+(.+)$/)
-    const olMatch = line.match(/^\s*\d+\.\s+(.+)$/)
-    if (ulMatch || olMatch) {
-      const ordered = Boolean(olMatch)
-      const items = []
-      const itemRe = ordered ? /^\s*\d+\.\s+(.+)$/ : /^\s*[-*]\s+(.+)$/
-      while (i < lines.length) {
-        const m = lines[i].match(itemRe)
-        if (!m) break
-        const parts = [m[1].trim()]
-        i++
-        while (
-          i < lines.length &&
-          lines[i].trim() !== '' &&
-          !lines[i].match(/^\s*[-*]\s+/) &&
-          !lines[i].match(/^\s*\d+\.\s+/) &&
-          !lines[i].match(/^#{1,4}\s+/) &&
-          !lines[i].trim().startsWith('```')
-        ) {
-          parts.push(lines[i].trim())
-          i++
-        }
-        items.push(renderInlineMarkdown(parts.join(' ')))
-      }
-      blocks.push({
-        type: 'list',
-        ordered,
-        items,
-      })
-      continue
-    }
-
-    // Paragraph
-    const paraLines = []
-    while (
-      i < lines.length &&
-      lines[i].trim() !== '' &&
-      !lines[i].trim().startsWith('```') &&
-      !lines[i].match(/^#{1,4}\s+/) &&
-      !lines[i].trim().startsWith('>') &&
-      !lines[i].match(/^\s*[-*]\s+/) &&
-      !lines[i].match(/^\s*\d+\.\s+/) &&
-      !/^(-{3,}|\*{3,}|_{3,})$/.test(lines[i].trim()) &&
-      !(
-        lines[i].includes('|') &&
-        i + 1 < lines.length &&
-        /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])
-      )
-    ) {
-      paraLines.push(lines[i].trim())
-      i++
-    }
-    if (paraLines.length > 0) {
-      blocks.push({
-        type: 'paragraph',
-        html: renderInlineMarkdown(paraLines.join(' ')),
-      })
-    } else {
-      i++
-    }
+    i++
   }
 
+  const bodyMarkdown =
+    firstTitleLineIdx === -1
+      ? normalized
+      : [...lines.slice(0, firstTitleLineIdx), ...lines.slice(firstTitleLineIdx + 1)].join('\n').trimStart()
+
   return {
+    markdown: normalized,
+    bodyMarkdown,
     title,
-    blocks,
     headings,
+    exampleCount,
+    exampleTags: [...exampleTags],
     hasTables,
     hasUntaggedTables,
     documentedTableTags,
@@ -1773,6 +1542,29 @@ export function getPendingLlmsApiData(route, parsedDoc, llmsEntry) {
   return { ...llmsEntry, properties, slots, events, methods }
 }
 
+const MARKED_DOWN_CDN_URL = 'https://cdn.jsdelivr.net/gh/treeder/marked-down@2.1.1/marked-down.js'
+let markedDownPromise = null
+let markedDownMod = null
+
+async function ensureMarkedDownLoaded() {
+  if (markedDownMod) return markedDownMod
+  if (typeof window === 'undefined') return null
+  if (!markedDownPromise) {
+    markedDownPromise = import('marked-down')
+      .catch(() => import(MARKED_DOWN_CDN_URL))
+      .then((mod) => {
+        markedDownMod = mod
+        return mod
+      })
+      .catch((err) => {
+        markedDownPromise = null
+        console.warn('Failed to load treeder/marked-down:', err)
+        return null
+      })
+  }
+  return markedDownPromise
+}
+
 const loadedModulePromises = new Map()
 
 async function ensureCustomElementsLoaded(tags = []) {
@@ -2269,8 +2061,12 @@ export class DocsApp extends LitElement {
       white-space: pre;
     }
 
-    /* --- Prose & Headings --- */
-    .doc-heading-2 {
+    /* --- Prose & Headings (rendered by <marked-down light-dom>) --- */
+    .docs-markdown {
+      display: block;
+    }
+    .doc-heading-2,
+    .docs-markdown h2 {
       margin: 36px 0 14px;
       font-size: 21px;
       font-weight: 700;
@@ -2278,14 +2074,16 @@ export class DocsApp extends LitElement {
       color: var(--md-sys-color-on-surface);
       scroll-margin-top: 88px;
     }
-    .doc-heading-3 {
+    .doc-heading-3,
+    .docs-markdown h3 {
       margin: 26px 0 10px;
       font-size: 17px;
       font-weight: 700;
       color: var(--md-sys-color-on-surface);
       scroll-margin-top: 88px;
     }
-    .doc-heading-4 {
+    .doc-heading-4,
+    .docs-markdown h4 {
       margin: 20px 0 8px;
       font-size: 15px;
       font-weight: 600;
@@ -2293,39 +2091,39 @@ export class DocsApp extends LitElement {
       scroll-margin-top: 88px;
     }
 
-    .doc-para {
+    .doc-para,
+    .docs-markdown p {
       margin: 0 0 14px;
       font-size: 15px;
       line-height: 1.65;
       color: var(--md-sys-color-on-surface-variant);
     }
     .doc-para a,
-    .doc-list a,
-    .doc-quote a,
+    .docs-markdown a,
     .docs-table a {
       color: var(--md-sys-color-primary);
       font-weight: 500;
       text-decoration: none;
     }
     .doc-para a:hover,
-    .doc-list a:hover,
-    .doc-quote a:hover,
+    .docs-markdown a:hover,
     .docs-table a:hover {
       text-decoration: underline;
     }
 
-    .doc-list {
+    .docs-markdown ul,
+    .docs-markdown ol {
       margin: 0 0 16px;
       padding-left: 22px;
       font-size: 14.5px;
       line-height: 1.65;
       color: var(--md-sys-color-on-surface-variant);
     }
-    .doc-list li {
+    .docs-markdown li {
       margin-bottom: 6px;
     }
 
-    .doc-quote {
+    .docs-markdown blockquote {
       margin: 16px 0 22px;
       padding: 14px 18px;
       border-left: 3px solid var(--md-sys-color-primary);
@@ -2335,29 +2133,31 @@ export class DocsApp extends LitElement {
       line-height: 1.6;
       color: var(--md-sys-color-on-surface-variant);
     }
+    .docs-markdown blockquote p:last-child {
+      margin-bottom: 0;
+    }
 
-    .doc-hr {
+    .docs-markdown hr {
       border: none;
       border-top: 1px solid var(--docs-border);
       margin: 32px 0;
     }
 
-    .doc-html-block {
-      margin: 0 0 18px;
-    }
-    .doc-html-block img,
-    .md-img {
+    .docs-markdown img.md-img {
       max-width: 100%;
       height: auto;
       border-radius: 18px;
       display: block;
+      margin: 0 0 18px;
     }
-    .md-inline-badge {
+    .docs-markdown img.md-inline-badge {
       vertical-align: middle;
       height: 20px;
+      display: inline-block;
     }
 
-    .inline-code {
+    .inline-code,
+    .docs-markdown :not(pre) > code {
       font-family: var(--md-ref-typeface-mono);
       font-size: 0.86em;
       padding: 2px 6px;
@@ -2537,22 +2337,82 @@ export class DocsApp extends LitElement {
       overflow-x: auto;
       color: #e2e8f0;
     }
+    .code-pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+      font-family: inherit;
+    }
 
-    .tok-tag {
+    /* Highlight.js tokens (GitHub Dark Dimmed palette matching treeder/marked-down) */
+    .hljs {
+      color: #e2e8f0;
+      background: transparent;
+    }
+    .hljs-doctag,
+    .hljs-keyword,
+    .hljs-meta .hljs-keyword,
+    .hljs-template-tag,
+    .hljs-template-variable,
+    .hljs-type,
+    .hljs-variable.language_ {
       color: #a5b4fc;
     }
-    .tok-attr {
+    .hljs-title,
+    .hljs-title.class_,
+    .hljs-title.class_.inherited__,
+    .hljs-title.function_ {
+      color: #dcbdfb;
+    }
+    .hljs-attr,
+    .hljs-attribute,
+    .hljs-literal,
+    .hljs-meta,
+    .hljs-number,
+    .hljs-operator,
+    .hljs-selector-attr,
+    .hljs-selector-class,
+    .hljs-selector-id,
+    .hljs-variable {
       color: #7dd3fc;
     }
-    .tok-str {
+    .hljs-meta .hljs-string,
+    .hljs-regexp,
+    .hljs-string {
       color: #fde68a;
     }
-    .tok-kw {
-      color: #a5b4fc;
+    .hljs-built_in,
+    .hljs-symbol {
+      color: #f69d50;
     }
-    .tok-comment {
+    .hljs-code,
+    .hljs-comment,
+    .hljs-formula {
       color: #64748b;
       font-style: italic;
+    }
+    .hljs-name,
+    .hljs-quote,
+    .hljs-selector-pseudo,
+    .hljs-selector-tag {
+      color: #a5b4fc;
+    }
+    .hljs-subst {
+      color: #e2e8f0;
+    }
+    .hljs-section {
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .hljs-bullet {
+      color: #fde68a;
+    }
+    .hljs-emphasis {
+      font-style: italic;
+    }
+    .hljs-strong {
+      font-weight: 700;
     }
 
     /* --- API & Markdown Tables --- */
@@ -2779,6 +2639,11 @@ export class DocsApp extends LitElement {
     this._onDocClick = this._handleDocumentClick.bind(this)
     this._onKeyDown = this._handleKeyDown.bind(this)
     this._onScroll = this._handleScrollSpy.bind(this)
+    this._onTransformDoc = this._transformRenderedDoc.bind(this)
+    this._onMainClick = (e) => {
+      this._handleInternalLinkClick(e)
+      this._handlePreviewClick(e)
+    }
     this._mediaQuery =
       typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
     this._onMediaChange = () => {
@@ -2798,8 +2663,9 @@ export class DocsApp extends LitElement {
     this._mediaQuery?.addEventListener('change', this._onMediaChange)
 
     this._applyTheme(this.theme, false)
-    // Lazy-load `<md-search>` for the sidebar
+    // Lazy-load `<md-search>` for the sidebar and `<marked-down>` for Markdown rendering
     ensureCustomElementsLoaded(['md-search'])
+    ensureMarkedDownLoaded()
     this._initData()
   }
 
@@ -2864,7 +2730,7 @@ export class DocsApp extends LitElement {
 
     try {
       const mdUrl = new URL(`../${currentRoute.mdPath}`, import.meta.url).href
-      const resp = await fetch(mdUrl)
+      const [resp] = await Promise.all([fetch(mdUrl), ensureMarkedDownLoaded()])
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status} while loading ${currentRoute.mdPath}`)
       }
@@ -2874,12 +2740,7 @@ export class DocsApp extends LitElement {
       const parsed = parseMarkdown(markdown, { slug: currentRoute.slug })
 
       // Collect all `<md-*>` tags used in live previews on this route and lazy-load only those modules
-      const activeTags = new Set()
-      for (const block of parsed.blocks) {
-        if (block.type === 'example' && Array.isArray(block.tags)) {
-          for (const t of block.tags) activeTags.add(t)
-        }
-      }
+      const activeTags = new Set(parsed.exampleTags || [])
       if (currentRoute.type === 'component') {
         // Also ensure the component's primary custom elements are registered
         const impList = getComponentImports(currentRoute.slug, this.llmsMap.get(currentRoute.slug), parsed)
@@ -2897,6 +2758,11 @@ export class DocsApp extends LitElement {
       const outline = this._getOutlineItems(currentRoute, parsed)
       this.activeHeadingId = outline[0]?.id || ''
       await this.updateComplete
+      if (token !== this._routeToken) return
+      const mdEl = this.renderRoot?.querySelector?.('marked-down')
+      if (mdEl?.updateComplete) {
+        await mdEl.updateComplete
+      }
       if (token !== this._routeToken) return
       if (typeof window !== 'undefined' && window.location.hash) {
         this._scrollToCurrentHash('auto')
@@ -3343,11 +3209,14 @@ export class DocsApp extends LitElement {
     const importSnippet = imports.join('\n')
     const key = 'install-bar'
     const isCopied = this.copiedKey === key
+    const highlighted = markedDownMod?.hljs
+      ? markedDownMod.hljs.highlight(importSnippet, { language: 'javascript' }).value
+      : escapeHtml(importSnippet)
 
     return html`
       <section class="install-section" id="installation">
         <div class="install-bar">
-          <code class="install-code">${unsafeHTML(highlightCode(importSnippet, 'js'))}</code>
+          <code class="install-code hljs">${unsafeHTML(highlighted)}</code>
           <button
             type="button"
             class="code-btn"
@@ -3361,170 +3230,237 @@ export class DocsApp extends LitElement {
     `
   }
 
-  _renderBlock(block, index, fallbackImports) {
-    if (block.type === 'heading') {
-      if (block.level === 2) {
-        return html`<h2 class="doc-heading-2" id=${block.id}>${unsafeHTML(block.html)}</h2>`
+  _makeCodeActionButton(label, iconName, extraClass = '') {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = extraClass ? `code-btn ${extraClass}` : 'code-btn'
+    const icon = document.createElement('span')
+    icon.className = 'material-symbols-outlined'
+    icon.style.fontSize = extraClass.includes('codepen') ? '13px' : '14px'
+    icon.textContent = iconName
+    const span = document.createElement('span')
+    span.textContent = label
+    if (extraClass.includes('codepen')) {
+      btn.append(span, icon)
+    } else {
+      btn.append(icon, span)
+    }
+    return { btn, icon, span }
+  }
+
+  _bindCopyButton(btn, icon, span, text) {
+    let resetTimer = 0
+    btn.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text)
+        } else {
+          const ta = document.createElement('textarea')
+          ta.value = text
+          ta.style.position = 'fixed'
+          ta.style.opacity = '0'
+          document.body.appendChild(ta)
+          ta.select()
+          document.execCommand('copy')
+          ta.remove()
+        }
+        icon.textContent = 'check'
+        span.textContent = 'Copied!'
+        if (resetTimer) window.clearTimeout(resetTimer)
+        resetTimer = window.setTimeout(() => {
+          icon.textContent = 'content_copy'
+          span.textContent = 'Copy'
+          resetTimer = 0
+        }, 1600)
+      } catch (err) {
+        console.warn('Clipboard copy failed:', err)
       }
-      if (block.level === 3) {
-        return html`<h3 class="doc-heading-3" id=${block.id}>${unsafeHTML(block.html)}</h3>`
+    })
+  }
+
+  /**
+   * Post-sanitization DOM enhancement hook for `<marked-down light-dom>`.
+   * Rewrites internal README links, wraps tables, and upgrades HTML component fences
+   * into live interactive previews with Copy and CodePen launchers.
+   */
+  _transformRenderedDoc(rootEl, { hljs } = {}) {
+    if (!rootEl) return
+    const route = this.route
+    const slug = route?.slug || ''
+    const title = route?.title || 'Documentation'
+    const fallbackImports = route?.type === 'component' ? this._getComponentImports(slug, this.docData) : []
+
+    // Remove the document's top H1 since `<docs-app>` renders the hero page header
+    const firstH1 = rootEl.querySelector('h1')
+    if (firstH1) {
+      firstH1.remove()
+    }
+
+    // Rewrite internal component/guide links and mark external links safely
+    for (const anchor of rootEl.querySelectorAll('a[href]')) {
+      const rawHref = anchor.getAttribute('href') || ''
+      if (!isSafeUrlValue(rawHref)) {
+        anchor.removeAttribute('href')
+        continue
       }
-      return html`<h4 class="doc-heading-4" id=${block.id}>${unsafeHTML(block.html)}</h4>`
+      const resolved = rewriteMarkdownHref(rawHref)
+      if (resolved !== rawHref) {
+        anchor.setAttribute('href', resolved)
+      }
+      if (/^https?:\/\//i.test(resolved)) {
+        anchor.setAttribute('target', '_blank')
+        anchor.setAttribute('rel', 'noopener noreferrer')
+      }
     }
 
-    if (block.type === 'paragraph') {
-      return html`<p class="doc-para">${unsafeHTML(block.html)}</p>`
+    // Rewrite repo-relative `./docs/` image paths and classify inline badges vs hero images
+    for (const img of rootEl.querySelectorAll('img[src]')) {
+      const rawSrc = img.getAttribute('src') || ''
+      if (!isSafeUrlValue(rawSrc)) {
+        img.remove()
+        continue
+      }
+      if (rawSrc.startsWith('./docs/')) {
+        img.setAttribute('src', './' + rawSrc.slice('./docs/'.length))
+      } else if (rawSrc.startsWith('docs/')) {
+        img.setAttribute('src', './' + rawSrc.slice('docs/'.length))
+      }
+      const isBadge = Boolean(img.closest('a')) && /shields\.io|badge/i.test(rawSrc)
+      img.classList.add(isBadge ? 'md-inline-badge' : 'md-img')
     }
 
-    if (block.type === 'blockquote') {
-      return html`<blockquote class="doc-quote">${unsafeHTML(block.html)}</blockquote>`
+    // Wrap Markdown tables in `.docs-table-card` for consistent horizontal scroll and borders
+    for (const table of [...rootEl.querySelectorAll('table')]) {
+      table.classList.add('docs-table')
+      for (const tr of table.querySelectorAll('tbody tr')) {
+        tr.firstElementChild?.classList.add('prop-name')
+      }
+      const card = document.createElement('div')
+      card.className = 'docs-table-card'
+      table.replaceWith(card)
+      card.append(table)
     }
 
-    if (block.type === 'hr') {
-      return html`<hr class="doc-hr" />`
-    }
+    // Enhance fenced code blocks (leaving `language-mermaid` untouched for `<marked-down>`)
+    let previewIndex = 0
+    for (const preEl of [...rootEl.querySelectorAll('pre')]) {
+      const codeEl = preEl.querySelector('code')
+      if (!codeEl) continue
+      const langMatch = codeEl.className.match(/language-([\w-]+)/i)
+      const lang = (langMatch ? langMatch[1] : '').toLowerCase()
+      if (lang === 'mermaid') continue
 
-    if (block.type === 'html') {
-      return html`<div class="doc-html-block">${unsafeHTML(block.html)}</div>`
-    }
+      const rawCode = (codeEl.textContent || '').replace(/\n$/, '')
+      const mdTags = [...new Set([...rawCode.matchAll(/<(md-[\w-]+)\b/gi)].map((m) => m[1].toLowerCase()))]
+      const isHtmlPreview = lang === 'html' && mdTags.length > 0 && !/<script\s+type=["']importmap["']/i.test(rawCode)
+      const isDividerPreview = slug === 'divider' && !isHtmlPreview && mdTags.includes('md-divider')
 
-    if (block.type === 'list') {
-      return block.ordered
-        ? html`<ol class="doc-list">
-            ${block.items.map((it) => html`<li>${unsafeHTML(it)}</li>`)}
-          </ol>`
-        : html`<ul class="doc-list">
-            ${block.items.map((it) => html`<li>${unsafeHTML(it)}</li>`)}
-          </ul>`
-    }
+      if (isHtmlPreview || isDividerPreview) {
+        const idx = previewIndex++
+        const previewSource = isDividerPreview ? DIVIDER_PREVIEW_MARKUP : rawCode
+        const previewTags = isDividerPreview ? ['md-divider'] : mdTags
+        const runnableCode = buildRunnableSnippet(previewSource, 'html', fallbackImports)
+        const previewHtml = sanitizeHtmlFragment(previewSource, {
+          isPreview: true,
+          scopePrefix: `p${idx}`,
+        })
+        const needsBlockLayout =
+          previewTags.some((t) =>
+            ['md-app-bar', 'md-carousel', 'md-list', 'md-tabs', 'md-nav-rail', 'md-nav-bar', 'md-slider'].includes(t),
+          ) || /class="flex\b/.test(previewSource)
+        const containFixed = previewTags.includes('md-snackbar')
 
-    if (block.type === 'table') {
-      return html`
-        <div class="docs-table-card">
-          <table class="docs-table">
-            <thead>
-              <tr>
-                ${block.headers.map((h) => html`<th>${unsafeHTML(h)}</th>`)}
-              </tr>
-            </thead>
-            <tbody>
-              ${block.rows.map(
-                (row) => html`
-                  <tr>
-                    ${row.map((cell, ci) =>
-                      ci === 0
-                        ? html`<td class="prop-name">${unsafeHTML(cell)}</td>`
-                        : html`<td>${unsafeHTML(cell)}</td>`,
-                    )}
-                  </tr>
-                `,
-              )}
-            </tbody>
-          </table>
-        </div>
-      `
-    }
+        const card = document.createElement('div')
+        card.className = 'example-card'
 
-    if (block.type === 'example') {
-      const key = `example-${index}`
-      const isCopied = this.copiedKey === key
-      const runnableCode = buildRunnableSnippet(block.code, 'html', fallbackImports)
-      const previewHtml = sanitizeHtmlFragment(block.code, {
-        isPreview: true,
-        scopePrefix: `p${index}`,
-      })
-      const needsBlockLayout =
-        block.tags.some((t) =>
-          ['md-app-bar', 'md-carousel', 'md-list', 'md-tabs', 'md-nav-rail', 'md-nav-bar', 'md-slider'].includes(t),
-        ) || /class="flex\b/.test(block.code)
-      const containFixed = block.tags.includes('md-snackbar')
+        const canvas = document.createElement('div')
+        canvas.className = `preview-canvas${needsBlockLayout ? ' block-layout' : ''}${containFixed ? ' contain-fixed' : ''}`
+        canvas.innerHTML = previewHtml
 
-      return html`
-        <div class="example-card">
-          <div
-            class="preview-canvas ${needsBlockLayout ? 'block-layout' : ''} ${containFixed ? 'contain-fixed' : ''}"
-            @click=${this._handlePreviewClick}>
-            ${unsafeHTML(previewHtml)}
-          </div>
-          <div class="code-panel">
-            <div class="code-toolbar">
-              <span class="code-lang-label">HTML Markup</span>
-              <div class="code-actions">
-                <button type="button" class="code-btn" @click=${() => this._copyText(runnableCode, key)}>
-                  ${this._renderCopyIcon(isCopied)}
-                  <span>${isCopied ? 'Copied!' : 'Copy'}</span>
-                </button>
-                <button
-                  type="button"
-                  class="code-btn codepen-btn"
-                  @click=${() =>
-                    openInCodePen(
-                      buildCodePenPayload({
-                        title: `Material ESM — ${this.route.title}`,
-                        htmlCode: block.code,
-                        fallbackImports,
-                      }),
-                    )}>
-                  <span>Open in CodePen</span>
-                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
-                </button>
-              </div>
-            </div>
-            <pre class="code-pre"><code>${unsafeHTML(highlightCode(block.code, 'html'))}</code></pre>
-          </div>
-        </div>
-      `
-    }
+        const codePanel = document.createElement('div')
+        codePanel.className = 'code-panel'
 
-    if (block.type === 'code') {
-      const key = `code-${index}`
-      const isCopied = this.copiedKey === key
+        const toolbar = document.createElement('div')
+        toolbar.className = 'code-toolbar'
+        const label = document.createElement('span')
+        label.className = 'code-lang-label'
+        label.textContent = 'HTML Markup'
+        const actions = document.createElement('div')
+        actions.className = 'code-actions'
+
+        const copyAction = this._makeCodeActionButton('Copy', 'content_copy')
+        this._bindCopyButton(copyAction.btn, copyAction.icon, copyAction.span, runnableCode)
+
+        const codepenAction = this._makeCodeActionButton('Open in CodePen', 'open_in_new', 'codepen-btn')
+        codepenAction.btn.addEventListener('click', () => {
+          openInCodePen(
+            buildCodePenPayload({
+              title: `Material ESM — ${title}`,
+              htmlCode: previewSource,
+              fallbackImports,
+            }),
+          )
+        })
+
+        actions.append(copyAction.btn, codepenAction.btn)
+        toolbar.append(label, actions)
+
+        preEl.classList.add('code-pre')
+        if (isDividerPreview && hljs) {
+          codeEl.className = 'hljs language-html'
+          codeEl.innerHTML = hljs.highlight(previewSource, { language: 'xml' }).value
+        }
+
+        preEl.replaceWith(card)
+        codePanel.append(toolbar, preEl)
+        card.append(canvas, codePanel)
+        continue
+      }
+
+      // Standalone code block
       const langLabel =
-        block.lang === 'js' || block.lang === 'javascript'
+        lang === 'js' || lang === 'javascript'
           ? 'JavaScript'
-          : block.lang === 'sh' || block.lang === 'bash'
+          : lang === 'sh' || lang === 'bash'
             ? 'Shell'
-            : block.lang.toUpperCase()
-      const runnableCode = buildRunnableSnippet(block.code, block.lang, fallbackImports)
-      const canOpenCodePen = block.lang === 'html' && block.tags?.length > 0
+            : (lang || 'TEXT').toUpperCase()
+      const runnableCode = buildRunnableSnippet(rawCode, lang, fallbackImports)
+      const canOpenCodePen = lang === 'html' && mdTags.length > 0
 
-      return html`
-        <div class="code-panel standalone-code">
-          <div class="code-toolbar">
-            <span class="code-lang-label">${langLabel}</span>
-            <div class="code-actions">
-              <button type="button" class="code-btn" @click=${() => this._copyText(runnableCode, key)}>
-                ${this._renderCopyIcon(isCopied)}
-                <span>${isCopied ? 'Copied!' : 'Copy'}</span>
-              </button>
-              ${
-                canOpenCodePen
-                  ? html`
-                      <button
-                        type="button"
-                        class="code-btn codepen-btn"
-                        @click=${() =>
-                          openInCodePen(
-                            buildCodePenPayload({
-                              title: `Material ESM — ${this.route.title}`,
-                              htmlCode: block.code,
-                              fallbackImports,
-                            }),
-                          )}>
-                        <span>Open in CodePen</span>
-                        <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
-                      </button>
-                    `
-                  : nothing
-              }
-            </div>
-          </div>
-          <pre class="code-pre"><code>${unsafeHTML(highlightCode(block.code, block.lang))}</code></pre>
-        </div>
-      `
+      const panel = document.createElement('div')
+      panel.className = 'code-panel standalone-code'
+
+      const toolbar = document.createElement('div')
+      toolbar.className = 'code-toolbar'
+      const label = document.createElement('span')
+      label.className = 'code-lang-label'
+      label.textContent = langLabel
+      const actions = document.createElement('div')
+      actions.className = 'code-actions'
+
+      const copyAction = this._makeCodeActionButton('Copy', 'content_copy')
+      this._bindCopyButton(copyAction.btn, copyAction.icon, copyAction.span, runnableCode)
+      actions.append(copyAction.btn)
+
+      if (canOpenCodePen) {
+        const codepenAction = this._makeCodeActionButton('Open in CodePen', 'open_in_new', 'codepen-btn')
+        codepenAction.btn.addEventListener('click', () => {
+          openInCodePen(
+            buildCodePenPayload({
+              title: `Material ESM — ${title}`,
+              htmlCode: rawCode,
+              fallbackImports,
+            }),
+          )
+        })
+        actions.append(codepenAction.btn)
+      }
+
+      toolbar.append(label, actions)
+      preEl.classList.add('code-pre')
+      preEl.replaceWith(panel)
+      panel.append(toolbar, preEl)
     }
-
-    return nothing
   }
 
   _renderGeneratedApiSections(slug) {
@@ -3709,7 +3645,7 @@ export class DocsApp extends LitElement {
     const componentImports = isComponent ? this._getComponentImports(this.route.slug, this.docData) : []
 
     return html`
-      <main class="main-col" @click=${this._handleInternalLinkClick}>
+      <main class="main-col" @click=${this._onMainClick}>
         <nav class="breadcrumb" aria-label="Breadcrumb">
           <a href="?guide=getting-started">Documentation</a>
           <span class="breadcrumb-sep">/</span>
@@ -3722,7 +3658,11 @@ export class DocsApp extends LitElement {
         </header>
 
         ${isComponent ? this._renderInstallationBar(componentImports) : nothing}
-        ${this.docData.blocks.map((block, idx) => this._renderBlock(block, idx, componentImports))}
+        <marked-down
+          class="docs-markdown"
+          light-dom
+          .content=${this.docData.bodyMarkdown}
+          .transform=${this._onTransformDoc}></marked-down>
         ${
           this._shouldAppendLlmsTables(this.route, this.docData)
             ? this._renderGeneratedApiSections(this.route.slug)

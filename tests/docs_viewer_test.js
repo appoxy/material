@@ -24,7 +24,7 @@ const {
   COMPONENT_BY_SLUG,
   resolveRoute,
   sanitizeHtmlFragment,
-  highlightCode,
+  rewriteMarkdownHref,
   parseMarkdown,
   parseLlmsTxt,
   getComponentImports,
@@ -151,8 +151,7 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
 
       const readme = fs.readFileSync(path.join(rootDir, `${comp.slug}/README.md`), 'utf8')
       const parsed = parseMarkdown(readme, { slug: comp.slug })
-      const exampleCount = parsed.blocks.filter((b) => b.type === 'example').length
-      assert.ok(exampleCount >= 1, `Expected at least 1 live custom element preview for ${comp.slug}`)
+      assert.ok(parsed.exampleCount >= 1, `Expected at least 1 live custom element preview for ${comp.slug}`)
 
       const hasApiTable = parsed.hasTables || llmsEntry.properties.length > 0
       assert.equal(hasApiTable, true, `Expected structured API table for ${comp.slug}`)
@@ -329,16 +328,16 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     assert.doesNotMatch(strippedNonPreview, /<form/i)
   })
 
-  it('highlights JS strings containing URLs without splitting on // comments', () => {
-    const highlighted = highlightCode(
-      "const cdn = 'https://cdn.jsdelivr.net/gh/appoxy/material@3/' // trailing comment",
-      'js',
-    )
-    assert.match(
-      highlighted,
-      /<span class="tok-str">&#39;https:\/\/cdn\.jsdelivr\.net\/gh\/appoxy\/material@3\/&#39;<\/span>/,
-    )
-    assert.match(highlighted, /<span class="tok-comment">\/\/ trailing comment<\/span>/)
+  it('delegates Markdown rendering and highlighting to treeder/marked-down and rewrites internal README links', () => {
+    const docsIndexHtml = fs.readFileSync(path.join(rootDir, 'docs/index.html'), 'utf8')
+    const docsAppJs = fs.readFileSync(path.join(rootDir, 'docs/docs-app.js'), 'utf8')
+    assert.match(docsIndexHtml, /"marked-down":\s*"https:\/\/cdn\.jsdelivr\.net\/gh\/treeder\/marked-down@2/)
+    assert.match(docsAppJs, /<marked-down\b/)
+    assert.equal(rewriteMarkdownHref('buttons/README.md'), '?component=buttons')
+    assert.equal(rewriteMarkdownHref('./buttons/README.md#button-groups'), '?component=buttons#button-groups')
+    assert.equal(rewriteMarkdownHref('README.md'), '?guide=getting-started')
+    assert.equal(rewriteMarkdownHref('./llms.txt'), '../llms.txt')
+    assert.equal(rewriteMarkdownHref('https://m3.material.io/'), 'https://m3.material.io/')
   })
 
   it('builds runnable copy snippets and CodePen payloads with material/... imports and CDN importmap', () => {
