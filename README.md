@@ -5,7 +5,7 @@
   alt="A collection of Material web components"
   style="border-radius: 32px">
 
-[![](https://data.jsdelivr.com/v1/package/gh/material-esm/material/badge)](https://www.jsdelivr.com/package/gh/material-esm/material)
+[![](https://data.jsdelivr.com/v1/package/gh/appoxy/material/badge)](https://www.jsdelivr.com/package/gh/appoxy/material)
 
 `material` is a library of
 [web components](https://developer.mozilla.org/en-US/docs/Web/Web_Components)
@@ -21,15 +21,17 @@ Please [consider sponsoring](https://github.com/sponsors/treeder) before creatin
 
 ## Demo
 
-[Material 3 Expressive demo](https://material-esm.github.io/material/demo/)
+[Material 3 Expressive demo](https://appoxy.github.io/material/demo/)
 
 ## Documentation
+
+For AI coding agents and LLMs, see [llms.txt](llms.txt) for a single-file reference of all components, imports, attributes, and `@material/web` differences.
 
 See the README in each component's directory for how to use them:
 
 - [App Bar](app/README.md)
 - [Badge](badge/README.md)
-- [Buttons](buttons/README.md)
+- [Buttons](buttons/README.md) (Button, Button Group, Split Button, Icon Button, FAB, FAB Menu)
 - [Card](card/README.md)
 - [Carousel](carousel/README.md)
 - [Checkbox](checkbox/README.md)
@@ -58,7 +60,7 @@ See the README in each component's directory for how to use them:
 ### NPM
 
 ```sh
-npm install material-esm/material
+npm install appoxy/material
 ```
 
 ### CDN
@@ -77,7 +79,7 @@ Add this importmap to the `<head>` section of your app/site:
       "lit-element/lit-element.js": "https://cdn.jsdelivr.net/npm/lit-element@4/lit-element.js",
       "lit-html": "https://cdn.jsdelivr.net/npm/lit-html@3/lit-html.js",
       "lit-html/": "https://cdn.jsdelivr.net/npm/lit-html@3/",
-      "material/": "https://cdn.jsdelivr.net/gh/material-esm/material@3/"
+      "material/": "https://cdn.jsdelivr.net/gh/appoxy/material@3/"
     }
   }
 </script>
@@ -182,7 +184,7 @@ We welcome contributions, please discuss and/or make pull requests.
 
 ### Demo code
 
-Demo code is here: https://github.com/material-esm/material/tree/main/demo
+Demo code is here: https://github.com/appoxy/material/tree/main/demo
 
 You can run it locally by checking out this repo and:
 

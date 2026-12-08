@@ -1,12 +1,912 @@
-import { html, LitElement, nothing, svg } from 'lit'
+import { css, html, LitElement, nothing, svg } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
-import { circularStyles, linearStyles, SUPPORTS_REGISTERED_PROPS } from './progress-styles.js'
+const INDETERMINATE_LINEAR_PROPS = ['--_l1-head', '--_l1-tail', '--_l2-head', '--_l2-tail']
+
+export const SUPPORTS_REGISTERED_PROPS = (() => {
+  if (typeof CSS === 'undefined' || typeof CSS.registerProperty !== 'function') {
+    return false
+  }
+  for (const name of INDETERMINATE_LINEAR_PROPS) {
+    try {
+      CSS.registerProperty({
+        name,
+        syntax: '<number>',
+        inherits: true,
+        initialValue: '-0.1',
+      })
+    } catch {
+      // Property may already be registered if module is evaluated multiple times
+    }
+  }
+  return true
+})()
+
+// Seamless C2-continuous sinusoidal SVG masks (stroke-width=4, amplitude=3, height=10)
+// Extended one half-cycle past [0, wavelength] so repeat-x tile boundaries have zero seam.
+const WAVY_MASK_40 = css`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='10' viewBox='0 0 40 10'%3E%3Cpath d='M -20 5 C -12.72 9 -7.28 9 0 5 S 12.72 1 20 5 S 32.72 9 40 5 S 52.72 1 60 5' fill='none' stroke='black' stroke-width='4'/%3E%3C/svg%3E")`
+const WAVY_MASK_20 = css`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M -10 5 C -6.36 9 -3.64 9 0 5 S 6.36 1 10 5 S 16.36 9 20 5 S 26.36 1 30 5' fill='none' stroke='black' stroke-width='4'/%3E%3C/svg%3E")`
+
+export const circularStyles = css`
+  :host(:not([type])),
+  :host([type='circular']) {
+    --_active-indicator-color: var(
+      --md-circular-progress-active-indicator-color,
+      var(--md-progress-active-indicator-color, var(--md-sys-color-primary, #6750a4))
+    );
+    --_track-color: var(
+      --md-circular-progress-track-color,
+      var(--md-progress-track-color, var(--md-sys-color-secondary-container, #e8def8))
+    );
+    --_four-color-one: var(
+      --md-circular-progress-four-color-active-indicator-one-color,
+      var(--md-sys-color-primary, #6750a4)
+    );
+    --_four-color-two: var(
+      --md-circular-progress-four-color-active-indicator-two-color,
+      var(--md-sys-color-primary-container, #eaddff)
+    );
+    --_four-color-three: var(
+      --md-circular-progress-four-color-active-indicator-three-color,
+      var(--md-sys-color-tertiary, #7d5260)
+    );
+    --_four-color-four: var(
+      --md-circular-progress-four-color-active-indicator-four-color,
+      var(--md-sys-color-tertiary-container, #ffd8e4)
+    );
+    --_size: var(--md-circular-progress-size, var(--md-progress-size, 48px));
+    --_track-gap: var(--md-circular-progress-track-gap, var(--md-progress-track-gap, 4px));
+    display: inline-flex;
+    vertical-align: middle;
+    width: var(--_size);
+    height: var(--_size);
+    min-width: 24px;
+    min-height: 24px;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    contain: layout style;
+  }
+
+  .circular.progress {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+  }
+
+  .circular svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    overflow: visible;
+  }
+
+  .circular .track,
+  .circular .active-track {
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  .circular .track {
+    stroke: var(--_track-color);
+  }
+
+  .circular .active-track {
+    stroke: var(--_active-indicator-color);
+  }
+
+  .circular .wavy-circle {
+    stroke-linejoin: round;
+  }
+
+  .circular.progress:not(.indeterminate):not(.wavy) .active-track,
+  .circular.progress:not(.indeterminate):not(.wavy) .track {
+    transition:
+      stroke-dasharray 500ms cubic-bezier(0, 0, 0.2, 1),
+      stroke-dashoffset 500ms cubic-bezier(0, 0, 0.2, 1),
+      opacity 150ms linear;
+  }
+
+  /* Flat Circular Indeterminate (SVG period-360 math with exact gap on both ends) */
+  .circular.progress.indeterminate:not(.wavy) svg {
+    animation: circular-linear-rotate 1568.235ms linear infinite;
+  }
+
+  .circular.progress.indeterminate:not(.wavy) .active-track {
+    animation: circular-indeterminate-active 1333ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .circular.progress.indeterminate.four-color:not(.wavy) .active-track {
+    animation:
+      circular-indeterminate-active 1333ms cubic-bezier(0.4, 0, 0.2, 1) infinite,
+      circular-four-color 5332ms linear infinite;
+  }
+
+  .circular.progress.indeterminate:not(.wavy) .track {
+    animation: circular-indeterminate-track 1333ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .circular.progress.indeterminate.four-color.wavy .active-track {
+    animation: circular-four-color var(--_used-circular-four-color-duration, 6000ms) linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .circular.progress:not(.indeterminate):not(.wavy) .active-track,
+    .circular.progress:not(.indeterminate):not(.wavy) .track {
+      transition: none;
+    }
+
+    .circular.progress.indeterminate:not(.wavy) svg {
+      animation-duration: 6s;
+    }
+
+    .circular.progress.indeterminate:not(.wavy) .active-track {
+      animation: none;
+      stroke-dasharray: 90 270;
+      stroke-dashoffset: 0;
+    }
+
+    .circular.progress.indeterminate.four-color:not(.wavy) .active-track {
+      animation: circular-four-color 12s linear infinite;
+      stroke-dasharray: 90 270;
+      stroke-dashoffset: 0;
+    }
+
+    .circular.progress.indeterminate.four-color.wavy .active-track {
+      --_used-circular-four-color-duration: 12s;
+    }
+
+    .circular.progress.indeterminate:not(.wavy) .track {
+      animation: none;
+      stroke-dasharray: var(--_ind-reduced-track, 219.07) var(--_ind-reduced-track-comp, 140.93);
+      stroke-dashoffset: var(--_ind-reduced-offset, -115.46);
+    }
+  }
+
+  @media (forced-colors: active) {
+    :host([type='circular']) {
+      forced-color-adjust: none;
+    }
+    .circular .active-track {
+      stroke: CanvasText;
+    }
+    .circular .track {
+      stroke: GrayText;
+    }
+  }
+
+  @keyframes circular-linear-rotate {
+    from {
+      transform: rotate(-90deg);
+    }
+    to {
+      transform: rotate(270deg);
+    }
+  }
+
+  @keyframes circular-indeterminate-active {
+    0% {
+      stroke-dasharray: 20 340;
+      stroke-dashoffset: 0;
+    }
+    50% {
+      stroke-dasharray: 260 100;
+      stroke-dashoffset: -50;
+    }
+    100% {
+      stroke-dasharray: 20 340;
+      stroke-dashoffset: -360;
+    }
+  }
+
+  @keyframes circular-indeterminate-track {
+    0% {
+      stroke-dasharray: 289.07 70.93;
+      stroke-dashoffset: -45.46;
+    }
+    50% {
+      stroke-dasharray: 49.07 310.93;
+      stroke-dashoffset: -335.46;
+    }
+    100% {
+      stroke-dasharray: 289.07 70.93;
+      stroke-dashoffset: -405.46;
+    }
+  }
+
+  @keyframes circular-four-color {
+    0%,
+    15% {
+      stroke: var(--_four-color-one);
+    }
+    25%,
+    40% {
+      stroke: var(--_four-color-two);
+    }
+    50%,
+    65% {
+      stroke: var(--_four-color-three);
+    }
+    75%,
+    90% {
+      stroke: var(--_four-color-four);
+    }
+    100% {
+      stroke: var(--_four-color-one);
+    }
+  }
+`
+
+export const linearStyles = css`
+  :host([type='linear']) {
+    --_active-indicator-color: var(
+      --md-linear-progress-active-indicator-color,
+      var(--md-progress-active-indicator-color, var(--md-sys-color-primary, #6750a4))
+    );
+    --_active-indicator-height: var(
+      --md-linear-progress-active-indicator-height,
+      var(--md-progress-active-indicator-thickness, 4px)
+    );
+    --_active-indicator-shape: var(
+      --md-linear-progress-active-indicator-shape,
+      var(--md-progress-active-indicator-shape, var(--md-sys-shape-corner-full, 9999px))
+    );
+    --_track-color: var(
+      --md-linear-progress-track-color,
+      var(--md-progress-track-color, var(--md-sys-color-secondary-container, #e8def8))
+    );
+    --_track-height: var(--md-linear-progress-track-height, var(--md-progress-track-thickness, 4px));
+    --_track-shape: var(
+      --md-linear-progress-track-shape,
+      var(--md-progress-track-shape, var(--md-sys-shape-corner-full, 9999px))
+    );
+    --_track-gap: var(--md-linear-progress-track-gap, var(--md-progress-track-gap, 4px));
+    --_stop-color: var(
+      --md-linear-progress-stop-indicator-color,
+      var(--md-progress-stop-indicator-color, var(--_active-indicator-color))
+    );
+    --_stop-size: var(--md-linear-progress-stop-indicator-size, var(--md-progress-stop-indicator-size, 4px));
+    --_four-color-one: var(
+      --md-linear-progress-four-color-active-indicator-one-color,
+      var(--md-sys-color-primary, #6750a4)
+    );
+    --_four-color-two: var(
+      --md-linear-progress-four-color-active-indicator-two-color,
+      var(--md-sys-color-primary-container, #eaddff)
+    );
+    --_four-color-three: var(
+      --md-linear-progress-four-color-active-indicator-three-color,
+      var(--md-sys-color-tertiary, #7d5260)
+    );
+    --_four-color-four: var(
+      --md-linear-progress-four-color-active-indicator-four-color,
+      var(--md-sys-color-tertiary-container, #ffd8e4)
+    );
+    --_used-indeterminate-bar-duration: 1750ms;
+    display: flex;
+    position: relative;
+    min-width: 40px;
+    height: max(var(--_track-height), var(--_active-indicator-height));
+    contain: layout style paint;
+  }
+
+  :host([type='linear']:dir(rtl)) {
+    transform: scaleX(-1);
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .linear.progress {
+    direction: ltr;
+    position: absolute;
+    inset: 0;
+    container-type: inline-size;
+    border-radius: var(--_track-shape);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    margin: 0;
+  }
+
+  .linear .bar,
+  .linear .track-segment,
+  .linear .dots {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .linear .bar {
+    height: var(--_active-indicator-height);
+    border-radius: var(--_active-indicator-shape);
+    overflow: hidden;
+  }
+
+  .linear .bar-inner {
+    position: absolute;
+    inset: 0;
+    background: var(--_active-indicator-color);
+    border-radius: inherit;
+  }
+
+  .linear .track-segment {
+    height: var(--_track-height);
+    background: var(--_track-color);
+    border-radius: var(--_track-shape);
+  }
+
+  /* Determinate transitions */
+  .linear.progress:not(.indeterminate) .primary-bar,
+  .linear.progress:not(.indeterminate) .inactive-track {
+    transition:
+      left 250ms cubic-bezier(0.4, 0, 0.2, 1),
+      width 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .linear .secondary-bar,
+  .linear .indeterminate-tracks,
+  .linear .indeterminate-track {
+    display: none;
+  }
+
+  .linear .indeterminate-tracks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: var(--_track-height);
+    border-radius: var(--_track-shape);
+    overflow: hidden;
+  }
+
+  .linear .stop-indicator {
+    position: absolute;
+    right: max(0px, calc((var(--_track-height) - var(--_stop-size)) / 2));
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--_stop-size);
+    height: var(--_stop-size);
+    border-radius: 50%;
+    background: var(--_stop-color);
+    pointer-events: none;
+  }
+
+  .linear .dots {
+    height: var(--_track-height);
+    animation: linear-buffering 250ms linear infinite;
+    background-color: var(--_track-color);
+    background-repeat: repeat-x;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg version='1.1' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 2' preserveAspectRatio='xMinYMin slice'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg version='1.1' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 2' preserveAspectRatio='xMinYMin slice'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3C/svg%3E");
+  }
+
+  /* --- Indeterminate Linear (M3 2-bar disjoint curves + 4px gap track segments) --- */
+  .linear.progress.indeterminate .inactive-track {
+    display: none;
+  }
+
+  .linear.progress.indeterminate .secondary-bar,
+  .linear.progress.indeterminate .indeterminate-tracks,
+  .linear.progress.indeterminate .indeterminate-track {
+    display: block;
+  }
+
+  .linear.progress.indeterminate.registered-props {
+    animation:
+      m3-l1-head 1750ms infinite,
+      m3-l1-tail 1750ms infinite,
+      m3-l2-head 1750ms infinite,
+      m3-l2-tail 1750ms infinite;
+  }
+
+  /* Direct standard left/right keyframes ensure WebKit/Safari 26 animates every frame
+     even when Shadow DOM custom-property keyframes skip descendant calc() invalidation. */
+  .linear.progress.indeterminate .primary-bar {
+    width: auto;
+    animation:
+      m3-l1-tail-left 1750ms infinite,
+      m3-l1-head-right 1750ms infinite;
+  }
+
+  .linear.progress.indeterminate .secondary-bar {
+    width: auto;
+    animation:
+      m3-l2-tail-left 1750ms infinite,
+      m3-l2-head-right 1750ms infinite;
+  }
+
+  .linear.progress.indeterminate .track-0 {
+    right: 0;
+    width: auto;
+    margin-left: var(--_track-gap);
+    animation: m3-l1-head-left 1750ms infinite;
+  }
+
+  .linear.progress.indeterminate .track-1 {
+    width: auto;
+    margin-left: var(--_track-gap);
+    margin-right: var(--_track-gap);
+    animation:
+      m3-l2-head-left 1750ms infinite,
+      m3-l1-tail-right 1750ms infinite;
+  }
+
+  .linear.progress.indeterminate .track-2 {
+    left: 0;
+    width: auto;
+    margin-right: var(--_track-gap);
+    animation: m3-l2-tail-right 1750ms infinite;
+  }
+
+  .linear.progress.indeterminate.four-color .bar-inner {
+    animation: linear-four-color 3500ms linear infinite;
+  }
+
+  /* --- M3 Expressive Wavy Linear --- */
+  :host([shape='wavy'][type='linear']) {
+    --_wave-height: var(--md-linear-progress-wave-height, var(--md-progress-wave-height, 10px));
+    --_wavelength: var(--md-linear-progress-wavelength, var(--md-progress-wavelength, 40px));
+    --_indeterminate-wavelength: var(
+      --md-linear-progress-indeterminate-wavelength,
+      var(--md-linear-progress-wavelength, var(--md-progress-wavelength, 20px))
+    );
+    --_wave-duration: var(--md-linear-progress-wave-duration, var(--md-progress-wave-duration, 2s));
+    --_indeterminate-wave-duration: var(
+      --md-linear-progress-indeterminate-wave-duration,
+      var(--md-linear-progress-wave-duration, var(--md-progress-wave-duration, 1.5s))
+    );
+    --_used-wave-duration: var(--_wave-duration);
+    height: var(--_wave-height);
+  }
+
+  .linear.progress.wavy {
+    border-radius: 0;
+  }
+
+  .linear.progress.wavy .bar {
+    height: var(--_wave-height);
+    border-radius: calc(var(--_active-indicator-height) / 2);
+  }
+
+  .linear.progress.wavy .bar-inner {
+    inset: 0 auto 0 calc(-1 * var(--_wavelength));
+    width: calc(100cqi + var(--_wavelength) * 2);
+    border-radius: 0;
+    -webkit-mask-image: ${WAVY_MASK_40};
+    mask-image: ${WAVY_MASK_40};
+    -webkit-mask-size: var(--_wavelength) 100%;
+    mask-size: var(--_wavelength) 100%;
+    -webkit-mask-repeat: repeat-x;
+    mask-repeat: repeat-x;
+    animation: wavy-linear-move var(--_used-wave-duration) linear infinite;
+    will-change: transform;
+  }
+
+  .linear.progress.wavy.indeterminate {
+    --_used-wave-duration: var(--_indeterminate-wave-duration);
+  }
+
+  .linear.progress.wavy.indeterminate .bar-inner {
+    --_wavelength: var(--_indeterminate-wavelength);
+    -webkit-mask-image: ${WAVY_MASK_20};
+    mask-image: ${WAVY_MASK_20};
+    -webkit-mask-size: var(--_wavelength) 100%;
+    mask-size: var(--_wavelength) 100%;
+  }
+
+  /* Anchor indeterminate wavy mask in track coordinates so moving bars window across the wave
+     rather than dragging the wave mask at bar-tail velocity. Direct cqi keyframes guarantee
+     track-anchoring in Safari 26 without relying on custom-property calc() invalidation. */
+  .linear.progress.wavy.indeterminate.registered-props .primary-bar .bar-inner {
+    inset: 0 auto 0 calc(var(--_l1-tail) * -100cqi - var(--_wavelength));
+    margin-left: calc(-1 * var(--_wavelength));
+    width: calc(100cqi + var(--_wavelength) * 2);
+    animation:
+      wavy-linear-move var(--_used-wave-duration) linear infinite,
+      m3-l1-tail-cqi var(--_used-indeterminate-bar-duration) infinite;
+  }
+
+  .linear.progress.wavy.indeterminate.registered-props .secondary-bar .bar-inner {
+    inset: 0 auto 0 calc(var(--_l2-tail) * -100cqi - var(--_wavelength));
+    margin-left: calc(-1 * var(--_wavelength));
+    width: calc(100cqi + var(--_wavelength) * 2);
+    animation:
+      wavy-linear-move var(--_used-wave-duration) linear infinite,
+      m3-l2-tail-cqi var(--_used-indeterminate-bar-duration) infinite;
+  }
+
+  .linear.progress.wavy.indeterminate.four-color .bar-inner {
+    animation:
+      wavy-linear-move var(--_used-wave-duration) linear infinite,
+      linear-four-color var(--_used-four-color-duration, 3500ms) linear infinite;
+  }
+
+  .linear.progress.wavy.indeterminate.registered-props.four-color .primary-bar .bar-inner {
+    animation:
+      wavy-linear-move var(--_used-wave-duration) linear infinite,
+      m3-l1-tail-cqi var(--_used-indeterminate-bar-duration) infinite,
+      linear-four-color var(--_used-four-color-duration, 3500ms) linear infinite;
+  }
+
+  .linear.progress.wavy.indeterminate.registered-props.four-color .secondary-bar .bar-inner {
+    animation:
+      wavy-linear-move var(--_used-wave-duration) linear infinite,
+      m3-l2-tail-cqi var(--_used-indeterminate-bar-duration) infinite,
+      linear-four-color var(--_used-four-color-duration, 3500ms) linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :host([type='linear']) {
+      --_used-indeterminate-bar-duration: 6s;
+    }
+
+    .linear.progress:not(.indeterminate) .primary-bar,
+    .linear.progress:not(.indeterminate) .inactive-track {
+      transition: none;
+    }
+
+    .linear.progress.indeterminate.registered-props,
+    .linear.progress.indeterminate .primary-bar,
+    .linear.progress.indeterminate .secondary-bar,
+    .linear.progress.indeterminate .indeterminate-track {
+      animation-duration: 6s;
+    }
+
+    :host([shape='wavy'][type='linear']) {
+      --_used-wave-duration: max(6s, var(--_wave-duration));
+      --_used-four-color-duration: 12s;
+    }
+
+    .linear.progress.wavy.indeterminate {
+      --_used-wave-duration: max(6s, var(--_indeterminate-wave-duration));
+    }
+
+    @supports (animation-duration: calc(1s * sign(1s))) {
+      :host([shape='wavy'][type='linear']) {
+        --_used-wave-duration: calc(sign(var(--_wave-duration)) * max(6s, var(--_wave-duration)));
+      }
+
+      .linear.progress.wavy.indeterminate {
+        --_used-wave-duration: calc(
+          sign(var(--_indeterminate-wave-duration)) * max(6s, var(--_indeterminate-wave-duration))
+        );
+      }
+    }
+
+    .linear .dots {
+      animation-duration: 1.5s;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :host([type='linear']) {
+      forced-color-adjust: none;
+    }
+    .linear .bar-inner,
+    .linear .stop-indicator,
+    .linear .dots {
+      background-color: CanvasText;
+    }
+    .linear .track-segment {
+      background-color: GrayText;
+    }
+  }
+
+  @keyframes m3-l1-head {
+    0% {
+      --_l1-head: -0.1;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    57.14%,
+    100% {
+      --_l1-head: 1.1;
+    }
+  }
+
+  @keyframes m3-l1-tail {
+    0%,
+    14.29% {
+      --_l1-tail: -0.1;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    71.43%,
+    100% {
+      --_l1-tail: 1.1;
+    }
+  }
+
+  @keyframes m3-l2-head {
+    0%,
+    37.14% {
+      --_l2-head: -0.1;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    85.71%,
+    100% {
+      --_l2-head: 1.1;
+    }
+  }
+
+  @keyframes m3-l2-tail {
+    0%,
+    51.43% {
+      --_l2-tail: -0.1;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    100% {
+      --_l2-tail: 1.1;
+    }
+  }
+
+  @keyframes m3-l1-head-right {
+    0% {
+      right: 110%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    57.14%,
+    100% {
+      right: -10%;
+    }
+  }
+
+  @keyframes m3-l1-head-left {
+    0% {
+      left: -10%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    57.14%,
+    100% {
+      left: 110%;
+    }
+  }
+
+  @keyframes m3-l1-tail-left {
+    0%,
+    14.29% {
+      left: -10%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    71.43%,
+    100% {
+      left: 110%;
+    }
+  }
+
+  @keyframes m3-l1-tail-right {
+    0%,
+    14.29% {
+      right: 110%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    71.43%,
+    100% {
+      right: -10%;
+    }
+  }
+
+  @keyframes m3-l2-head-right {
+    0%,
+    37.14% {
+      right: 110%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    85.71%,
+    100% {
+      right: -10%;
+    }
+  }
+
+  @keyframes m3-l2-head-left {
+    0%,
+    37.14% {
+      left: -10%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    85.71%,
+    100% {
+      left: 110%;
+    }
+  }
+
+  @keyframes m3-l2-tail-left {
+    0%,
+    51.43% {
+      left: -10%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    100% {
+      left: 110%;
+    }
+  }
+
+  @keyframes m3-l2-tail-right {
+    0%,
+    51.43% {
+      right: 110%;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    100% {
+      right: -10%;
+    }
+  }
+
+  @keyframes m3-l1-tail-cqi {
+    0%,
+    14.29% {
+      left: 10cqi;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    71.43%,
+    100% {
+      left: -110cqi;
+    }
+  }
+
+  @keyframes m3-l2-tail-cqi {
+    0%,
+    51.43% {
+      left: 10cqi;
+      animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+    }
+    100% {
+      left: -110cqi;
+    }
+  }
+
+  @keyframes linear-buffering {
+    0% {
+      transform: translateY(-50%) translateX(10px);
+    }
+    100% {
+      transform: translateY(-50%) translateX(0px);
+    }
+  }
+
+  @keyframes wavy-linear-move {
+    from {
+      transform: translate3d(0px, 0px, 0px);
+    }
+    to {
+      transform: translate3d(var(--_wavelength, 40px), 0px, 0px);
+    }
+  }
+
+  @keyframes linear-four-color {
+    0%,
+    15% {
+      background-color: var(--_four-color-one);
+    }
+    25%,
+    40% {
+      background-color: var(--_four-color-two);
+    }
+    50%,
+    65% {
+      background-color: var(--_four-color-three);
+    }
+    75%,
+    90% {
+      background-color: var(--_four-color-four);
+    }
+    100% {
+      background-color: var(--_four-color-one);
+    }
+  }
+`
 
 const TWO_PI = Math.PI * 2
 const CIRCULAR_INDETERMINATE_ARC_MS = 1333
-const CIRCULAR_INDETERMINATE_ROTATE_MS = 1568.2352941176
+const _reducedMotionMql =
+  typeof window !== 'undefined' ? (window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null) : null
+const DEFAULT_CIRCULAR_WAVE_DURATION_MS = 1500
+const CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS = 6000
+const CIRCULAR_WAVY_MIN_PROGRESS = 0.1
+const CIRCULAR_WAVY_MAX_PROGRESS = 0.87
+const CIRCULAR_WAVY_STEP_INTERVAL_MS = 1500
+const CIRCULAR_WAVY_STEP_DURATION_MS = 300
+
+// --- Module-Level Shared Wavy Ticker & Lazy Observers ---
+const _activeWavyProgress = new Set()
+const _observedVisibilityProgress = new Set()
+const _observedResizeProgress = new Set()
+let _sharedWavyRafId = 0
+let _sharedIo = null
+let _sharedRo = null
+
+function _tickWavyProgress(ts) {
+  _sharedWavyRafId = 0
+  const reduced = _reducedMotionMql
+    ? _reducedMotionMql.matches
+    : typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  for (const el of _activeWavyProgress) {
+    if (
+      !el._wavyAnimationActive ||
+      el._isOffscreen ||
+      el.isConnected === false ||
+      el.shape !== 'wavy' ||
+      el.type === 'linear'
+    ) {
+      _activeWavyProgress.delete(el)
+      el._wavyAnimationActive = false
+      el._wavyRafId = 0
+      continue
+    }
+    try {
+      el._stepWavyFrame(ts, reduced)
+    } catch (err) {
+      _activeWavyProgress.delete(el)
+      el._wavyAnimationActive = false
+      el._wavyRafId = 0
+      console.error(err)
+    }
+  }
+  if (_activeWavyProgress.size > 0 && !_sharedWavyRafId && typeof requestAnimationFrame !== 'undefined') {
+    _sharedWavyRafId = requestAnimationFrame(_tickWavyProgress)
+    for (const el of _activeWavyProgress) {
+      el._wavyRafId = _sharedWavyRafId
+    }
+  }
+}
+
+function _handleProgressIntersections(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (target && _observedVisibilityProgress.has(target)) {
+      target._onIntersection(entry.isIntersecting)
+    }
+  }
+}
+
+function _observeProgressVisibility(el) {
+  if (typeof IntersectionObserver === 'undefined' || _observedVisibilityProgress.has(el)) return
+  if (!_sharedIo) {
+    _sharedIo = new IntersectionObserver(_handleProgressIntersections, { rootMargin: '50px' })
+  }
+  _observedVisibilityProgress.add(el)
+  _sharedIo.observe(el)
+}
+
+function _unobserveProgressVisibility(el) {
+  if (!_observedVisibilityProgress.delete(el)) return
+  _sharedIo?.unobserve(el)
+  if (_observedVisibilityProgress.size === 0 && _sharedIo) {
+    _sharedIo.disconnect()
+    _sharedIo = null
+  }
+}
+
+function _handleProgressResizes(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (target && _observedResizeProgress.has(target) && target.type !== 'linear') {
+      target._syncCircularMetrics()
+    }
+  }
+}
+
+function _observeProgressResize(el) {
+  if (typeof ResizeObserver === 'undefined' || _observedResizeProgress.has(el)) return
+  if (!_sharedRo) {
+    _sharedRo = new ResizeObserver(_handleProgressResizes)
+  }
+  _observedResizeProgress.add(el)
+  _sharedRo.observe(el)
+}
+
+function _unobserveProgressResize(el) {
+  if (!_observedResizeProgress.delete(el)) return
+  _sharedRo?.unobserve(el)
+  if (_observedResizeProgress.size === 0 && _sharedRo) {
+    _sharedRo.disconnect()
+    _sharedRo = null
+  }
+}
 
 /**
  * Material Design 3 Progress Indicator (`<md-progress>`).
@@ -27,6 +927,7 @@ export class Progress extends LitElement {
     _strokeWidth: { state: true },
     _trackGap: { state: true },
     _waveAmplitude: { state: true },
+    _waveDurationMs: { state: true },
   }
 
   static styles = [circularStyles, linearStyles]
@@ -65,6 +966,7 @@ export class Progress extends LitElement {
     this._strokeWidth = 4
     this._trackGap = 4
     this._waveAmplitude = 1.6
+    this._waveDurationMs = DEFAULT_CIRCULAR_WAVE_DURATION_MS
 
     this._wavyAnimationActive = false
     this._wavyRafId = 0
@@ -73,7 +975,18 @@ export class Progress extends LitElement {
     this._wavyElapsedMs = 0
     this._wavyPathEl = null
     this._wavyTrackEl = null
-    this._resizeObserver = null
+    this._customTrackAnim = null
+    this._customTrackKey = ''
+    this._connected = false
+    this._listeningContentVisibility = false
+    this._cvSkipped = false
+    this._ioOffscreen = false
+    this._isOffscreen = false
+    this._onContentVisibilityChange = (e) => {
+      this._cvSkipped = Boolean(e.skipped)
+      this._isOffscreen = this._cvSkipped || this._ioOffscreen
+      this._updateWavyAnimationState()
+    }
   }
 
   get clampedFraction() {
@@ -91,17 +1004,21 @@ export class Progress extends LitElement {
   }
 
   connectedCallback() {
+    this._connected = true
     super.connectedCallback()
     this._setupResizeObserver()
+    this._syncVisibilityObserver()
     if (this.hasUpdated) {
       this._syncCircularMetrics()
       this._updateWavyAnimationState()
+      this._syncCustomCircularTrackAnimation()
     }
   }
 
   firstUpdated() {
     this._syncCircularMetrics()
     this._updateWavyAnimationState()
+    this._syncCustomCircularTrackAnimation()
   }
 
   updated(changedProperties) {
@@ -109,38 +1026,138 @@ export class Progress extends LitElement {
       this._wavyPathEl = null
       this._wavyTrackEl = null
       this._setupResizeObserver()
+      this._syncVisibilityObserver()
       this._syncCircularMetrics()
       this._updateWavyAnimationState()
     } else if (changedProperties.has('value') || changedProperties.has('max')) {
       this._updateWavyAnimationState()
     }
+    this._syncCustomCircularTrackAnimation()
   }
 
   disconnectedCallback() {
+    this._connected = false
     super.disconnectedCallback()
     this._stopWavyAnimation()
+    this._stopCustomCircularTrackAnimation()
     this._teardownResizeObserver()
+    this._teardownVisibilityObserver()
+  }
+
+  _onIntersection(isIntersecting) {
+    this._ioOffscreen = !isIntersecting
+    this._isOffscreen = this._cvSkipped || this._ioOffscreen
+    this._updateWavyAnimationState()
+  }
+
+  _needsVisibilityObserver() {
+    return this._connected && this.shape === 'wavy' && this.type !== 'linear'
+  }
+
+  _syncVisibilityObserver() {
+    if (this._needsVisibilityObserver()) {
+      this._setupVisibilityObserver()
+    } else {
+      this._teardownVisibilityObserver()
+    }
+  }
+
+  _setupVisibilityObserver() {
+    if (typeof document === 'undefined' || !this._needsVisibilityObserver()) return
+    if ('oncontentvisibilityautostatechange' in this && !this._listeningContentVisibility) {
+      this.addEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+      this._listeningContentVisibility = true
+    }
+    _observeProgressVisibility(this)
+  }
+
+  _teardownVisibilityObserver() {
+    if (this._listeningContentVisibility) {
+      this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+      this._listeningContentVisibility = false
+    }
+    _unobserveProgressVisibility(this)
+    this._cvSkipped = false
+    this._ioOffscreen = false
+    this._isOffscreen = false
+  }
+
+  _stopCustomCircularTrackAnimation() {
+    if (this._customTrackAnim) {
+      this._customTrackAnim.cancel()
+      this._customTrackAnim = null
+      this._customTrackKey = ''
+    }
+  }
+
+  _syncCustomCircularTrackAnimation() {
+    const isFlatCircularIndeterminate = this.type !== 'linear' && this.shape !== 'wavy' && this.indeterminate
+    if (!isFlatCircularIndeterminate || this._prefersReducedMotion()) {
+      this._stopCustomCircularTrackAnimation()
+      return
+    }
+    const { stroke, gap, circumference } = this._getCircularGeometry()
+    const clearance = gap > 0 ? gap + stroke : 0
+    const gapDeg = Math.min(80, (clearance / circumference) * 360)
+    const trackMax = Math.max(0, 360 - 20 - 2 * gapDeg)
+    // Default 48px geometry already matches static literal CSS @keyframes (289.07)
+    if (Math.abs(trackMax - 289.07) < 0.2) {
+      this._stopCustomCircularTrackAnimation()
+      return
+    }
+    const trackEl = this.renderRoot?.querySelector('.circular .track')
+    if (!trackEl || typeof trackEl.animate !== 'function') {
+      return
+    }
+    const trackMin = Math.max(0, 360 - 260 - 2 * gapDeg)
+    const key = `${trackMax.toFixed(2)}:${gapDeg.toFixed(2)}`
+    if (this._customTrackAnim && this._customTrackKey === key) {
+      return
+    }
+    this._stopCustomCircularTrackAnimation()
+    const anim = trackEl.animate(
+      [
+        {
+          strokeDasharray: `${trackMax.toFixed(2)} ${(360 - trackMax).toFixed(2)}`,
+          strokeDashoffset: `${-(20 + gapDeg).toFixed(2)}`,
+          easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+        },
+        {
+          strokeDasharray: `${trackMin.toFixed(2)} ${(360 - trackMin).toFixed(2)}`,
+          strokeDashoffset: `${-(50 + 260 + gapDeg).toFixed(2)}`,
+          easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+        },
+        {
+          strokeDasharray: `${trackMax.toFixed(2)} ${(360 - trackMax).toFixed(2)}`,
+          strokeDashoffset: `${-(360 + 20 + gapDeg).toFixed(2)}`,
+        },
+      ],
+      {
+        duration: CIRCULAR_INDETERMINATE_ARC_MS,
+        iterations: Infinity,
+        easing: 'linear',
+      },
+    )
+    const activeEl = this.renderRoot?.querySelector('.circular .active-track')
+    const activeAnims = activeEl?.getAnimations?.()
+    const activeAnim = activeAnims?.find((a) => a.animationName === 'circular-indeterminate-active') ?? activeAnims?.[0]
+    if (activeAnim && activeAnim.startTime !== null) {
+      anim.startTime = activeAnim.startTime
+    }
+    this._customTrackAnim = anim
+    this._customTrackKey = key
   }
 
   _setupResizeObserver() {
-    if (this.type === 'linear') {
+    if (!this._connected || this.type === 'linear') {
       this._teardownResizeObserver()
       return
     }
-    if (this._resizeObserver || typeof ResizeObserver === 'undefined') {
-      return
-    }
-    this._resizeObserver = new ResizeObserver(() => {
-      this._syncCircularMetrics()
-    })
-    this._resizeObserver.observe(this)
+    _observeProgressResize(this)
   }
 
   _teardownResizeObserver() {
-    if (this._resizeObserver) {
-      this._resizeObserver.disconnect()
-      this._resizeObserver = null
-    }
+    _unobserveProgressResize(this)
   }
 
   _syncCircularMetrics() {
@@ -183,10 +1200,21 @@ export class Progress extends LitElement {
       cs.getPropertyValue('--md-progress-wave-amplitude').trim()
     const waveAmplitude = explicitAmp ? Math.max(0, parsePx(explicitAmp, 1.6)) : 1.6 * (boxSize / 48)
 
+    const explicitWaveDuration =
+      cs.getPropertyValue('--md-circular-progress-wave-duration').trim() ||
+      cs.getPropertyValue('--md-progress-wave-duration').trim()
+    const waveDurationMs = explicitWaveDuration
+      ? parseTimeMs(explicitWaveDuration, DEFAULT_CIRCULAR_WAVE_DURATION_MS)
+      : DEFAULT_CIRCULAR_WAVE_DURATION_MS
+
     if (Math.abs(this._boxSize - boxSize) > 0.05) this._boxSize = boxSize
     if (Math.abs(this._strokeWidth - strokeWidth) > 0.05) this._strokeWidth = strokeWidth
     if (Math.abs(this._trackGap - trackGap) > 0.05) this._trackGap = trackGap
     if (Math.abs(this._waveAmplitude - waveAmplitude) > 0.05) this._waveAmplitude = waveAmplitude
+    if (Math.abs(this._waveDurationMs - waveDurationMs) > 0.5) {
+      this._waveDurationMs = waveDurationMs
+      this._updateWavyAnimationState()
+    }
   }
 
   _getCircularGeometry() {
@@ -214,43 +1242,64 @@ export class Progress extends LitElement {
   }
 
   _prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (_reducedMotionMql) {
+      return _reducedMotionMql.matches
+    }
+    return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   }
 
   _updateWavyAnimationState() {
+    if (this._isOffscreen) {
+      this._stopWavyAnimation()
+      return
+    }
     if (this.shape === 'wavy' && this.type !== 'linear' && (this.indeterminate || this.clampedFraction > 0)) {
-      this._startWavyAnimation()
+      if (this.indeterminate || this._waveDurationMs > 0) {
+        this._startWavyAnimation()
+      } else {
+        this._stopWavyAnimation()
+        this._wavyPhase = 0
+        this._renderWavyCircularFrame(this._prefersReducedMotion())
+      }
     } else {
       this._stopWavyAnimation()
     }
   }
 
+  _stepWavyFrame(ts, reduced = this._prefersReducedMotion()) {
+    if (!this._wavyAnimationActive) return
+    if (this._wavyLastTs === 0) this._wavyLastTs = ts
+    const rawDt = Math.min((ts - this._wavyLastTs) / 1000, 0.1)
+    this._wavyLastTs = ts
+
+    const dtSec = Math.max(0, rawDt)
+    const effectiveWaveDurationMs =
+      this._waveDurationMs <= 0 ? 0 : reduced ? Math.max(6000, this._waveDurationMs) : this._waveDurationMs
+
+    if (effectiveWaveDurationMs > 0) {
+      this._wavyPhase = (this._wavyPhase + ((dtSec * 1000) / effectiveWaveDurationMs) * TWO_PI) % TWO_PI
+    }
+    this._wavyElapsedMs = (this._wavyElapsedMs + dtSec * 1000) % CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS
+
+    this._renderWavyCircularFrame(reduced)
+  }
+
   _startWavyAnimation() {
-    if (this._wavyAnimationActive || typeof requestAnimationFrame === 'undefined') {
+    if (
+      this._wavyAnimationActive ||
+      this._isOffscreen ||
+      this.isConnected === false ||
+      typeof requestAnimationFrame === 'undefined'
+    ) {
       return
     }
     this._wavyAnimationActive = true
     this._wavyLastTs = 0
-
-    const loop = (ts) => {
-      if (!this._wavyAnimationActive) return
-      if (this._wavyLastTs === 0) this._wavyLastTs = ts
-      const rawDt = Math.min((ts - this._wavyLastTs) / 1000, 0.1)
-      this._wavyLastTs = ts
-
-      const reduced = this._prefersReducedMotion()
-      const speedFactor = reduced ? 0.2 : 1
-      const dt = Math.max(0, rawDt) * speedFactor
-
-      // Advance wave phase at ~1 wave cycle per second
-      this._wavyPhase += dt * TWO_PI
-      this._wavyElapsedMs += dt * 1000
-
-      this._renderWavyCircularFrame(reduced)
-      this._wavyRafId = requestAnimationFrame(loop)
+    _activeWavyProgress.add(this)
+    if (!_sharedWavyRafId) {
+      _sharedWavyRafId = requestAnimationFrame(_tickWavyProgress)
     }
-
-    this._wavyRafId = requestAnimationFrame(loop)
+    this._wavyRafId = _sharedWavyRafId
   }
 
   _renderWavyCircularFrame(reduced = false) {
@@ -271,27 +1320,7 @@ export class Progress extends LitElement {
     let sweepAngle = 0
 
     if (this.indeterminate) {
-      const rotAngle =
-        ((this._wavyElapsedMs % CIRCULAR_INDETERMINATE_ROTATE_MS) / CIRCULAR_INDETERMINATE_ROTATE_MS) * TWO_PI
-      if (reduced) {
-        startAngle = rotAngle
-        sweepAngle = Math.PI * 0.5
-      } else {
-        const cycleT = (this._wavyElapsedMs % CIRCULAR_INDETERMINATE_ARC_MS) / CIRCULAR_INDETERMINATE_ARC_MS
-        let arcDeg
-        let offsetDeg
-        if (cycleT < 0.5) {
-          const u = easeStandard(cycleT * 2)
-          arcDeg = 20 + 240 * u
-          offsetDeg = 50 * u
-        } else {
-          const u = easeStandard((cycleT - 0.5) * 2)
-          arcDeg = 260 - 240 * u
-          offsetDeg = 50 + 310 * u
-        }
-        startAngle = rotAngle + (offsetDeg * Math.PI) / 180
-        sweepAngle = (arcDeg * Math.PI) / 180
-      }
+      ;({ startAngle, sweepAngle } = getCircularWavyIndeterminateState(this._wavyElapsedMs, reduced))
     } else {
       sweepAngle = this.clampedFraction * TWO_PI
     }
@@ -325,10 +1354,14 @@ export class Progress extends LitElement {
   }
 
   _stopWavyAnimation() {
+    _activeWavyProgress.delete(this)
     this._wavyAnimationActive = false
-    if (this._wavyRafId && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(this._wavyRafId)
-      this._wavyRafId = 0
+    this._wavyRafId = 0
+    if (_activeWavyProgress.size === 0 && _sharedWavyRafId) {
+      if (typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(_sharedWavyRafId)
+      }
+      _sharedWavyRafId = 0
     }
   }
 
@@ -515,9 +1548,11 @@ export class Progress extends LitElement {
     return html`
       <div class="dots" ?hidden=${hideDots} style=${styleMap(dotsStyles)}></div>
       <div class="track-segment inactive-track" style=${styleMap(inactiveTrackStyles)}></div>
-      <div class="track-segment indeterminate-track track-0"></div>
-      <div class="track-segment indeterminate-track track-1"></div>
-      <div class="track-segment indeterminate-track track-2"></div>
+      <div class="indeterminate-tracks">
+        <div class="track-segment indeterminate-track track-0"></div>
+        <div class="track-segment indeterminate-track track-1"></div>
+        <div class="track-segment indeterminate-track track-2"></div>
+      </div>
       <div class="stop-indicator" ?hidden=${hideStop}></div>
       <div class="bar primary-bar" style=${styleMap(primaryBarStyles)}>
         <div class="bar-inner"></div>
@@ -543,21 +1578,82 @@ function parsePx(value, fallback = 0) {
   return Number.isFinite(n) ? n : fallback
 }
 
-// Fast-out, slow-in M3 standard easing approximation: cubic-bezier(0.4, 0, 0.2, 1)
-function easeStandard(x) {
+export function parseTimeMs(value, fallbackMs = DEFAULT_CIRCULAR_WAVE_DURATION_MS) {
+  if (value === null || value === undefined) return fallbackMs
+  const trimmed = String(value).trim().toLowerCase()
+  if (!trimmed) return fallbackMs
+  if (trimmed.endsWith('ms')) {
+    const n = parseFloat(trimmed)
+    return Number.isFinite(n) && n >= 0 ? n : fallbackMs
+  }
+  if (trimmed.endsWith('s')) {
+    const n = parseFloat(trimmed)
+    return Number.isFinite(n) && n >= 0 ? n * 1000 : fallbackMs
+  }
+  const n = parseFloat(trimmed)
+  return Number.isFinite(n) && n >= 0 ? n : fallbackMs
+}
+
+function solveCubicBezier(x1, y1, x2, y2, x) {
   if (x <= 0) return 0
   if (x >= 1) return 1
-  // Solve x(t) for cubic-bezier(0.4, 0, 0.2, 1) via 5 Newton-Raphson iterations
+  let lo = 0
+  let hi = 1
   let t = x
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const u = 1 - t
-    const bx = 3 * u * u * t * 0.4 + 3 * u * t * t * 0.2 + t * t * t - x
-    const dbx = 3 * u * u * 0.4 + 6 * u * t * (0.2 - 0.4) + 3 * t * t * (1 - 0.2)
-    if (Math.abs(dbx) < 1e-6) break
-    t = Math.max(0, Math.min(1, t - bx / dbx))
+    const bx = 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t - x
+    if (Math.abs(bx) < 1e-6) break
+    if (bx < 0) lo = t
+    else hi = t
+    const dbx = 3 * u * u * x1 + 6 * u * t * (x2 - x1) + 3 * t * t * (1 - x2)
+    const nextT = Math.abs(dbx) > 1e-6 ? t - bx / dbx : (lo + hi) * 0.5
+    t = nextT > lo && nextT < hi ? nextT : (lo + hi) * 0.5
   }
   const u = 1 - t
-  return 3 * u * t * t + t * t * t
+  return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t
+}
+
+/**
+ * Computes M3 Expressive circular wavy indeterminate arc startAngle and sweepAngle
+ * over the 6000ms cycle (3000ms expand 10% -> 87%, 3000ms contract 87% -> 10%,
+ * 1080deg linear rotation + four 90deg stepped bursts).
+ */
+export function getCircularWavyIndeterminateState(elapsedMs, reduced = false) {
+  const cycleMs =
+    ((elapsedMs % CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS) + CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS) %
+    CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS
+
+  if (reduced) {
+    return {
+      startAngle: (cycleMs / CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS) * TWO_PI,
+      sweepAngle: Math.PI * 0.5,
+    }
+  }
+
+  const halfCycleMs = CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS / 2
+  let sweepFraction
+  if (cycleMs < halfCycleMs) {
+    const u = solveCubicBezier(0.2, 0, 0, 1, cycleMs / halfCycleMs)
+    sweepFraction = CIRCULAR_WAVY_MIN_PROGRESS + (CIRCULAR_WAVY_MAX_PROGRESS - CIRCULAR_WAVY_MIN_PROGRESS) * u
+  } else {
+    const u = solveCubicBezier(0.2, 0, 0, 1, (cycleMs - halfCycleMs) / halfCycleMs)
+    sweepFraction = CIRCULAR_WAVY_MAX_PROGRESS - (CIRCULAR_WAVY_MAX_PROGRESS - CIRCULAR_WAVY_MIN_PROGRESS) * u
+  }
+
+  const globalDeg = 1080 * (cycleMs / CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS)
+  const stepIndex = Math.min(3, Math.floor(cycleMs / CIRCULAR_WAVY_STEP_INTERVAL_MS))
+  const stepLocalMs = cycleMs - stepIndex * CIRCULAR_WAVY_STEP_INTERVAL_MS
+  const stepProgress =
+    stepLocalMs < CIRCULAR_WAVY_STEP_DURATION_MS
+      ? solveCubicBezier(0.05, 0.7, 0.1, 1, stepLocalMs / CIRCULAR_WAVY_STEP_DURATION_MS)
+      : 1
+  const additionalDeg = (stepIndex + stepProgress) * 90
+
+  return {
+    startAngle: (((globalDeg + additionalDeg) % 360) * Math.PI) / 180,
+    sweepAngle: sweepFraction * TWO_PI,
+  }
 }
 
 export function getWavyCirclePath(cx, cy, r, amplitude, frequency, phase, startAngle = 0, sweepAngle = TWO_PI) {
@@ -575,8 +1671,9 @@ export function getWavyCirclePath(cx, cy, r, amplitude, frequency, phase, startA
 
   for (let i = 0; i < count; i++) {
     const frac = i / steps
-    const theta = startAngle + frac * clampedSweep
-    const perturbedRadius = r + effectiveAmp * Math.sin(frequency * theta - phase)
+    const localTheta = frac * clampedSweep
+    const theta = startAngle + localTheta
+    const perturbedRadius = r + effectiveAmp * Math.sin(frequency * localTheta - phase)
     const x = cx + perturbedRadius * Math.cos(theta)
     const y = cy + perturbedRadius * Math.sin(theta)
     points.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`)

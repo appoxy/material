@@ -1,5 +1,4 @@
 import { html, LitElement, nothing, render, css } from 'lit'
-import { queryAssignedElements, queryAssignedNodes } from '../../utils/query.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { EASING } from '../motion/animation.js'
 /**
@@ -326,7 +325,7 @@ export class Field extends LitElement {
 ], Field.prototype, "slottedAriaDescribedBy", void 0);
 */
   get slottedAriaDescribedBy() {
-    return queryAssignedElements(this, { slot: 'aria-describedby' })
+    return this.renderRoot?.querySelector('slot[name="aria-describedby"]')?.assignedElements() ?? []
   }
 
   get floatingLabelEl() {

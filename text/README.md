@@ -2,6 +2,16 @@
 
 ## Text Field (`md-text-field`)
 
+## Import
+
+```js
+import 'material/text/text-field.js'
+import 'material/text/scroll-field.js'
+import 'material/text/scroll-field-group.js'
+```
+
+## Usage
+
 ```html
 <md-text-field label="Name" color="outlined"></md-text-field>
 
@@ -40,6 +50,8 @@ Material 3 Expressive **Scroll Fields** provide compact inline vertical wheel/dr
 
 ```js
 import 'material/text/scroll-field.js'
+// Optional standalone group import (also registered by scroll-field.js):
+import 'material/text/scroll-field-group.js'
 ```
 
 ### Usage

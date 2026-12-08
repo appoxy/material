@@ -11,7 +11,66 @@ import {
 } from '../labs/behaviors/constraint-validation.js'
 import { internals, mixinElementInternals } from '../labs/behaviors/element-internals.js'
 import { getFormState, getFormValue, mixinFormAssociated } from '../labs/behaviors/form-associated.js'
-import { RadioValidator } from '../labs/behaviors/validators/radio-validator.js'
+import { Validator } from '../labs/behaviors/validators/validator.js'
+
+/**
+ * A validator that provides constraint validation that emulates
+ * `<input type="radio">` validation.
+ */
+export class RadioValidator extends Validator {
+    computeValidity(states) {
+        if (!this.radioElement) {
+            // Lazily create the radio element
+            this.radioElement = document.createElement('input');
+            this.radioElement.type = 'radio';
+            // A name is required for validation to run
+            this.radioElement.name = 'group';
+        }
+        let isRequired = false;
+        let isChecked = false;
+        for (const { checked, required } of states) {
+            if (required) {
+                isRequired = true;
+            }
+            if (checked) {
+                isChecked = true;
+            }
+        }
+        // Firefox v119 doesn't compute grouped radio validation correctly while
+        // they are detached from the DOM, which is why we don't render multiple
+        // virtual <input>s. Instead, we can check the required/checked states and
+        // grab the i18n'd validation message if the value is missing.
+        this.radioElement.checked = isChecked;
+        this.radioElement.required = isRequired;
+        return {
+            validity: {
+                valueMissing: isRequired && !isChecked,
+            },
+            validationMessage: this.radioElement.validationMessage,
+        };
+    }
+    equals(prevGroup, nextGroup) {
+        if (prevGroup.length !== nextGroup.length) {
+            return false;
+        }
+        for (let i = 0; i < prevGroup.length; i++) {
+            const prev = prevGroup[i];
+            const next = nextGroup[i];
+            if (prev.checked !== next.checked || prev.required !== next.required) {
+                return false;
+            }
+        }
+        return true;
+    }
+    copy(states) {
+        // Cast as unknown since typescript does not have enough information to
+        // infer that the array always has at least one element.
+        return states.map(({ checked, required }) => ({
+            checked,
+            required,
+        }));
+    }
+}
 const CHECKED = Symbol('checked')
 let maskId = 0
 // Separate variable needed for closure.
@@ -186,13 +245,15 @@ export class SingleSelectionController {
    * Updates the `tabindex` of the host and its siblings.
    */
   updateTabIndices() {
+    const isDisabled = (el) => Boolean(el.disabled || el.hasAttribute?.('disabled'))
     // There are three tabindex states for a group of elements:
-    // 1. If any are checked, that element is focusable.
+    // 1. If any enabled radio is checked, that element is focusable.
     const siblings = this.controls
-    const checkedSibling = siblings.find((sibling) => sibling.checked)
-    // 2. If an element is focused, the others are no longer focusable.
-    if (checkedSibling || this.focused) {
-      const focusable = checkedSibling || this.host
+    const checkedSibling = siblings.find((sibling) => sibling.checked && !isDisabled(sibling))
+    const focusedSibling = this.focused && !isDisabled(this.host) ? this.host : null
+    // 2. If an enabled element is focused, the others are no longer focusable.
+    if (checkedSibling || focusedSibling) {
+      const focusable = checkedSibling || focusedSibling
       focusable.tabIndex = 0
       for (const sibling of siblings) {
         if (sibling !== focusable) {
@@ -201,9 +262,9 @@ export class SingleSelectionController {
       }
       return
     }
-    // 3. If none are checked or focused, all are focusable.
+    // 3. If none are checked or focused, all enabled radios are focusable.
     for (const sibling of siblings) {
-      sibling.tabIndex = 0
+      sibling.tabIndex = isDisabled(sibling) ? -1 : 0
     }
   }
 }
@@ -260,6 +321,12 @@ export class Radio extends radioBaseClass {
       this.addEventListener('keydown', this.handleKeydown.bind(this))
     }
   }
+  attributeChangedCallback(name, old, value) {
+    super.attributeChangedCallback(name, old, value)
+    if (name === 'disabled') {
+      this.selectionController?.updateTabIndices()
+    }
+  }
   render() {
     const classes = { checked: this.checked }
     return html`
@@ -274,19 +341,16 @@ export class Radio extends radioBaseClass {
           <circle class="outer circle" cx="10" cy="10" r="10" mask="url(#${this.maskId})" />
           <circle class="inner circle" cx="10" cy="10" r="5" />
         </svg>
-
-        <input
-          id="input"
-          type="radio"
-          tabindex="-1"
-          .checked=${this.checked}
-          .value=${this.value}
-          ?disabled=${this.disabled} />
       </div>
     `
   }
-  updated() {
+  updated(changed) {
+    super.updated?.(changed)
     this[internals].ariaChecked = String(this.checked)
+    this[internals].ariaDisabled = String(this.disabled)
+    if (changed?.has?.('disabled')) {
+      this.selectionController.updateTabIndices()
+    }
   }
   async handleClick(event) {
     if (this.disabled) {
@@ -336,6 +400,9 @@ export class Radio extends radioBaseClass {
       }
       return this.selectionController.controls
     })
+  }
+  get container() {
+    return this.renderRoot?.querySelector('.container')
   }
   [getValidityAnchor]() {
     return this.container
@@ -387,15 +454,13 @@ export class Radio extends radioBaseClass {
           );
           --md-ripple-pressed-opacity: var(--md-radio-selected-pressed-state-layer-opacity, 0.12);
         }
-        input {
-          appearance: none;
+        .container::after {
+          content: '';
           height: 48px;
-          margin: 0;
           position: absolute;
           width: 48px;
-          cursor: inherit;
         }
-        :host([touch-target='none']) input {
+        :host([touch-target='none']) .container::after {
           width: 100%;
           height: 100%;
         }

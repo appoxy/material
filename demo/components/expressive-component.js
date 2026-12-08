@@ -6,6 +6,7 @@ import '../../buttons/button-group.js'
 import '../../buttons/icon-button.js'
 import '../../buttons/split-button.js'
 import '../../buttons/fab.js'
+import '../../buttons/fab-menu.js'
 import '../../card/card.js'
 import '../../chips/chip-set.js'
 import '../../chips/chip.js'
@@ -31,12 +32,14 @@ import { snack } from '../../snackbar/snackbar.js'
 import { styles as sharedStyles } from './styles.js'
 import { styles as typography } from '../../typography/md-typescale-styles.js'
 import { expressiveScrollFieldStyles, renderScrollFieldsSection } from './expressive-scroll-field.js'
+import { expressiveFabMenuStyles, renderFabMenuSection } from './expressive-fab-menu.js'
 
 class ExpressiveComponent extends LitElement {
   static styles = [
     sharedStyles,
     typography,
     expressiveScrollFieldStyles,
+    expressiveFabMenuStyles,
     css`
       :host {
         display: block;
@@ -115,6 +118,38 @@ class ExpressiveComponent extends LitElement {
         width: 100%;
         max-width: 100%;
       }
+      .control-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .control-label {
+        font-size: 0.9rem;
+        color: var(--md-sys-color-on-surface);
+        cursor: pointer;
+        user-select: none;
+      }
+      .slider-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: 100%;
+      }
+      .slider-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 4px;
+      }
+      .slider-label {
+        font-size: 0.9rem;
+        font-weight: 500;
+        color: var(--md-sys-color-on-surface);
+      }
+      .slider-value {
+        font-size: 0.8rem;
+        color: var(--md-sys-color-on-surface-variant);
+      }
     `,
   ]
 
@@ -127,6 +162,10 @@ class ExpressiveComponent extends LitElement {
     alarmHour: { type: String },
     alarmMinute: { type: String },
     alarmPeriod: { type: String },
+    volumeValue: { type: Number },
+    brightnessValue: { type: Number },
+    priceStart: { type: Number },
+    priceEnd: { type: Number },
   }
 
   constructor() {
@@ -139,6 +178,10 @@ class ExpressiveComponent extends LitElement {
     this.alarmHour = '7'
     this.alarmMinute = '30'
     this.alarmPeriod = 'AM'
+    this.volumeValue = 50
+    this.brightnessValue = 20
+    this.priceStart = 25
+    this.priceEnd = 75
   }
 
   render() {
@@ -230,7 +273,7 @@ class ExpressiveComponent extends LitElement {
           </div>
         </section>
 
-        ${renderScrollFieldsSection(this)}
+        ${renderScrollFieldsSection(this)} ${renderFabMenuSection()}
 
         <!-- 3. Buttons & Actions Section -->
         <section class="demo-section">
@@ -467,20 +510,45 @@ class ExpressiveComponent extends LitElement {
                 label="What's on your mind?"
                 rows="3"
                 value=""></md-text-field>
-              <md-select label="Choose your fruit (Outlined)" required @change=${this.selected}>
+              <md-select
+                id="fruit-outlined"
+                label="Choose your fruit (Outlined)"
+                supporting-text="Select a preferred fruit for delivery"
+                required
+                @change=${this.selected}>
                 <md-select-option selected value="apple">
                   <div slot="headline">Apple</div>
                 </md-select-option>
+                <md-select-option value="banana">
+                  <div slot="headline">Banana</div>
+                </md-select-option>
                 <md-select-option value="orange">
                   <div slot="headline">Orange</div>
+                </md-select-option>
+                <md-select-option value="mango">
+                  <div slot="headline">Mango</div>
                 </md-select-option>
               </md-select>
-              <md-select label="Choose your fruit (Filled)" color="filled" required @change=${this.selected}>
-                <md-select-option selected value="apple">
+              <md-select
+                id="fruit-filled"
+                label="Choose your fruit (Filled)"
+                color="filled"
+                required
+                error
+                error-text="Please select a fruit before saving"
+                @change=${this.selected}>
+                <md-select-option selected value=""></md-select-option>
+                <md-select-option value="apple">
                   <div slot="headline">Apple</div>
+                </md-select-option>
+                <md-select-option value="banana">
+                  <div slot="headline">Banana</div>
                 </md-select-option>
                 <md-select-option value="orange">
                   <div slot="headline">Orange</div>
+                </md-select-option>
+                <md-select-option value="mango">
+                  <div slot="headline">Mango</div>
                 </md-select-option>
               </md-select>
               <div>
@@ -503,56 +571,100 @@ class ExpressiveComponent extends LitElement {
 
           <h3 class="sub-section-title">Switches, Checkboxes & Radio Buttons</h3>
           <div class="flexw g24 aic">
-            <div class="flex aic g12">
+            <div class="control-item">
               <md-switch
+                id="notifications-switch"
                 selected
                 icons
                 value="switch1"
                 @change=${(e) => console.log('Switch changed', e.target.selected, e.target.value)}></md-switch>
+              <label class="control-label" for="notifications-switch">Notifications</label>
+            </div>
+            <div class="control-item">
               <md-switch
+                id="dark-theme-switch"
                 value="switch2"
                 @change=${(e) => console.log('Switch changed', e.target.selected, e.target.value)}></md-switch>
+              <label class="control-label" for="dark-theme-switch">Dark theme</label>
             </div>
-            <div class="flex aic g12">
-              <md-checkbox checked></md-checkbox>
-              <md-checkbox></md-checkbox>
-              <md-checkbox indeterminate></md-checkbox>
+            <div class="control-item">
+              <md-checkbox id="email-updates-checkbox" checked></md-checkbox>
+              <label class="control-label" for="email-updates-checkbox">Email updates</label>
             </div>
-            <div class="flex g12 aic">
-              <div class="flex g8 aic">
+            <div class="control-item">
+              <md-checkbox id="sms-alerts-checkbox"></md-checkbox>
+              <label class="control-label" for="sms-alerts-checkbox">SMS alerts</label>
+            </div>
+            <div class="control-item">
+              <md-checkbox id="select-all-checkbox" indeterminate></md-checkbox>
+              <label class="control-label" for="select-all-checkbox">Select all</label>
+            </div>
+            <div class="flex g16 aic" role="radiogroup" aria-label="Pet preference">
+              <div class="control-item">
                 <md-radio id="cats-radio" name="animals" value="cats" checked></md-radio>
-                <label for="cats-radio">Cats</label>
+                <label class="control-label" for="cats-radio">Cats</label>
               </div>
-              <div class="flex g8 aic">
+              <div class="control-item">
                 <md-radio id="dogs-radio" name="animals" value="dogs"></md-radio>
-                <label for="dogs-radio">Dogs</label>
+                <label class="control-label" for="dogs-radio">Dogs</label>
               </div>
             </div>
           </div>
 
           <h3 class="sub-section-title">Sliders</h3>
-          <div class="flexw g16" style="max-width: 600px;">
-            <md-slider
-              @change=${(e) => console.log('Slider changed', e.target.value)}
-              labeled
-              value="50"
-              style="width: 100%"></md-slider>
-            <md-slider
-              @change=${(e) => console.log('Slider changed', e.target.value)}
-              min="0"
-              max="50"
-              step="10"
-              ticks
-              labeled
-              value="20"
-              style="width: 100%"></md-slider>
-            <md-slider
-              @change=${(e) => console.log('Slider changed', e.target.valueStart, e.target.valueEnd)}
-              range
-              labeled
-              value-start="25"
-              value-end="75"
-              style="width: 100%"></md-slider>
+          <div class="flex col g16" style="max-width: 600px;">
+            <div class="slider-group">
+              <div class="slider-header">
+                <label class="slider-label" for="volume-slider">Volume</label>
+                <span class="slider-value">${this.volumeValue}</span>
+              </div>
+              <md-slider
+                id="volume-slider"
+                @input=${(e) => {
+                  this.volumeValue = e.target.value
+                }}
+                @change=${(e) => console.log('Slider changed', e.target.value)}
+                labeled
+                value="50"
+                style="width: 100%"></md-slider>
+            </div>
+            <div class="slider-group">
+              <div class="slider-header">
+                <label class="slider-label" for="brightness-slider">Brightness</label>
+                <span class="slider-value">${this.brightnessValue}</span>
+              </div>
+              <md-slider
+                id="brightness-slider"
+                @input=${(e) => {
+                  this.brightnessValue = e.target.value
+                }}
+                @change=${(e) => console.log('Slider changed', e.target.value)}
+                min="0"
+                max="100"
+                step="20"
+                ticks
+                labeled
+                value="20"
+                style="width: 100%"></md-slider>
+            </div>
+            <div class="slider-group">
+              <div class="slider-header">
+                <label class="slider-label" for="price-range-slider">Price range</label>
+                <span class="slider-value">$${this.priceStart} – $${this.priceEnd}</span>
+              </div>
+              <md-slider
+                id="price-range-slider"
+                @input=${(e) => {
+                  this.priceStart = e.target.valueStart
+                  this.priceEnd = e.target.valueEnd
+                }}
+                @change=${(e) => console.log('Slider changed', e.target.valueStart, e.target.valueEnd)}
+                range
+                labeled
+                value-start="25"
+                value-end="75"
+                style="width: 100%"></md-slider>
+            </div>
           </div>
         </section>
 
@@ -781,6 +893,9 @@ class ExpressiveComponent extends LitElement {
   }
 
   selected(e) {
+    if (e.target.value) {
+      e.target.error = false
+    }
     console.log('SELECTED!', e.target, e.target.value)
   }
 
