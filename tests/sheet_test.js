@@ -895,4 +895,143 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
       env.restore()
     }
   })
+
+  it('yields Escape and Tab to an open top-layer md-dialog or modal dialog above a modal sheet', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const dialogBtn = makeMockElement('button')
+      const modalDialog = makeMockElement('md-dialog', { attrs: { open: '' }, children: [dialogBtn] })
+      modalDialog.open = true
+
+      const { sheetEl } = createSheetInstance()
+      for (const node of [sheetEl, modalDialog]) {
+        node.parentNode = env.body
+        node.parentElement = env.body
+        env.body.children.push(node)
+      }
+
+      await sheetEl.show()
+      assert.equal(sheetEl.open, true)
+
+      dialogBtn.focus()
+      const tabEv = env.win.dispatchKeydown({
+        key: 'Tab',
+        composedPath: () => [dialogBtn, modalDialog, env.body],
+      })
+      assert.equal(tabEv.defaultPrevented, false, 'sheet must not hijack Tab inside an open md-dialog')
+      assert.equal(env.doc.activeElement, dialogBtn)
+
+      const escEv = env.win.dispatchKeydown({
+        key: 'Escape',
+        composedPath: () => [dialogBtn, modalDialog, env.body],
+      })
+      assert.equal(escEv.defaultPrevented, false, 'sheet must not intercept Escape for an open md-dialog')
+      assert.equal(sheetEl.open, true, 'sheet stays open when Escape targets the overlying md-dialog')
+
+      await sheetEl.close('done')
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('ignores bubbled pointerdown on .drag-handle-bar for custom slotted drag-handle content via composedPath()', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const { sheetEl, dragHandleBtn } = createSheetInstance()
+      dragHandleBtn.classList = { contains: (c) => c === 'drag-handle-container' }
+      const dragHandleBar = makeMockElement('div')
+      dragHandleBar.classList = { contains: (c) => c === 'drag-handle-bar' }
+      const slottedHandleIcon = makeMockElement('span')
+      slottedHandleIcon.closest = () => null
+
+      let barCaptureCalls = 0
+      dragHandleBar.setPointerCapture = () => {
+        barCaptureCalls++
+      }
+
+      sheetEl.parentNode = env.body
+      sheetEl.parentElement = env.body
+      env.body.children.push(sheetEl)
+      await sheetEl.show()
+
+      // First pointerdown on .drag-handle-container starts tracking on the button
+      sheetEl.handleHandlePointerDown({
+        button: 0,
+        pointerType: 'mouse',
+        pointerId: 10,
+        clientX: 100,
+        clientY: 100,
+        target: slottedHandleIcon,
+        currentTarget: dragHandleBtn,
+        composedPath: () => [slottedHandleIcon, dragHandleBtn, dragHandleBar],
+      })
+      // Bubbled pointerdown on .drag-handle-bar must be ignored even though target.closest() is null across shadow DOM
+      sheetEl.handleHandlePointerDown({
+        button: 0,
+        pointerType: 'mouse',
+        pointerId: 10,
+        clientX: 100,
+        clientY: 100,
+        target: slottedHandleIcon,
+        currentTarget: dragHandleBar,
+        composedPath: () => [slottedHandleIcon, dragHandleBtn, dragHandleBar],
+      })
+      assert.equal(barCaptureCalls, 0, '.drag-handle-bar must not steal pointer capture from .drag-handle-container')
+
+      await sheetEl.handlePointerUp({
+        type: 'pointerup',
+        pointerId: 10,
+        clientX: 100,
+        clientY: 100,
+        currentTarget: dragHandleBtn,
+      })
+      await sheetEl.close('done')
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('moves focus into sheet and saves prevActiveElement when open standard sheet transitions to modal, and includes tabbable non-delegatesFocus shadow hosts', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const outsideBtn = makeMockElement('button')
+      const innerShadowBtn = makeMockElement('button')
+      const nonDelegateShadow = { delegatesFocus: false, children: [innerShadowBtn] }
+      const customCard = makeMockElement('custom-card', {
+        attrs: { tabindex: '0' },
+        tabIndex: 0,
+        shadowRoot: nonDelegateShadow,
+      })
+
+      const { sheetEl, dragHandleBtn } = createSheetInstance({
+        modal: false,
+        slottedChildren: [customCard],
+      })
+      for (const node of [outsideBtn, sheetEl]) {
+        node.parentNode = env.body
+        node.parentElement = env.body
+        env.body.children.push(node)
+      }
+
+      // Non-delegatesFocus tabbable shadow host appears before its shadow descendants
+      assert.deepEqual(sheetEl.getTabbableElements(), [dragHandleBtn, customCard, innerShadowBtn])
+
+      outsideBtn.focus()
+      await sheetEl.show()
+      assert.equal(outsideBtn.inert, false)
+      assert.equal(env.doc.activeElement, outsideBtn)
+
+      // Dynamically switch standard sheet to modal while focus is outside
+      sheetEl.modal = true
+      sheetEl.updated(new Map([['modal', false]]))
+      assert.equal(outsideBtn.inert, true)
+      assert.equal(env.doc.activeElement, dragHandleBtn, 'focus must move inside sheet when transitioning to modal')
+
+      await sheetEl.close('done')
+      assert.equal(outsideBtn.inert, false)
+      assert.equal(env.doc.activeElement, outsideBtn, 'prevActiveElement captured before modal transition is restored')
+    } finally {
+      env.restore()
+    }
+  })
 })

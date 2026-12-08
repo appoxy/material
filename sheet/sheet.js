@@ -803,13 +803,12 @@ function collectTabbablesFromNode(node, out, seen) {
     if ((explicit !== null && explicit < 0) || propNegative) {
       return
     }
-    const before = out.length
+    if (!node.shadowRoot.delegatesFocus && isElementTabbable(node)) {
+      out.push(node)
+    }
     const shadowChildren = node.shadowRoot.children ?? []
     for (let i = 0; i < shadowChildren.length; i++) {
       collectTabbablesFromNode(shadowChildren[i], out, seen)
-    }
-    if (out.length === before && !node.shadowRoot.delegatesFocus && isElementTabbable(node)) {
-      out.push(node)
     }
     return
   }
@@ -1047,7 +1046,14 @@ export class Sheet extends LitElement {
     super.updated(changed)
     if (this.isOpen && !this.isClosing && (changed.has('modal') || changed.has('type') || changed.has('inline'))) {
       if (this.isModal) {
+        const focusInside = this.isFocusInsideSheet()
+        if (!focusInside && typeof document !== 'undefined') {
+          this.prevActiveElement = getDeepActiveElement(this.ownerDocument ?? document)
+        }
         activateModalInert(this)
+        if (!focusInside) {
+          this.focusContent()
+        }
       } else {
         deactivateModalInert(this)
       }
@@ -1394,8 +1400,45 @@ export class Sheet extends LitElement {
     this.close(submitter?.getAttribute('value') ?? this.returnValue)
   }
 
+  hasOpenTopLayerDialog(e, active, doc) {
+    const isModalDialog = (node) => {
+      if (!node || typeof node !== 'object') return false
+      const tag = typeof node.tagName === 'string' ? node.tagName.toUpperCase() : ''
+      if (tag === 'MD-DIALOG' && (node.open || node.hasAttribute?.('open'))) return true
+      if (tag === 'DIALOG' && node.open) {
+        try {
+          if (typeof node.matches === 'function') return node.matches(':modal')
+        } catch {}
+        return true
+      }
+      return false
+    }
+    if (typeof e?.composedPath === 'function' && e.composedPath().some(isModalDialog)) {
+      return true
+    }
+    let current = active
+    while (current) {
+      if (isModalDialog(current)) return true
+      current = current.parentNode ?? current.parentElement ?? current.host ?? null
+    }
+    if (typeof doc?.querySelector === 'function') {
+      try {
+        if (doc.querySelector('dialog:modal, md-dialog[open]')) return true
+      } catch {
+        try {
+          if (doc.querySelector('md-dialog[open]')) return true
+        } catch {}
+      }
+    }
+    return false
+  }
+
   handleKeydown(e) {
     if (e.defaultPrevented || !this.isOpen || this.isClosing || this.inert || this.hasAttribute?.('inert')) return
+    if (e.key !== 'Escape' && e.key !== 'Tab') return
+    const doc = this.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
+    const active = getDeepActiveElement(doc)
+    if (this.hasOpenTopLayerDialog(e, active, doc)) return
 
     if (this.isModal) {
       if (!isTopmostModalSheet(this)) return
@@ -1421,7 +1464,6 @@ export class Sheet extends LitElement {
 
         const first = tabbables[0]
         const last = tabbables[tabbables.length - 1]
-        const active = getDeepActiveElement()
         const inside = this.isFocusInsideSheet(active)
         const idx = tabbables.indexOf(active)
 
@@ -1475,12 +1517,14 @@ export class Sheet extends LitElement {
   // Drag handle gesture (immediate drag start across full 48dp handle band)
   handleHandlePointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return
-    if (
-      e.currentTarget?.classList?.contains?.('drag-handle-bar') &&
-      typeof e.target?.closest === 'function' &&
-      e.target.closest('.drag-handle-container')
-    ) {
-      return
+    if (e.currentTarget?.classList?.contains?.('drag-handle-bar')) {
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : null
+      const fromHandleButton = path
+        ? path.some((node) => node?.classList?.contains?.('drag-handle-container'))
+        : Boolean(typeof e.target?.closest === 'function' && e.target.closest('.drag-handle-container'))
+      if (fromHandleButton) {
+        return
+      }
     }
     this.beginPointerTracking(e, false)
   }
