@@ -53,6 +53,8 @@ export class Slider extends sliderBaseClass {
     ticks: { type: Boolean },
     labeled: { type: Boolean },
     range: { type: Boolean },
+    handleStartHover: { state: true },
+    handleEndHover: { state: true },
   }
   /**
    * The HTML name to use in form submission for a range slider's starting
@@ -90,10 +92,16 @@ export class Slider extends sliderBaseClass {
     return this.renderRoot?.querySelector('.handle.end')
   }
   get rippleStart() {
-    return queryAsync(this, 'md-ripple.start')
+    return (async () => {
+      await this.updateComplete
+      return this.renderRoot?.querySelector('md-ripple.start') ?? null
+    })()
   }
   get rippleEnd() {
-    return queryAsync(this, 'md-ripple.end')
+    return (async () => {
+      await this.updateComplete
+      return this.renderRoot?.querySelector('md-ripple.end') ?? null
+    })()
   }
 
   // Note: start aria-* properties are only applied when range=true, which is
@@ -220,7 +228,8 @@ export class Slider extends sliderBaseClass {
     // none.
     if (changed.get('handleStartHover') !== undefined) {
       this.toggleRippleHover(this.rippleStart, this.handleStartHover)
-    } else if (changed.get('handleEndHover') !== undefined) {
+    }
+    if (changed.get('handleEndHover') !== undefined) {
       this.toggleRippleHover(this.rippleEnd, this.handleEndHover)
     }
   }

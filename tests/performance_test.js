@@ -80,6 +80,7 @@ describe('ESM network & runtime performance guards', () => {
         /(?:from\s+|import\s*\(\s*|import\s+)['"][^'"]*utils\/query\.js['"]/,
         `${rel} should not import utils/query.js`,
       )
+      assert.doesNotMatch(src, /\bqueryAsync\s*\(/, `${rel} should not call removed queryAsync helper`)
       assert.doesNotMatch(src, /\/\/#\s*sourceMappingURL=/, `${rel} should not contain broken sourceMappingURL`)
     }
   })
