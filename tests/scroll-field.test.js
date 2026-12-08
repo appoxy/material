@@ -401,7 +401,7 @@ test('Spinbutton ARIA attributes & keyboard navigation (ArrowUp/Down, PageUp/Dow
   assert.match(htmlOut, /aria-valuenow="?25"?/)
   assert.match(htmlOut, /aria-valuemin="0"/)
   assert.match(htmlOut, /aria-valuemax="100"/)
-  assert.match(htmlOut, /aria-valuetext="25 km\/h"/)
+  assert.match(htmlOut, /aria-valuetext="?25 km\/h"?/)
   assert.match(htmlOut, /aria-disabled="false"/)
   assert.match(htmlOut, /aria-readonly="false"/)
 
@@ -559,23 +559,54 @@ test('Form-associated lifecycle: setFormValue, formResetCallback, formStateResto
   assert.equal(el.isDisabled, false)
   assert.equal(recordedFormValue, '77')
 
-  // formResetCallback restores initial attribute value
+  // formResetCallback cancels active editing and restores initial attribute value
+  el.startEditing('99')
+  assert.equal(el.editing, true)
   el.formResetCallback()
+  assert.equal(el.editing, false)
+  el._onDirectBlur()
   assert.equal(el.value, '42')
   assert.equal(recordedFormValue, '42')
+
+  // Dynamic min/max/options updates sync form state in willUpdate
+  el.min = 50
+  el.willUpdate(new Map([['min', 0]]))
+  assert.equal(el.value, '50')
+  assert.equal(recordedFormValue, '50')
+
+  el.options = ['AM', 'PM']
+  el.willUpdate(new Map([['options', null]]))
+  assert.equal(el.value, 'AM')
+  assert.equal(recordedFormValue, 'AM')
+  el.options = null
+  el.min = 0
+  el.willUpdate(
+    new Map([
+      ['options', ['AM', 'PM']],
+      ['min', 50],
+    ]),
+  )
 
   // formStateRestoreCallback restores saved state
   el.formStateRestoreCallback('64')
   assert.equal(el.value, '64')
 
-  // Required + explicit empty triggers valueMissing validity regardless of property order
+  // Required + explicit empty triggers valueMissing validity and omits aria-valuenow/aria-valuetext
   el.min = 10
+  el.suffix = 'spm'
   el.required = true
   el.value = ''
   assert.equal(Number.isNaN(el.valueAsNumber), true)
+  assert.equal(el.computedAriaValueText, '')
   assert.doesNotMatch(renderTemplateToString(el.render()), /aria-valuenow="?0"?/)
   assert.equal(el.checkValidity(), false)
   assert.deepEqual(recordedValidity, { valueMissing: true })
+
+  // Options mode required + explicit empty also yields empty computedAriaValueText
+  el.options = [{ value: 'kg', label: 'kg', ariaLabel: 'kilograms' }]
+  assert.equal(el.computedAriaValueText, '')
+  el.options = null
+  el.suffix = ''
 
   const elReverse = new ScrollField()
   let reverseValidity = {}
@@ -733,8 +764,53 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
           const s12 = document.getElementById('size-1-2')
           const s3 = document.getElementById('size-3')
           const s4 = document.getElementById('size-4')
+          const weight = document.getElementById('weight-value')
           const widths = [s12, s3, s4].map((el) => Math.round(el.shadowRoot.querySelector('.spinbutton').getBoundingClientRect().width))
           const height = Math.round(s12.shadowRoot.querySelector('.spinbutton').getBoundingClientRect().height)
+
+          // Verify virtual-windowed fields (#size-3: 360 slots, #weight-value: 381 slots) keep scroller height & alignment
+          const inspectWindowed = (el) => {
+            const scroller = el.shadowRoot.querySelector('.scroller')
+            const indRect = el.shadowRoot.querySelector('.selection-indicator').getBoundingClientRect()
+            const selRect = el.shadowRoot.querySelector('.wheel-item.selected').getBoundingClientRect()
+            const centerDelta = Math.abs((selRect.top + selRect.bottom) / 2 - (indRect.top + indRect.bottom) / 2)
+            return {
+              clientHeight: scroller.clientHeight,
+              scrollTop: Math.round(scroller.scrollTop),
+              expectedScrollTop: el.canonicalSlot * 48,
+              centerDelta: Math.round(centerDelta),
+            }
+          }
+          const s3Windowed = inspectWindowed(s3)
+          const weightWindowed = inspectWindowed(weight)
+
+          // Test 0-9999 cross-window jumps (End key + commitEditing) in real Chromium
+          const hugeField = document.createElement('md-scroll-field')
+          hugeField.setAttribute('size', '4')
+          hugeField.setAttribute('min', '0')
+          hugeField.setAttribute('max', '9999')
+          hugeField.setAttribute('value', '0')
+          document.body.appendChild(hugeField)
+          await hugeField.updateComplete
+          const hugeInitialHeight = hugeField.shadowRoot.querySelector('.scroller').clientHeight
+          hugeField.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+          await hugeField.updateComplete
+          await new Promise((r) => setTimeout(r, 60))
+          const hugeAfterEnd = {
+            value: hugeField.value,
+            clientHeight: hugeField.shadowRoot.querySelector('.scroller').clientHeight,
+            scrollTop: Math.round(hugeField.shadowRoot.querySelector('.scroller').scrollTop),
+          }
+          hugeField.startEditing('5000')
+          await hugeField.updateComplete
+          hugeField.commitEditing()
+          await hugeField.updateComplete
+          await new Promise((r) => setTimeout(r, 60))
+          const hugeAfterEdit = {
+            value: hugeField.value,
+            scrollTop: Math.round(hugeField.shadowRoot.querySelector('.scroller').scrollTop),
+          }
+          hugeField.remove()
 
           // Verify ARIA spinbutton in real Shadow DOM
           const spin = s12.shadowRoot.querySelector('[role="spinbutton"]')
@@ -756,6 +832,7 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
           const customField = document.createElement('md-scroll-field')
           customField.setAttribute('min', '10')
           customField.setAttribute('max', '50')
+          customField.setAttribute('suffix', 'spm')
           customField.setAttribute('required', '')
           customField.value = ''
           customField.style.setProperty('--md-scroll-field-visible-items', '5')
@@ -766,6 +843,7 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
           const customHeight = Math.round(customSpin.getBoundingClientRect().height)
           const customPadTop = Math.round(parseFloat(getComputedStyle(customScroller).paddingTop))
           const emptyHasAriaNow = customSpin.hasAttribute('aria-valuenow')
+          const emptyHasAriaText = customSpin.hasAttribute('aria-valuetext')
           const emptyValueAsNumberIsNaN = Number.isNaN(customField.valueAsNumber)
           customField.remove()
 
@@ -801,6 +879,11 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
             count: fields.length,
             widths,
             height,
+            s3Windowed,
+            weightWindowed,
+            hugeInitialHeight,
+            hugeAfterEnd,
+            hugeAfterEdit,
             ariaNow,
             ariaText,
             wrappedVal,
@@ -810,6 +893,7 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
             customHeight,
             customPadTop,
             emptyHasAriaNow,
+            emptyHasAriaText,
             emptyValueAsNumberIsNaN,
             openedEditor,
             afterCommit,
@@ -830,6 +914,24 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
     assert.ok(data.count >= 14)
     assert.deepEqual(data.widths, [88, 116, 144])
     assert.equal(data.height, 144)
+    assert.equal(data.s3Windowed.clientHeight, 144)
+    assert.equal(data.s3Windowed.scrollTop, data.s3Windowed.expectedScrollTop)
+    assert.ok(
+      data.s3Windowed.centerDelta <= 2,
+      `Expected #size-3 selected item centered, delta=${data.s3Windowed.centerDelta}`,
+    )
+    assert.equal(data.weightWindowed.clientHeight, 144)
+    assert.equal(data.weightWindowed.scrollTop, data.weightWindowed.expectedScrollTop)
+    assert.ok(
+      data.weightWindowed.centerDelta <= 2,
+      `Expected #weight-value selected item centered, delta=${data.weightWindowed.centerDelta}`,
+    )
+    assert.equal(data.hugeInitialHeight, 144)
+    assert.equal(data.hugeAfterEnd.value, '9999')
+    assert.equal(data.hugeAfterEnd.clientHeight, 144)
+    assert.equal(data.hugeAfterEnd.scrollTop, 9999 * 48)
+    assert.equal(data.hugeAfterEdit.value, '5000')
+    assert.equal(data.hugeAfterEdit.scrollTop, 5000 * 48)
     assert.equal(data.ariaNow, '7')
     assert.equal(data.ariaText, '07')
     assert.equal(data.wrappedVal, '59')
@@ -838,6 +940,7 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
     assert.equal(data.customHeight, 240)
     assert.equal(data.customPadTop, 96)
     assert.equal(data.emptyHasAriaNow, false)
+    assert.equal(data.emptyHasAriaText, false)
     assert.equal(data.emptyValueAsNumberIsNaN, true)
     assert.equal(data.openedEditor, true)
     assert.equal(data.afterCommit, '184')

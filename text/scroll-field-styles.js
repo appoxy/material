@@ -221,6 +221,10 @@ export const scrollFieldStyles = css`
     pointer-events: none;
   }
 
+  .wheel-track {
+    width: 100%;
+  }
+
   .wheel-item {
     display: flex;
     align-items: center;

@@ -94,6 +94,13 @@ export function computeWindowBounds(totalSlots, centerSlot) {
   }
 }
 
+export function setScrollTopInstant(scroller, top) {
+  const prevBehavior = scroller.style.scrollBehavior
+  scroller.style.scrollBehavior = 'auto'
+  scroller.scrollTop = top
+  scroller.style.scrollBehavior = prevBehavior
+}
+
 export function prefersReducedMotion() {
   return (
     !isServer &&

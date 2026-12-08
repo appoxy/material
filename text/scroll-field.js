@@ -18,6 +18,7 @@ import {
   prefersReducedMotion,
   resolveNumericIndex,
   resolveOptionIndex,
+  setScrollTopInstant,
   WINDOW_RADIUS,
   WINDOW_THRESHOLD,
   wrapIndex,
@@ -213,6 +214,7 @@ export class ScrollField extends LitElement {
 
   get computedAriaValueText() {
     if (this.ariaValueText) return this.ariaValueText
+    if (this._isExplicitEmpty) return ''
     const formatted = this.formattedValue
     const sfx = this.suffix || this.unit || ''
     const base = this.isOptionsMode ? this.normalizedOptions[this.selectedIndex]?.ariaLabel || formatted : formatted
@@ -251,9 +253,11 @@ export class ScrollField extends LitElement {
   }
 
   formResetCallback() {
+    const prevValue = this.value
+    if (this._editing) this.cancelEditing({ restoreFocus: false })
     this._rawValue = this._initialAttrValue ?? undefined
     this._syncFormState()
-    this.requestUpdate()
+    this.requestUpdate('value', prevValue)
     if (!isServer) this.updateComplete.then(() => this._syncScrollToSlot(this.canonicalSlot, false))
   }
 
@@ -294,19 +298,25 @@ export class ScrollField extends LitElement {
         this._windowCenterSlot = 0
       }
     }
-    if (['value', 'required', 'disabled', 'name', 'error', 'errorText'].some((k) => changed.has(k))) {
+    if (
+      ['value', 'min', 'max', 'step', 'options', 'required', 'disabled', 'name', 'error', 'errorText'].some((k) =>
+        changed.has(k),
+      )
+    ) {
       this._syncFormState()
     }
   }
 
   firstUpdated() {
     if (isServer) return
+    this._domWindowBounds = this._windowBounds()
     this._syncScrollToSlot(this.canonicalSlot, false)
     this._syncFormState()
   }
 
   updated(changed) {
     if (isServer) return
+    this._domWindowBounds = this._windowBounds()
     if (changed.has('_editing') && this._editing) {
       const input = this.directInputElement
       if (input) {
@@ -393,6 +403,13 @@ export class ScrollField extends LitElement {
     return this.canonicalSlot
   }
 
+  _isSlotOutsideDomWindow(slot) {
+    return (
+      this.totalSlots > WINDOW_THRESHOLD &&
+      (!this._domWindowBounds || slot < this._domWindowBounds.winStart || slot > this._domWindowBounds.winEnd)
+    )
+  }
+
   _shiftScrollerBySlots(deltaSlots) {
     if (!deltaSlots) return
     const scroller = this.scrollerElement
@@ -400,42 +417,70 @@ export class ScrollField extends LitElement {
     const itemHeight = this._getItemHeight()
     const nextTop = Math.max(0, scroller.scrollTop + deltaSlots * itemHeight)
     const nextSlot = Math.round(nextTop / itemHeight)
+    const needsWindowRender = this._isSlotOutsideDomWindow(nextSlot)
     this._isRecentering = true
     if (this.totalSlots > WINDOW_THRESHOLD) this._windowCenterSlot = nextSlot
-    const prevBehavior = scroller.style.scrollBehavior
-    scroller.style.scrollBehavior = 'auto'
-    scroller.scrollTop = nextTop
-    scroller.style.scrollBehavior = prevBehavior
-    const clear = () => (this._isRecentering = false)
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear)
-    else setTimeout(clear, 0)
+
+    const applyShift = () => {
+      const curScroller = this.scrollerElement
+      if (!curScroller) {
+        this._isRecentering = false
+        return
+      }
+      setScrollTopInstant(curScroller, nextTop)
+      const clear = () => (this._isRecentering = false)
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear)
+      else setTimeout(clear, 0)
+    }
+
+    if (needsWindowRender && !isServer && this.updateComplete) {
+      this.updateComplete.then(applyShift)
+    } else {
+      applyShift()
+    }
   }
 
   _syncScrollToSlot(slot, smooth = false) {
     const scroller = this.scrollerElement
     if (!scroller) return
-    const targetTop = Math.max(0, slot * this._getItemHeight())
+    const itemHeight = this._getItemHeight()
+    const targetTop = Math.max(0, slot * itemHeight)
+    const seq = (this._scrollSyncSeq = (this._scrollSyncSeq || 0) + 1)
+    let windowChanged = false
     if (this.totalSlots > WINDOW_THRESHOLD && Math.abs(slot - this._windowCenterSlot) > WINDOW_RADIUS / 2) {
       this._windowCenterSlot = slot
+      windowChanged = true
     }
+    const needsWindowRender =
+      (this.totalSlots > WINDOW_THRESHOLD && windowChanged) || this._isSlotOutsideDomWindow(slot)
+
     this._programmaticScroll = true
     this._programmaticTargetTop = targetTop
     clearTimeout(this._programmaticTimer)
 
-    if (
-      smooth &&
-      !prefersReducedMotion() &&
-      typeof scroller.scrollTo === 'function' &&
-      Math.abs(scroller.scrollTop - targetTop) >= 1
-    ) {
-      scroller.scrollTo({ top: targetTop, behavior: 'smooth' })
-      this._programmaticTimer = setTimeout(() => this._finishProgrammaticScroll(true), 1000)
+    const applyScroll = () => {
+      if (this._scrollSyncSeq !== seq || !this._programmaticScroll) return
+      const curScroller = this.scrollerElement
+      if (!curScroller) return
+      if (
+        smooth &&
+        !needsWindowRender &&
+        !prefersReducedMotion() &&
+        typeof curScroller.scrollTo === 'function' &&
+        Math.abs(curScroller.scrollTop - targetTop) >= 1
+      ) {
+        curScroller.scrollTo({ top: targetTop, behavior: 'smooth' })
+        this._programmaticTimer = setTimeout(() => this._finishProgrammaticScroll(true), 1000)
+      } else {
+        setScrollTopInstant(curScroller, targetTop)
+        this._programmaticTimer = setTimeout(() => this._finishProgrammaticScroll(false), 32)
+      }
+    }
+
+    if (needsWindowRender && !isServer && this.updateComplete) {
+      this.updateComplete.then(applyScroll)
     } else {
-      const prevBehavior = scroller.style.scrollBehavior
-      scroller.style.scrollBehavior = 'auto'
-      scroller.scrollTop = targetTop
-      scroller.style.scrollBehavior = prevBehavior
-      this._programmaticTimer = setTimeout(() => this._finishProgrammaticScroll(false), 32)
+      applyScroll()
     }
   }
 
@@ -848,10 +893,10 @@ export class ScrollField extends LitElement {
 
   render() {
     const bounds = this._windowBounds()
-    const scrollerStyles = bounds.useWindow
+    const trackStyles = bounds.useWindow
       ? {
-          paddingTop: `calc(var(--_item-height) * ((var(--_visible-items) - 1) / 2 + ${bounds.winStart}))`,
-          paddingBottom: `calc(var(--_item-height) * ((var(--_visible-items) - 1) / 2 + ${Math.max(0, bounds.total - 1 - bounds.winEnd)}))`,
+          paddingTop: `calc(var(--_item-height) * ${bounds.winStart})`,
+          paddingBottom: `calc(var(--_item-height) * ${Math.max(0, bounds.total - 1 - bounds.winEnd)})`,
         }
       : {}
     const rootClasses = {
@@ -904,7 +949,7 @@ export class ScrollField extends LitElement {
           aria-valuenow=${Number.isFinite(ariaNow) ? String(ariaNow) : nothing}
           aria-valuemin="${String(this.isOptionsMode ? 0 : min)}"
           aria-valuemax="${String(this.isOptionsMode ? Math.max(0, this.itemCount - 1) : max)}"
-          aria-valuetext="${this.computedAriaValueText}"
+          aria-valuetext=${this.computedAriaValueText || nothing}
           aria-disabled="${this.isDisabled ? 'true' : 'false'}"
           aria-readonly="${this.readOnly ? 'true' : 'false'}"
           aria-invalid=${this.error ? 'true' : this.ariaInvalid || nothing}
@@ -913,7 +958,6 @@ export class ScrollField extends LitElement {
           <div
             class="scroller ${this._dragging ? 'dragging' : ''}"
             part="scroller"
-            style=${styleMap(scrollerStyles)}
             @wheel=${this._wheelListener}
             @scroll=${this._onScrollerScroll}
             @scrollend=${this._onScrollEnd}
@@ -923,7 +967,7 @@ export class ScrollField extends LitElement {
             @pointermove=${this._onPointerMove}
             @pointerup=${this._onPointerUp}
             @pointercancel=${this._onPointerUp}>
-            ${this._renderWheelItems(bounds)}
+            <div class="wheel-track" style=${styleMap(trackStyles)}>${this._renderWheelItems(bounds)}</div>
           </div>
           ${editorEl}
         </div>
