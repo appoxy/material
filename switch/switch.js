@@ -73,6 +73,7 @@ export class Switch extends switchBaseClass {
     }
   }
   render() {
+    const ariaLabel = this.ariaLabel || this.getAssociatedLabelText()
     // NOTE: buttons must use only [phrasing
     // content](https://html.spec.whatwg.org/multipage/dom.html#phrasing-content)
     // children, which includes custom elements, but not `div`s
@@ -83,7 +84,8 @@ export class Switch extends switchBaseClass {
           class="touch"
           type="checkbox"
           role="switch"
-          aria-label=${this.ariaLabel || nothing}
+          aria-label=${ariaLabel || nothing}
+          aria-invalid=${this.ariaInvalid || nothing}
           ?checked=${this.selected}
           ?disabled=${this.disabled}
           ?required=${this.required}
@@ -178,6 +180,9 @@ export class Switch extends switchBaseClass {
       checked: this.selected,
       required: this.required,
     }))
+  }
+  get input() {
+    return this.renderRoot?.querySelector('#switch')
   }
   [getValidityAnchor]() {
     return this.input

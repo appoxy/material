@@ -905,12 +905,81 @@
       .showcase-code {
         background: var(--code-bg);
         border-radius: 12px;
-        padding: 0.85rem 1rem;
+        padding: 0.75rem 1rem 0.9rem;
         color: var(--code-color);
         font-family: 'Roboto Mono', monospace;
         font-size: 0.8rem;
         overflow-x: auto;
         position: relative;
+      }
+
+      .showcase-code-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.6rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        font-family: var(--md-ref-typeface-plain);
+      }
+
+      .showcase-code-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: rgba(205, 214, 244, 0.68);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .showcase-code-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .showcase-code-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 9px;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.09);
+        color: #e2e8f0;
+        font-family: inherit;
+        font-size: 0.75rem;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: background 0.18s ease;
+      }
+
+      .showcase-code-btn:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      .showcase-code-btn.codepen {
+        background: rgba(78, 91, 146, 0.45);
+        border-color: rgba(165, 180, 252, 0.25);
+        color: #c7d2fe;
+      }
+
+      .showcase-code-btn.codepen:hover {
+        background: rgba(78, 91, 146, 0.68);
+      }
+
+      .showcase-code pre {
+        margin: 0;
+        font-family: 'Roboto Mono', monospace;
+        font-size: 0.78rem;
+        line-height: 1.5;
+        overflow-x: auto;
+        white-space: pre;
       }
 
       /* --- Demos Section --- */
@@ -1124,6 +1193,7 @@
       import 'material/buttons/button.js'
       import 'material/buttons/button-group.js'
       import 'material/buttons/fab.js'
+      import 'material/buttons/fab-menu.js'
       import 'material/buttons/icon-button.js'
       import 'material/badge/badge.js'
       import 'material/card/card.js'
@@ -1333,9 +1403,15 @@
 
           <!-- Interactive row: switch, checkbox, chips & snackbar trigger -->
           <div class="preview-row" style="justify-content: space-between">
-            <div style="display: flex; align-items: center; gap: 12px">
-              <md-switch selected icons></md-switch>
-              <md-checkbox checked></md-checkbox>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+              <div style="display: inline-flex; align-items: center; gap: 8px">
+                <md-switch id="hero-notifications-switch" selected icons></md-switch>
+                <label for="hero-notifications-switch" style="cursor: pointer; font-size: 0.85rem">Notifications</label>
+              </div>
+              <div style="display: inline-flex; align-items: center; gap: 6px">
+                <md-checkbox id="hero-sync-checkbox" checked></md-checkbox>
+                <label for="hero-sync-checkbox" style="cursor: pointer; font-size: 0.85rem">Sync</label>
+              </div>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px">
@@ -1610,7 +1686,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="carousel">
           <div class="showcase-header">
             <h3>Multi-Browse Carousel</h3>
-            <a href="carousel/README.md" class="showcase-docs-link">
+            <a href="docs/?component=carousel" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1628,10 +1704,27 @@ import 'material/indicators/progress.js'</code></pre>
             </md-carousel>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-carousel layout="multi-browse" indicators loop&gt; &lt;md-carousel-item headline="Mountain
-              Vista"&gt; &lt;img src="photo.jpg" /&gt; &lt;/md-carousel-item&gt; &lt;/md-carousel&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-carousel layout="multi-browse" indicators loop&gt;
+  &lt;md-carousel-item headline="Mountain Vista"&gt;
+    &lt;img src="https://appoxy.github.io/material/demo/images/img1.jpg" alt="Mountain" /&gt;
+  &lt;/md-carousel-item&gt;
+  &lt;md-carousel-item headline="Ocean Coast"&gt;
+    &lt;img src="https://appoxy.github.io/material/demo/images/img2.jpg" alt="Ocean" /&gt;
+  &lt;/md-carousel-item&gt;
+&lt;/md-carousel&gt;</code></pre>
           </div>
         </div>
 
@@ -1639,7 +1732,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="indicators">
           <div class="showcase-header">
             <h3>Expressive Progress & Loading</h3>
-            <a href="indicators/README.md" class="showcase-docs-link">
+            <a href="docs/?component=indicators" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1658,10 +1751,21 @@ import 'material/indicators/progress.js'</code></pre>
             </div>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-progress type="linear" shape="wavy" indeterminate&gt;&lt;/md-progress&gt; &lt;md-loading
-              contained&gt;&lt;/md-loading&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-progress type="linear" shape="wavy" indeterminate&gt;&lt;/md-progress&gt;
+&lt;md-loading contained&gt;&lt;/md-loading&gt;</code></pre>
           </div>
         </div>
 
@@ -1669,7 +1773,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="buttons">
           <div class="showcase-header">
             <h3>Buttons & Button Groups</h3>
-            <a href="buttons/README.md" class="showcase-docs-link">
+            <a href="docs/?component=buttons" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1690,10 +1794,25 @@ import 'material/indicators/progress.js'</code></pre>
             </div>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-button color="filled"&gt;Filled&lt;/md-button&gt; &lt;md-button-group connected checkmark&gt;
-              &lt;md-button color="tonal" selected&gt;Option 1&lt;/md-button&gt; &lt;/md-button-group&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-button color="filled"&gt;Filled&lt;/md-button&gt;
+&lt;md-button-group connected checkmark&gt;
+  &lt;md-button color="tonal" selected&gt;Small&lt;/md-button&gt;
+  &lt;md-button color="tonal"&gt;Medium&lt;/md-button&gt;
+  &lt;md-button color="tonal"&gt;Large&lt;/md-button&gt;
+&lt;/md-button-group&gt;</code></pre>
           </div>
         </div>
 
@@ -1701,7 +1820,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="buttons">
           <div class="showcase-header">
             <h3>FAB & Icon Buttons</h3>
-            <a href="buttons/README.md" class="showcase-docs-link">
+            <a href="docs/?component=buttons" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1722,10 +1841,70 @@ import 'material/indicators/progress.js'</code></pre>
             </div>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-fab variant="primary" label="New Item" extended&gt; &lt;md-icon
-              slot="icon"&gt;edit&lt;/md-icon&gt; &lt;/md-fab&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-fab variant="primary" label="New Item" extended&gt;
+  &lt;md-icon slot="icon"&gt;edit&lt;/md-icon&gt;
+&lt;/md-fab&gt;
+&lt;md-icon-button aria-label="Settings"&gt;
+  &lt;md-icon&gt;settings&lt;/md-icon&gt;
+&lt;/md-icon-button&gt;</code></pre>
+          </div>
+        </div>
+
+        <!-- FAB Menu (M3 Expressive) -->
+        <div class="showcase-card" data-category="buttons">
+          <div class="showcase-header">
+            <h3>FAB Menu (M3 Expressive)</h3>
+            <a href="docs/?component=buttons" class="showcase-docs-link">
+              Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
+            </a>
+          </div>
+          <div
+            class="showcase-preview"
+            style="width: 100%; min-height: 230px; justify-content: flex-end; align-items: stretch">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; width: 100%">
+              <md-fab-menu align="start" variant="secondary" label="Share" extended aria-label="Share">
+                <md-icon slot="icon">share</md-icon>
+                <md-fab-menu-item value="camera" icon="photo_camera" label="Camera"></md-fab-menu-item>
+                <md-fab-menu-item value="gallery" icon="image" label="Gallery"></md-fab-menu-item>
+              </md-fab-menu>
+              <md-fab-menu variant="primary" aria-label="Create item">
+                <md-icon slot="icon">add</md-icon>
+                <md-fab-menu-item value="doc" icon="description" label="Document"></md-fab-menu-item>
+                <md-fab-menu-item value="sheet" icon="table_chart" label="Spreadsheet"></md-fab-menu-item>
+                <md-fab-menu-item value="folder" icon="folder" label="Folder"></md-fab-menu-item>
+              </md-fab-menu>
+            </div>
+          </div>
+          <div class="showcase-code">
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-fab-menu variant="primary" aria-label="Create"&gt;
+  &lt;md-fab-menu-item icon="description" label="Document"&gt;&lt;/md-fab-menu-item&gt;
+&lt;/md-fab-menu&gt;</code></pre>
           </div>
         </div>
 
@@ -1733,7 +1912,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="inputs">
           <div class="showcase-header">
             <h3>Text Fields</h3>
-            <a href="text/README.md" class="showcase-docs-link">
+            <a href="docs/?component=text" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1747,10 +1926,21 @@ import 'material/indicators/progress.js'</code></pre>
             </div>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-text-field label="Full Name" supporting-text="..."&gt;&lt;/md-text-field&gt; &lt;md-text-field
-              color="filled" label="Email"&gt;&lt;/md-text-field&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-text-field label="Full Name" supporting-text="Your display username"&gt;&lt;/md-text-field&gt;
+&lt;md-text-field color="filled" label="Email Address"&gt;&lt;/md-text-field&gt;</code></pre>
           </div>
         </div>
 
@@ -1758,32 +1948,80 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="inputs">
           <div class="showcase-header">
             <h3>Switches, Checkboxes & Sliders</h3>
-            <a href="switch/README.md" class="showcase-docs-link">
+            <a href="docs/?component=switch" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
           <div class="showcase-preview" style="width: 100%">
             <div class="preview-row" style="width: 100%; justify-content: space-between">
-              <div style="display: flex; align-items: center; gap: 12px">
-                <md-switch selected icons></md-switch>
-                <md-switch></md-switch>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="display: inline-flex; align-items: center; gap: 8px">
+                  <md-switch id="showcase-notifications-switch" selected icons></md-switch>
+                  <label for="showcase-notifications-switch" style="cursor: pointer; font-size: 0.85rem"
+                    >Notifications</label
+                  >
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 8px">
+                  <md-switch id="showcase-dark-theme-switch"></md-switch>
+                  <label for="showcase-dark-theme-switch" style="cursor: pointer; font-size: 0.85rem">Dark theme</label>
+                </div>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px">
-                <md-checkbox checked></md-checkbox>
-                <md-checkbox indeterminate></md-checkbox>
-                <md-radio name="r1" checked></md-radio>
-                <md-radio name="r1"></md-radio>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="display: inline-flex; align-items: center; gap: 6px">
+                  <md-checkbox id="showcase-email-checkbox" checked></md-checkbox>
+                  <label for="showcase-email-checkbox" style="cursor: pointer; font-size: 0.85rem">Email</label>
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 6px">
+                  <md-checkbox id="showcase-select-all-checkbox" indeterminate></md-checkbox>
+                  <label for="showcase-select-all-checkbox" style="cursor: pointer; font-size: 0.85rem"
+                    >Select all</label
+                  >
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Pet preference"
+                  style="display: inline-flex; align-items: center; gap: 10px">
+                  <div style="display: inline-flex; align-items: center; gap: 6px">
+                    <md-radio id="showcase-cats-radio" name="r1" checked></md-radio>
+                    <label for="showcase-cats-radio" style="cursor: pointer; font-size: 0.85rem">Cats</label>
+                  </div>
+                  <div style="display: inline-flex; align-items: center; gap: 6px">
+                    <md-radio id="showcase-dogs-radio" name="r1"></md-radio>
+                    <label for="showcase-dogs-radio" style="cursor: pointer; font-size: 0.85rem">Dogs</label>
+                  </div>
+                </div>
               </div>
             </div>
             <div style="width: 100%; margin-top: 8px">
-              <md-slider value="65" min="0" max="100" labeled style="width: 100%"></md-slider>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 500">
+                <label for="showcase-volume-slider">Volume</label>
+              </div>
+              <md-slider
+                id="showcase-volume-slider"
+                value="65"
+                min="0"
+                max="100"
+                labeled
+                style="width: 100%"></md-slider>
             </div>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-switch selected icons&gt;&lt;/md-switch&gt; &lt;md-checkbox checked&gt;&lt;/md-checkbox&gt;
-              &lt;md-slider value="65" labeled&gt;&lt;/md-slider&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-switch id="s1" selected icons&gt;&lt;/md-switch&gt;
+&lt;label for="s1"&gt;Notifications&lt;/label&gt;
+&lt;md-slider id="vol" value="65" labeled&gt;&lt;/md-slider&gt;</code></pre>
           </div>
         </div>
 
@@ -1791,7 +2029,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="surfaces">
           <div class="showcase-header">
             <h3>Cards & Surfaces</h3>
-            <a href="card/README.md" class="showcase-docs-link">
+            <a href="docs/?component=card" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1804,7 +2042,22 @@ import 'material/indicators/progress.js'</code></pre>
             </md-card>
           </div>
           <div class="showcase-code">
-            <code>&lt;md-card type="outlined"&gt; &lt;h4&gt;Card Header&lt;/h4&gt; &lt;/md-card&gt;</code>
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-card type="outlined" style="padding: 16px"&gt;
+  &lt;h4 style="margin: 0"&gt;Card Header&lt;/h4&gt;
+&lt;/md-card&gt;</code></pre>
           </div>
         </div>
 
@@ -1812,7 +2065,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="chips">
           <div class="showcase-header">
             <h3>Chips & Badges</h3>
-            <a href="chips/README.md" class="showcase-docs-link">
+            <a href="docs/?component=chips" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1842,10 +2095,26 @@ import 'material/indicators/progress.js'</code></pre>
             </div>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-icon-button&gt;&lt;md-icon&gt;notifications&lt;/md-icon&gt;&lt;md-badge slot="badge"
-              value="5"&gt;&lt;/md-badge&gt;&lt;/md-icon-button&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-chip-set&gt;
+  &lt;md-chip type="filter" label="Verified" selected&gt;&lt;/md-chip&gt;
+&lt;/md-chip-set&gt;
+&lt;md-icon-button aria-label="5 notifications"&gt;
+  &lt;md-icon&gt;notifications&lt;/md-icon&gt;
+  &lt;md-badge slot="badge" value="5"&gt;&lt;/md-badge&gt;
+&lt;/md-icon-button&gt;</code></pre>
           </div>
         </div>
 
@@ -1853,7 +2122,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="showcase-card" data-category="surfaces">
           <div class="showcase-header">
             <h3>Lists & List Items</h3>
-            <a href="list/README.md" class="showcase-docs-link">
+            <a href="docs/?component=list" class="showcase-docs-link">
               Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
             </a>
           </div>
@@ -1875,11 +2144,26 @@ import 'material/indicators/progress.js'</code></pre>
             </md-list>
           </div>
           <div class="showcase-code">
-            <code
-              >&lt;md-list&gt; &lt;md-list-item&gt; &lt;md-icon slot="start"&gt;widgets&lt;/md-icon&gt; &lt;div
-              slot="headline"&gt;Title&lt;/div&gt; &lt;div slot="supporting-text"&gt;Subhead&lt;/div&gt;
-              &lt;/md-list-item&gt; &lt;/md-list&gt;</code
-            >
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-list&gt;
+  &lt;md-list-item&gt;
+    &lt;md-icon slot="start"&gt;widgets&lt;/md-icon&gt;
+    &lt;div slot="headline"&gt;Components Library&lt;/div&gt;
+    &lt;div slot="supporting-text"&gt;Production-ready modules&lt;/div&gt;
+  &lt;/md-list-item&gt;
+&lt;/md-list&gt;</code></pre>
           </div>
         </div>
       </div>
@@ -1903,6 +2187,23 @@ import 'material/indicators/progress.js'</code></pre>
               <h3>Expressive Demo</h3>
               <p>
                 The full kitchen-sink sandbox showcasing responsive navigation rail, app bar, search, and form inputs.
+              </p>
+            </div>
+          </div>
+          <span class="demo-cta">
+            Open Demo <span class="material-symbols-outlined" style="font-size: 18px">arrow_forward</span>
+          </span>
+        </a>
+
+        <a href="./demo/fab-menu-demo.html" class="demo-card">
+          <div class="demo-card-top">
+            <div class="demo-icon">
+              <span class="material-symbols-outlined">add_circle</span>
+            </div>
+            <div>
+              <h3>FAB Menu</h3>
+              <p>
+                Speed-dial FAB menu expanding 2–6 pill items with morphing circular close button and tonal palettes.
               </p>
             </div>
           </div>
@@ -2001,103 +2302,103 @@ import 'material/indicators/progress.js'</code></pre>
       </div>
 
       <div class="comp-directory-grid">
-        <a href="app/README.md" class="comp-item">
+        <a href="docs/?component=app" class="comp-item">
           <span class="material-symbols-outlined">web_asset</span>
           App Bar
         </a>
-        <a href="badge/README.md" class="comp-item">
+        <a href="docs/?component=badge" class="comp-item">
           <span class="material-symbols-outlined">mark_chat_unread</span>
           Badge
         </a>
-        <a href="buttons/README.md" class="comp-item">
+        <a href="docs/?component=buttons" class="comp-item">
           <span class="material-symbols-outlined">smart_button</span>
           Buttons
         </a>
-        <a href="card/README.md" class="comp-item">
+        <a href="docs/?component=card" class="comp-item">
           <span class="material-symbols-outlined">crop_portrait</span>
           Card
         </a>
-        <a href="carousel/README.md" class="comp-item">
+        <a href="docs/?component=carousel" class="comp-item">
           <span class="material-symbols-outlined">view_carousel</span>
           Carousel
         </a>
-        <a href="checkbox/README.md" class="comp-item">
+        <a href="docs/?component=checkbox" class="comp-item">
           <span class="material-symbols-outlined">check_box</span>
           Checkbox
         </a>
-        <a href="chips/README.md" class="comp-item">
+        <a href="docs/?component=chips" class="comp-item">
           <span class="material-symbols-outlined">label</span>
           Chips
         </a>
-        <a href="dialog/README.md" class="comp-item">
+        <a href="docs/?component=dialog" class="comp-item">
           <span class="material-symbols-outlined">chat_bubble</span>
           Dialog
         </a>
-        <a href="divider/README.md" class="comp-item">
+        <a href="docs/?component=divider" class="comp-item">
           <span class="material-symbols-outlined">horizontal_rule</span>
           Divider
         </a>
-        <a href="icon/README.md" class="comp-item">
+        <a href="docs/?component=icon" class="comp-item">
           <span class="material-symbols-outlined">sentiment_satisfied</span>
           Icon
         </a>
-        <a href="indicators/README.md" class="comp-item">
+        <a href="docs/?component=indicators" class="comp-item">
           <span class="material-symbols-outlined">progress_activity</span>
           Indicators
         </a>
-        <a href="list/README.md" class="comp-item">
+        <a href="docs/?component=list" class="comp-item">
           <span class="material-symbols-outlined">format_list_bulleted</span>
           List
         </a>
-        <a href="menu/README.md" class="comp-item">
+        <a href="docs/?component=menu" class="comp-item">
           <span class="material-symbols-outlined">menu</span>
           Menu
         </a>
-        <a href="nav/README.md" class="comp-item">
+        <a href="docs/?component=nav" class="comp-item">
           <span class="material-symbols-outlined">navigation</span>
           Navigation
         </a>
-        <a href="pickers/README.md" class="comp-item">
+        <a href="docs/?component=pickers" class="comp-item">
           <span class="material-symbols-outlined">calendar_today</span>
           Pickers
         </a>
-        <a href="radio/README.md" class="comp-item">
+        <a href="docs/?component=radio" class="comp-item">
           <span class="material-symbols-outlined">radio_button_checked</span>
           Radio
         </a>
-        <a href="search/README.md" class="comp-item">
+        <a href="docs/?component=search" class="comp-item">
           <span class="material-symbols-outlined">search</span>
           Search
         </a>
-        <a href="select/README.md" class="comp-item">
+        <a href="docs/?component=select" class="comp-item">
           <span class="material-symbols-outlined">arrow_drop_down_circle</span>
           Select
         </a>
-        <a href="sheet/README.md" class="comp-item">
+        <a href="docs/?component=sheet" class="comp-item">
           <span class="material-symbols-outlined">side_navigation</span>
           Sheet
         </a>
-        <a href="slider/README.md" class="comp-item">
+        <a href="docs/?component=slider" class="comp-item">
           <span class="material-symbols-outlined">tune</span>
           Slider
         </a>
-        <a href="snackbar/README.md" class="comp-item">
+        <a href="docs/?component=snackbar" class="comp-item">
           <span class="material-symbols-outlined">notifications</span>
           Snackbar
         </a>
-        <a href="switch/README.md" class="comp-item">
+        <a href="docs/?component=switch" class="comp-item">
           <span class="material-symbols-outlined">toggle_on</span>
           Switch
         </a>
-        <a href="tabs/README.md" class="comp-item">
+        <a href="docs/?component=tabs" class="comp-item">
           <span class="material-symbols-outlined">tab</span>
           Tabs
         </a>
-        <a href="text/README.md" class="comp-item">
+        <a href="docs/?component=text" class="comp-item">
           <span class="material-symbols-outlined">text_fields</span>
           Text Field
         </a>
-        <a href="tooltip/README.md" class="comp-item">
+        <a href="docs/?component=tooltip" class="comp-item">
           <span class="material-symbols-outlined">info</span>
           Tooltip
         </a>
@@ -2130,7 +2431,7 @@ import 'material/indicators/progress.js'</code></pre>
         <div class="footer-col">
           <h5>Documentation</h5>
           <ul>
-            <li><a href="README.md">Getting Started</a></li>
+            <li><a href="docs/?guide=getting-started">Getting Started</a></li>
             <li><a href="#quickstart">CDN & NPM Setup</a></li>
             <li><a href="#components">Component Catalog</a></li>
             <li><a href="https://m3.material.io/" target="_blank">Material 3 Guidelines</a></li>
@@ -2328,6 +2629,127 @@ import 'material/indicators/progress.js'</code></pre>
             button.innerHTML = originalText
           }, 2000)
         })
+      }
+
+      const SHOWCASE_TAG_TO_MODULE = {
+        'md-app-bar': 'material/app/bar.js',
+        'md-badge': 'material/badge/badge.js',
+        'md-button': 'material/buttons/button.js',
+        'md-button-group': 'material/buttons/button-group.js',
+        'md-fab': 'material/buttons/fab.js',
+        'md-fab-menu': 'material/buttons/fab-menu.js',
+        'md-fab-menu-item': 'material/buttons/fab-menu-item.js',
+        'md-icon-button': 'material/buttons/icon-button.js',
+        'md-split-button': 'material/buttons/split-button.js',
+        'md-card': 'material/card/card.js',
+        'md-carousel': 'material/carousel/carousel.js',
+        'md-carousel-item': 'material/carousel/carousel-item.js',
+        'md-checkbox': 'material/checkbox/checkbox.js',
+        'md-chip': 'material/chips/chip.js',
+        'md-chip-set': 'material/chips/chip-set.js',
+        'md-dialog': 'material/dialog/dialog.js',
+        'md-divider': 'material/divider/divider.js',
+        'md-icon': 'material/icon/icon.js',
+        'md-loading': 'material/indicators/loading.js',
+        'md-progress': 'material/indicators/progress.js',
+        'md-list': 'material/list/list.js',
+        'md-list-item': 'material/list/list-item.js',
+        'md-menu': 'material/menu/menu.js',
+        'md-menu-item': 'material/menu/menu-item.js',
+        'md-sub-menu': 'material/menu/sub-menu.js',
+        'md-nav-bar': 'material/nav/bar.js',
+        'md-nav-item': 'material/nav/item.js',
+        'md-nav-rail': 'material/nav/rail.js',
+        'md-date-picker': 'material/pickers/date-picker.js',
+        'md-datetime-picker-dialog': 'material/pickers/datetime-picker-dialog.js',
+        'md-time-picker': 'material/pickers/time-picker.js',
+        'md-radio': 'material/radio/radio.js',
+        'md-search': 'material/search/search.js',
+        'md-select': 'material/select/select.js',
+        'md-select-option': 'material/select/select-option.js',
+        'md-sheet': 'material/sheet/sheet.js',
+        'md-slider': 'material/slider/slider.js',
+        'md-snackbar': 'material/snackbar/snackbar.js',
+        'md-switch': 'material/switch/switch.js',
+        'md-tab': 'material/tabs/tab.js',
+        'md-tabs': 'material/tabs/tabs.js',
+        'md-text-field': 'material/text/text-field.js',
+        'md-tooltip': 'material/tooltip/tooltip.js',
+      }
+
+      const SHOWCASE_CDN_IMPORTMAP = `{
+  "imports": {
+    "lit": "https://cdn.jsdelivr.net/npm/lit@3/index.js",
+    "lit/": "https://cdn.jsdelivr.net/npm/lit@3/",
+    "@lit/localize": "https://cdn.jsdelivr.net/npm/@lit/localize/lit-localize.js",
+    "@lit/reactive-element": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/reactive-element.js",
+    "@lit/reactive-element/": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/",
+    "lit-element/lit-element.js": "https://cdn.jsdelivr.net/npm/lit-element@4/lit-element.js",
+    "lit-html": "https://cdn.jsdelivr.net/npm/lit-html@3/lit-html.js",
+    "lit-html/": "https://cdn.jsdelivr.net/npm/lit-html@3/",
+    "material/": "https://cdn.jsdelivr.net/gh/appoxy/material@3/"
+  }
+}`
+
+      function getShowcaseImports(markup) {
+        const imports = []
+        const seen = new Set()
+        for (const match of markup.matchAll(/<(md-[\w-]+)\b/gi)) {
+          const mod = SHOWCASE_TAG_TO_MODULE[match[1].toLowerCase()]
+          if (mod && !seen.has(mod)) {
+            seen.add(mod)
+            imports.push(`import '${mod}'`)
+          }
+        }
+        return imports
+      }
+
+      function copyShowcaseSnippet(button) {
+        const card = button.closest('.showcase-card')
+        const rawMarkup = card?.querySelector('.showcase-snippet')?.textContent?.trim() || ''
+        const imports = getShowcaseImports(rawMarkup)
+        const runnable =
+          imports.length > 0
+            ? `<script type="module">\n  ${imports.join('\n  ')}\n<\/script>\n\n${rawMarkup}`
+            : rawMarkup
+        copySnippet(runnable, button)
+      }
+
+      function openShowcaseInCodePen(button) {
+        const card = button.closest('.showcase-card')
+        const title = card?.querySelector('.showcase-header h3')?.textContent?.trim() || 'Demo'
+        const rawMarkup = card?.querySelector('.showcase-snippet')?.textContent?.trim() || ''
+        const imports = getShowcaseImports(rawMarkup)
+        const moduleBlock =
+          imports.length > 0 ? `<script type="module">\n  ${imports.join('\n  ')}\n<\/script>\n` : ''
+        const payload = {
+          title: `Material ESM — ${title}`,
+          html: `<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&family=Google+Sans+Flex:wght@400;500;600;700&display=swap" />
+<script type="importmap">
+${SHOWCASE_CDN_IMPORTMAP}
+<\/script>
+${moduleBlock}
+${rawMarkup}`,
+          css: `body { font-family: 'Google Sans Flex', system-ui, sans-serif; padding: 28px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+md-carousel { width: 100%; height: 220px; }`,
+          js: '',
+          editors: '100',
+        }
+        const form = document.createElement('form')
+        form.action = 'https://codepen.io/pen/define'
+        form.method = 'POST'
+        form.target = '_blank'
+        form.style.display = 'none'
+        const input = document.createElement('input')
+        input.type = 'hidden'
+        input.name = 'data'
+        input.value = JSON.stringify(payload)
+        form.appendChild(input)
+        document.body.appendChild(form)
+        form.submit()
+        form.remove()
       }
 
       // Component Showcase Filtering

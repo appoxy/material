@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from 'lit'
+import { LitElement, css, html, isServer, nothing } from 'lit'
 import '../internal/field/field.js'
 import '../icon/icon.js'
 import { classMap } from 'lit/directives/class-map.js'
@@ -6,6 +6,7 @@ import { live } from 'lit/directives/live.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { html as staticHtml } from 'lit/static-html.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
+import { isActivationClick } from '../internal/events/form-label-activation.js'
 import { redispatchEvent } from '../internal/events/redispatch-event.js'
 import {
   createValidator,
@@ -497,6 +498,14 @@ export class TextField extends textFieldBaseClass {
     this.nativeErrorText = ''
 
     this.color = 'outlined'
+    if (!isServer) {
+      this.addEventListener('click', (event) => {
+        if (!isActivationClick(event)) {
+          return
+        }
+        this.focus()
+      })
+    }
   }
   /**
    * Gets or sets the direction in which selection occurred.
@@ -668,6 +677,7 @@ export class TextField extends textFieldBaseClass {
     return html`${this.renderField()} ${this.renderDialog()}`
   }
   updated(changedProperties) {
+    super.updated?.(changedProperties)
     // Keep changedProperties arg so that subclasses may call it
     // If a property such as `type` changes and causes the internal <input>
     // value to change without dispatching an event, re-sync it.
@@ -763,18 +773,37 @@ export class TextField extends textFieldBaseClass {
   renderErrorIcon() {
     return html`<slot name="error-icon"><md-icon class="error-icon" aria-hidden="true">error</md-icon></slot>`
   }
+  getPickerTriggerLabel(baseLabel) {
+    const fieldLabel = (this.label || this.ariaLabel || '').trim()
+    return fieldLabel ? `${baseLabel}, ${fieldLabel}` : baseLabel
+  }
   renderDefaultDateIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleDatePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose date')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleDatePickerRequest}
       ><md-icon>calendar_today</md-icon></md-icon-button
     >`
   }
   renderDefaultDateTimeIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleDateTimePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose date and time')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleDateTimePickerRequest}
       ><md-icon>calendar_today</md-icon></md-icon-button
     >`
   }
   renderDefaultTimeIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleTimePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose time')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleTimePickerRequest}
       ><md-icon>schedule</md-icon></md-icon-button
     >`
   }
@@ -832,7 +861,8 @@ export class TextField extends textFieldBaseClass {
   }
   renderInputOrTextarea() {
     const style = { direction: this.textDirection }
-    const ariaLabel = this.ariaLabel || this.label || nothing
+    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText() || nothing
+    const ariaInvalid = this.hasError ? 'true' : this.ariaInvalid || 'false'
     // lit-anaylzer `autocomplete` types are too strict
     // tslint:disable-next-line:no-any
     const autocomplete = this.autocomplete
@@ -846,7 +876,7 @@ export class TextField extends textFieldBaseClass {
           class="input"
           style=${styleMap(style)}
           aria-describedby="description"
-          aria-invalid=${this.hasError}
+          aria-invalid=${ariaInvalid}
           aria-label=${ariaLabel}
           ?disabled=${this.disabled}
           maxlength=${hasMaxLength ? this.maxLength : nothing}
@@ -867,6 +897,14 @@ export class TextField extends textFieldBaseClass {
     }
     const prefix = this.renderPrefix()
     const suffix = this.renderSuffix()
+    const describedByIds = ['description']
+    if (this.prefixText) {
+      describedByIds.push('prefix')
+    }
+    if (this.suffixText) {
+      describedByIds.push('suffix')
+    }
+    const ariaDescribedBy = describedByIds.join(' ')
     // TODO(b/243805848): remove `as unknown as number` and `as any` once lit
     // analyzer is fixed
     // tslint:disable-next-line:no-any
@@ -877,8 +915,8 @@ export class TextField extends textFieldBaseClass {
         <input
           class="input"
           style=${styleMap(style)}
-          aria-describedby="description"
-          aria-invalid=${this.hasError}
+          aria-describedby=${ariaDescribedBy}
+          aria-invalid=${ariaInvalid}
           aria-label=${ariaLabel}
           ?disabled=${this.disabled}
           inputmode=${inputMode || nothing}
@@ -919,7 +957,8 @@ export class TextField extends textFieldBaseClass {
       suffix: isSuffix,
       prefix: !isSuffix,
     }
-    return html`<span class="${classMap(classes)}">${text}</span>`
+    const id = isSuffix ? 'suffix' : 'prefix'
+    return html`<span id=${id} class="${classMap(classes)}">${text}</span>`
   }
   getErrorText() {
     return this.error ? this.errorText : this.nativeErrorText
