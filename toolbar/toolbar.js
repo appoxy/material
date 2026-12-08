@@ -268,9 +268,14 @@ export class Toolbar extends LitElement {
     this._childStateObserver = new MutationObserver((mutations) => {
       for (const m of mutations) {
         const target = m.target
+        if (!target || target === this) {
+          continue
+        }
+        const fabAncestor = target.closest?.('[slot="fab"]')
+        if (target.getAttribute?.('slot') === 'fab' || (fabAncestor && this.contains?.(fabAncestor))) {
+          continue
+        }
         if (
-          target &&
-          target !== this &&
           (target.disabled === true ||
             target.hasAttribute?.('disabled') ||
             target.hidden ||

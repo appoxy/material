@@ -30,6 +30,10 @@ export const styles = css`
     --_edge-offset: var(--md-toolbar-edge-offset, 16px);
     --_z-index: var(--md-toolbar-z-index, 100);
     --_positioning: var(--md-toolbar-positioning, fixed);
+    --_safe-area-top: 0px;
+    --_safe-area-bottom: 0px;
+    --_safe-area-left: 0px;
+    --_safe-area-right: 0px;
 
     display: inline-flex;
     vertical-align: middle;
@@ -56,8 +60,6 @@ export const styles = css`
     --_inline-padding: var(--md-toolbar-inline-padding, 16px);
     --_block-padding: var(--md-toolbar-block-padding, 0px);
     --_item-gap: var(--md-toolbar-item-gap, clamp(8px, 3vw, 32px));
-    --_safe-area-top: 0px;
-    --_safe-area-bottom: 0px;
     display: block;
     width: 100%;
   }
@@ -79,38 +81,59 @@ export const styles = css`
     --_filled-icon-color: var(--md-toolbar-filled-icon-color, var(--md-sys-color-on-primary, #ffffff));
   }
 
+  /* Viewport safe-area insets apply only to viewport-anchored (non-contained) toolbars */
+  :host([position='bottom']:not([contained])) {
+    --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --_safe-area-left: env(safe-area-inset-left, 0px);
+    --_safe-area-right: env(safe-area-inset-right, 0px);
+  }
+
+  :host([position='top']:not([contained])) {
+    --_safe-area-top: env(safe-area-inset-top, 0px);
+    --_safe-area-left: env(safe-area-inset-left, 0px);
+    --_safe-area-right: env(safe-area-inset-right, 0px);
+  }
+
+  :host([position='start']:not([contained])) {
+    --_safe-area-top: env(safe-area-inset-top, 0px);
+    --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --_safe-area-left: env(safe-area-inset-left, 0px);
+  }
+
+  :host([position='end']:not([contained])) {
+    --_safe-area-top: env(safe-area-inset-top, 0px);
+    --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --_safe-area-right: env(safe-area-inset-right, 0px);
+  }
+
   /* Screen-edge positioning for Floating Toolbars (16px screen-edge offset + safe-area insets) */
   :host([position='bottom']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
-    inset-block-end: calc(var(--_edge-offset) + env(safe-area-inset-bottom, 0px));
-    inset-inline-start: calc(var(--_edge-offset) + env(safe-area-inset-left, 0px));
-    inset-inline-end: calc(var(--_edge-offset) + env(safe-area-inset-right, 0px));
+    inset-block-end: calc(var(--_edge-offset) + var(--_safe-area-bottom));
+    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-left));
+    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-right));
     margin-inline: auto;
     width: fit-content;
-    max-width: calc(
-      100% - (var(--_edge-offset) * 2) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
-    );
+    max-width: calc(100% - (var(--_edge-offset) * 2) - var(--_safe-area-left) - var(--_safe-area-right));
     z-index: var(--_z-index);
   }
 
   :host([position='top']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
-    inset-block-start: calc(var(--_edge-offset) + env(safe-area-inset-top, 0px));
-    inset-inline-start: calc(var(--_edge-offset) + env(safe-area-inset-left, 0px));
-    inset-inline-end: calc(var(--_edge-offset) + env(safe-area-inset-right, 0px));
+    inset-block-start: calc(var(--_edge-offset) + var(--_safe-area-top));
+    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-left));
+    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-right));
     margin-inline: auto;
     width: fit-content;
-    max-width: calc(
-      100% - (var(--_edge-offset) * 2) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
-    );
+    max-width: calc(100% - (var(--_edge-offset) * 2) - var(--_safe-area-left) - var(--_safe-area-right));
     z-index: var(--_z-index);
   }
 
   :host([position='start']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
-    inset-inline-start: calc(var(--_edge-offset) + env(safe-area-inset-left, 0px));
-    inset-block-start: calc(var(--_edge-offset) + env(safe-area-inset-top, 0px));
-    inset-block-end: calc(var(--_edge-offset) + env(safe-area-inset-bottom, 0px));
+    inset-inline-start: calc(var(--_edge-offset) + var(--_safe-area-left));
+    inset-block-start: calc(var(--_edge-offset) + var(--_safe-area-top));
+    inset-block-end: calc(var(--_edge-offset) + var(--_safe-area-bottom));
     margin-block: auto;
     width: fit-content;
     height: fit-content;
@@ -119,9 +142,9 @@ export const styles = css`
 
   :host([position='end']:not([type='docked']):not([variant='docked'])) {
     position: var(--_positioning);
-    inset-inline-end: calc(var(--_edge-offset) + env(safe-area-inset-right, 0px));
-    inset-block-start: calc(var(--_edge-offset) + env(safe-area-inset-top, 0px));
-    inset-block-end: calc(var(--_edge-offset) + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: calc(var(--_edge-offset) + var(--_safe-area-right));
+    inset-block-start: calc(var(--_edge-offset) + var(--_safe-area-top));
+    inset-block-end: calc(var(--_edge-offset) + var(--_safe-area-bottom));
     margin-block: auto;
     width: fit-content;
     height: fit-content;
@@ -138,11 +161,6 @@ export const styles = css`
     z-index: var(--_z-index);
   }
 
-  :host([type='docked'][position='bottom']:not([contained])),
-  :host([variant='docked'][position='bottom']:not([contained])) {
-    --_safe-area-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
   :host([type='docked'][position='top']),
   :host([variant='docked'][position='top']) {
     position: var(--_positioning);
@@ -150,11 +168,6 @@ export const styles = css`
     inset-inline: 0;
     width: 100%;
     z-index: var(--_z-index);
-  }
-
-  :host([type='docked'][position='top']:not([contained])),
-  :host([variant='docked'][position='top']:not([contained])) {
-    --_safe-area-top: env(safe-area-inset-top, 0px);
   }
 
   /* Outer wrapper pairs the toolbar surface with an optional adjacent slot="fab" (8px gap) */
@@ -186,12 +199,12 @@ export const styles = css`
   }
 
   .toolbar-wrapper--docked.has-fab {
-    padding-inline-end: max(16px, env(safe-area-inset-right, 0px));
+    padding-inline-end: max(16px, var(--_safe-area-right));
   }
 
   .toolbar-wrapper--docked.toolbar-wrapper--fab-start.has-fab {
     padding-inline-end: 0;
-    padding-inline-start: max(16px, env(safe-area-inset-left, 0px));
+    padding-inline-start: max(16px, var(--_safe-area-left));
   }
 
   /* Main interactive toolbar container */
@@ -313,8 +326,8 @@ export const styles = css`
     height: calc(var(--_container-height) + var(--_safe-area-top, 0px) + var(--_safe-area-bottom, 0px));
     padding-top: calc(var(--_block-padding) + var(--_safe-area-top, 0px));
     padding-bottom: calc(var(--_block-padding) + var(--_safe-area-bottom, 0px));
-    padding-inline-start: max(var(--_inline-padding), env(safe-area-inset-left, 0px));
-    padding-inline-end: max(var(--_inline-padding), env(safe-area-inset-right, 0px));
+    padding-inline-start: max(var(--_inline-padding), var(--_safe-area-left));
+    padding-inline-end: max(var(--_inline-padding), var(--_safe-area-right));
     flex-direction: row;
     justify-content: space-between;
     gap: var(--_item-gap);
@@ -386,6 +399,20 @@ export const styles = css`
     --md-button-pressed-icon-color: var(--_icon-color);
     --md-button-hover-state-layer-color: var(--_icon-color);
     --md-button-pressed-state-layer-color: var(--_icon-color);
+  }
+
+  /* Selected filled/text toggle buttons use active container; keep hover/focus/pressed text and state layers legible */
+  .toolbar__section ::slotted(md-button[selected]:not([disabled])) {
+    --md-button-hover-label-text-color: var(--_active-icon-color);
+    --md-button-focus-label-text-color: var(--_active-icon-color);
+    --md-button-pressed-label-text-color: var(--_active-icon-color);
+    --md-button-hover-icon-color: var(--_active-icon-color);
+    --md-button-focus-icon-color: var(--_active-icon-color);
+    --md-button-pressed-icon-color: var(--_active-icon-color);
+    --md-button-hover-state-layer-color: var(--_active-icon-color);
+    --md-button-pressed-state-layer-color: var(--_active-icon-color);
+    --md-button-selected-hover-state-layer-color: var(--_active-icon-color);
+    --md-button-selected-pressed-state-layer-color: var(--_active-icon-color);
   }
 
   /* Floating toolbars enforce round pill geometry on selected icon buttons per M3 Expressive guidelines */

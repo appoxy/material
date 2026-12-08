@@ -340,10 +340,12 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
       assert.match(cssText, /--_container-elevation:\s*var\(--md-toolbar-container-elevation,\s*2\)/)
       assert.match(cssText, /--_inline-padding:\s*var\(--md-toolbar-inline-padding,\s*16px\)/)
       assert.match(cssText, /clamp\(8px,\s*3vw,\s*32px\)/)
-      assert.match(cssText, /:host\(\[type='docked'\]\[position='bottom'\]:not\(\[contained\]\)\)/)
+      assert.match(cssText, /:host\(\[position='bottom'\]:not\(\[contained\]\)\)/)
       assert.match(cssText, /--_safe-area-bottom:\s*env\(safe-area-inset-bottom,\s*0px\)/)
-      assert.match(cssText, /:host\(\[type='docked'\]\[position='top'\]:not\(\[contained\]\)\)/)
+      assert.match(cssText, /:host\(\[position='top'\]:not\(\[contained\]\)\)/)
       assert.match(cssText, /--_safe-area-top:\s*env\(safe-area-inset-top,\s*0px\)/)
+      assert.match(cssText, /--_safe-area-left:\s*env\(safe-area-inset-left,\s*0px\)/)
+      assert.match(cssText, /--_safe-area-right:\s*env\(safe-area-inset-right,\s*0px\)/)
     })
 
     it('maps standard and vibrant color tokens and cascades --md-icon-button-* and --md-button-* properties', () => {
@@ -360,6 +362,7 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
       assert.match(cssText, /::slotted\(md-icon-button\[color='filled'\]\)/)
       assert.match(cssText, /--md-button-container-color:\s*var\(--_filled-container-color\)/)
       assert.match(cssText, /::slotted\(md-button\[color='text'\]\)/)
+      assert.match(cssText, /::slotted\(md-button\[selected\]:not\(\[disabled\]\)\)/)
       assert.match(cssText, /--md-filled-tonal-button-container-color:\s*var\(--_active-container-color\)/)
       assert.match(cssText, /:host\(\[collapsed\]\[position='top'\]\)\s*\.toolbar-wrapper:not\(\.has-fab\)/)
       assert.match(cssText, /:host\(\[collapsed\]\[position='start'\]\)\s*\.toolbar-wrapper:not\(\.has-fab\)/)
@@ -660,17 +663,23 @@ describe('Material 3 Expressive Toolbar (<md-toolbar>)', () => {
         const el = new Toolbar()
         const b0 = createMockControl('MD-ICON-BUTTON')
         const b1 = createMockControl('MD-ICON-BUTTON')
-        attachMockChildren(el, [b0, b1])
+        const fab = createMockControl('MD-FAB', { slot: 'fab', tabindex: '0' })
+        attachMockChildren(el, [b0, b1, fab])
         assert.equal(b0.tabIndex, 0)
         assert.equal(b1.tabIndex, -1)
+        assert.equal(fab.tabIndex, 0)
 
         el._observeSlottedItemStates()
         b0.disabled = true
         b0.setAttribute('disabled', '')
-        observerCallback([{ target: b0 }])
+        fab.disabled = true
+        fab.setAttribute('disabled', '')
+        observerCallback([{ target: b0 }, { target: fab }])
 
         assert.equal(b0.tabIndex, -1)
         assert.equal(b1.tabIndex, 0)
+        // Slotted FAB is excluded from roving tabindex management so its tabindex is preserved
+        assert.equal(fab.tabIndex, 0)
 
         el._disconnectSlottedItemObserver()
         assert.equal(disconnected, true)

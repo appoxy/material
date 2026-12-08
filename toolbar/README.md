@@ -175,9 +175,12 @@ Attach `scroll-behavior="hide"` (slides off-screen on scroll down) or `scroll-be
 | `--md-toolbar-icon-color`             | `on-surface-variant` / `on-primary-container`                        | Unselected icon and text color cascaded to slotted controls.                     |
 | `--md-toolbar-active-container-color` | `secondary-container` / `primary`                                    | Background color of selected/active toggle controls.                             |
 | `--md-toolbar-active-icon-color`      | `on-secondary-container` / `on-primary`                              | Icon/text color of selected/active toggle controls.                              |
-| `--md-toolbar-inline-padding`         | `12px` (floating) / `16px` (docked)                                  | Inline start/end padding of the toolbar surface.                                 |
+| `--md-toolbar-filled-container-color` | `primary`                                                            | Background color cascaded to slotted filled buttons and filled icon buttons.     |
+| `--md-toolbar-filled-icon-color`      | `on-primary`                                                         | Icon/label color cascaded to slotted filled buttons and filled icon buttons.     |
+| `--md-toolbar-inline-padding`         | `12px` (horizontal) / `8px` (vertical) / `16px` (docked)             | Inline start/end padding of the toolbar surface.                                 |
 | `--md-toolbar-block-padding`          | `8px` (horizontal) / `12px` (vertical) / `0px` (docked)              | Block top/bottom padding of the toolbar surface.                                 |
 | `--md-toolbar-item-gap`               | `4px` (floating) / `clamp(8px, 3vw, 32px)` (docked)                  | Spacing between toolbar items.                                                   |
+| `--md-toolbar-docked-justify`         | `space-evenly` (`center` when `leading`/`trailing` slots are used)   | Main-axis `justify-content` alignment for docked toolbar items.                  |
 | `--md-toolbar-fab-gap`                | `8px`                                                                | Gap between the toolbar and a paired `slot="fab"`.                               |
 | `--md-toolbar-edge-offset`            | `16px`                                                               | Screen-edge offset margin for positioned floating toolbars.                      |
 | `--md-toolbar-z-index`                | `100`                                                                | `z-index` applied when `position` is `'bottom'`, `'top'`, `'start'`, or `'end'`. |
