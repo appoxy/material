@@ -1193,6 +1193,7 @@
       import 'material/buttons/button.js'
       import 'material/buttons/button-group.js'
       import 'material/buttons/fab.js'
+      import 'material/buttons/fab-menu.js'
       import 'material/buttons/icon-button.js'
       import 'material/badge/badge.js'
       import 'material/card/card.js'
@@ -1402,9 +1403,15 @@
 
           <!-- Interactive row: switch, checkbox, chips & snackbar trigger -->
           <div class="preview-row" style="justify-content: space-between">
-            <div style="display: flex; align-items: center; gap: 12px">
-              <md-switch selected icons></md-switch>
-              <md-checkbox checked></md-checkbox>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+              <div style="display: inline-flex; align-items: center; gap: 8px">
+                <md-switch id="hero-notifications-switch" selected icons></md-switch>
+                <label for="hero-notifications-switch" style="cursor: pointer; font-size: 0.85rem">Notifications</label>
+              </div>
+              <div style="display: inline-flex; align-items: center; gap: 6px">
+                <md-checkbox id="hero-sync-checkbox" checked></md-checkbox>
+                <label for="hero-sync-checkbox" style="cursor: pointer; font-size: 0.85rem">Sync</label>
+              </div>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px">
@@ -1856,6 +1863,51 @@ import 'material/indicators/progress.js'</code></pre>
           </div>
         </div>
 
+        <!-- FAB Menu (M3 Expressive) -->
+        <div class="showcase-card" data-category="buttons">
+          <div class="showcase-header">
+            <h3>FAB Menu (M3 Expressive)</h3>
+            <a href="docs/?component=buttons" class="showcase-docs-link">
+              Docs <span class="material-symbols-outlined" style="font-size: 16px">arrow_forward</span>
+            </a>
+          </div>
+          <div
+            class="showcase-preview"
+            style="width: 100%; min-height: 230px; justify-content: flex-end; align-items: stretch">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; width: 100%">
+              <md-fab-menu align="start" variant="secondary" label="Share" extended aria-label="Share">
+                <md-icon slot="icon">share</md-icon>
+                <md-fab-menu-item value="camera" icon="photo_camera" label="Camera"></md-fab-menu-item>
+                <md-fab-menu-item value="gallery" icon="image" label="Gallery"></md-fab-menu-item>
+              </md-fab-menu>
+              <md-fab-menu variant="primary" aria-label="Create item">
+                <md-icon slot="icon">add</md-icon>
+                <md-fab-menu-item value="doc" icon="description" label="Document"></md-fab-menu-item>
+                <md-fab-menu-item value="sheet" icon="table_chart" label="Spreadsheet"></md-fab-menu-item>
+                <md-fab-menu-item value="folder" icon="folder" label="Folder"></md-fab-menu-item>
+              </md-fab-menu>
+            </div>
+          </div>
+          <div class="showcase-code">
+            <div class="showcase-code-toolbar">
+              <span class="showcase-code-label">ESM + HTML</span>
+              <div class="showcase-code-actions">
+                <button type="button" class="showcase-code-btn copy-showcase-btn" onclick="copyShowcaseSnippet(this)">
+                  <span class="material-symbols-outlined" style="font-size: 14px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="showcase-code-btn codepen" onclick="openShowcaseInCodePen(this)">
+                  <span>Open in CodePen</span>
+                  <span class="material-symbols-outlined" style="font-size: 13px">open_in_new</span>
+                </button>
+              </div>
+            </div>
+            <pre><code class="showcase-snippet">&lt;md-fab-menu variant="primary" aria-label="Create"&gt;
+  &lt;md-fab-menu-item icon="description" label="Document"&gt;&lt;/md-fab-menu-item&gt;
+&lt;/md-fab-menu&gt;</code></pre>
+          </div>
+        </div>
+
         <!-- 5. Text Fields -->
         <div class="showcase-card" data-category="inputs">
           <div class="showcase-header">
@@ -1902,19 +1954,55 @@ import 'material/indicators/progress.js'</code></pre>
           </div>
           <div class="showcase-preview" style="width: 100%">
             <div class="preview-row" style="width: 100%; justify-content: space-between">
-              <div style="display: flex; align-items: center; gap: 12px">
-                <md-switch selected icons></md-switch>
-                <md-switch></md-switch>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="display: inline-flex; align-items: center; gap: 8px">
+                  <md-switch id="showcase-notifications-switch" selected icons></md-switch>
+                  <label for="showcase-notifications-switch" style="cursor: pointer; font-size: 0.85rem"
+                    >Notifications</label
+                  >
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 8px">
+                  <md-switch id="showcase-dark-theme-switch"></md-switch>
+                  <label for="showcase-dark-theme-switch" style="cursor: pointer; font-size: 0.85rem">Dark theme</label>
+                </div>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px">
-                <md-checkbox checked></md-checkbox>
-                <md-checkbox indeterminate></md-checkbox>
-                <md-radio name="r1" checked></md-radio>
-                <md-radio name="r1"></md-radio>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="display: inline-flex; align-items: center; gap: 6px">
+                  <md-checkbox id="showcase-email-checkbox" checked></md-checkbox>
+                  <label for="showcase-email-checkbox" style="cursor: pointer; font-size: 0.85rem">Email</label>
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 6px">
+                  <md-checkbox id="showcase-select-all-checkbox" indeterminate></md-checkbox>
+                  <label for="showcase-select-all-checkbox" style="cursor: pointer; font-size: 0.85rem"
+                    >Select all</label
+                  >
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Pet preference"
+                  style="display: inline-flex; align-items: center; gap: 10px">
+                  <div style="display: inline-flex; align-items: center; gap: 6px">
+                    <md-radio id="showcase-cats-radio" name="r1" checked></md-radio>
+                    <label for="showcase-cats-radio" style="cursor: pointer; font-size: 0.85rem">Cats</label>
+                  </div>
+                  <div style="display: inline-flex; align-items: center; gap: 6px">
+                    <md-radio id="showcase-dogs-radio" name="r1"></md-radio>
+                    <label for="showcase-dogs-radio" style="cursor: pointer; font-size: 0.85rem">Dogs</label>
+                  </div>
+                </div>
               </div>
             </div>
             <div style="width: 100%; margin-top: 8px">
-              <md-slider value="65" min="0" max="100" labeled style="width: 100%"></md-slider>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 500">
+                <label for="showcase-volume-slider">Volume</label>
+              </div>
+              <md-slider
+                id="showcase-volume-slider"
+                value="65"
+                min="0"
+                max="100"
+                labeled
+                style="width: 100%"></md-slider>
             </div>
           </div>
           <div class="showcase-code">
@@ -1931,9 +2019,9 @@ import 'material/indicators/progress.js'</code></pre>
                 </button>
               </div>
             </div>
-            <pre><code class="showcase-snippet">&lt;md-switch selected icons&gt;&lt;/md-switch&gt;
-&lt;md-checkbox checked&gt;&lt;/md-checkbox&gt;
-&lt;md-slider value="65" labeled&gt;&lt;/md-slider&gt;</code></pre>
+            <pre><code class="showcase-snippet">&lt;md-switch id="s1" selected icons&gt;&lt;/md-switch&gt;
+&lt;label for="s1"&gt;Notifications&lt;/label&gt;
+&lt;md-slider id="vol" value="65" labeled&gt;&lt;/md-slider&gt;</code></pre>
           </div>
         </div>
 
@@ -2099,6 +2187,23 @@ import 'material/indicators/progress.js'</code></pre>
               <h3>Expressive Demo</h3>
               <p>
                 The full kitchen-sink sandbox showcasing responsive navigation rail, app bar, search, and form inputs.
+              </p>
+            </div>
+          </div>
+          <span class="demo-cta">
+            Open Demo <span class="material-symbols-outlined" style="font-size: 18px">arrow_forward</span>
+          </span>
+        </a>
+
+        <a href="./demo/fab-menu-demo.html" class="demo-card">
+          <div class="demo-card-top">
+            <div class="demo-icon">
+              <span class="material-symbols-outlined">add_circle</span>
+            </div>
+            <div>
+              <h3>FAB Menu</h3>
+              <p>
+                Speed-dial FAB menu expanding 2–6 pill items with morphing circular close button and tonal palettes.
               </p>
             </div>
           </div>
@@ -2532,6 +2637,8 @@ import 'material/indicators/progress.js'</code></pre>
         'md-button': 'material/buttons/button.js',
         'md-button-group': 'material/buttons/button-group.js',
         'md-fab': 'material/buttons/fab.js',
+        'md-fab-menu': 'material/buttons/fab-menu.js',
+        'md-fab-menu-item': 'material/buttons/fab-menu-item.js',
         'md-icon-button': 'material/buttons/icon-button.js',
         'md-split-button': 'material/buttons/split-button.js',
         'md-card': 'material/card/card.js',

@@ -53,6 +53,8 @@ export class Slider extends sliderBaseClass {
     ticks: { type: Boolean },
     labeled: { type: Boolean },
     range: { type: Boolean },
+    handleStartHover: { state: true },
+    handleEndHover: { state: true },
   }
   /**
    * The HTML name to use in form submission for a range slider's starting
@@ -90,18 +92,26 @@ export class Slider extends sliderBaseClass {
     return this.renderRoot?.querySelector('.handle.end')
   }
   get rippleStart() {
-    return queryAsync(this, 'md-ripple.start')
+    return (async () => {
+      await this.updateComplete
+      return this.renderRoot?.querySelector('md-ripple.start') ?? null
+    })()
   }
   get rippleEnd() {
-    return queryAsync(this, 'md-ripple.end')
+    return (async () => {
+      await this.updateComplete
+      return this.renderRoot?.querySelector('md-ripple.end') ?? null
+    })()
   }
 
   // Note: start aria-* properties are only applied when range=true, which is
   // why they do not need to handle both cases.
   get renderAriaLabelStart() {
-    // Needed for closure conformance
-    const { ariaLabel } = this
-    return this.ariaLabelStart || (ariaLabel && `${ariaLabel} start`) || this.valueLabelStart || String(this.valueStart)
+    if (this.ariaLabelStart) {
+      return this.ariaLabelStart
+    }
+    const baseLabel = this.ariaLabel || this.getAssociatedLabelText()
+    return baseLabel ? `${baseLabel} start` : ''
   }
   get renderAriaValueTextStart() {
     return this.ariaValueTextStart || this.valueLabelStart || String(this.valueStart)
@@ -110,12 +120,14 @@ export class Slider extends sliderBaseClass {
   // is why it needs to handle `this.range` (while start aria-* properties do
   // not).
   get renderAriaLabelEnd() {
-    // Needed for closure conformance
-    const { ariaLabel } = this
-    if (this.range) {
-      return this.ariaLabelEnd || (ariaLabel && `${ariaLabel} end`) || this.valueLabelEnd || String(this.valueEnd)
+    if (this.range && this.ariaLabelEnd) {
+      return this.ariaLabelEnd
     }
-    return ariaLabel || this.valueLabel || String(this.value)
+    const baseLabel = this.ariaLabel || this.getAssociatedLabelText()
+    if (this.range) {
+      return baseLabel ? `${baseLabel} end` : ''
+    }
+    return baseLabel || ''
   }
   get renderAriaValueTextEnd() {
     if (this.range) {
@@ -201,16 +213,17 @@ export class Slider extends sliderBaseClass {
     this.isRedispatchingEvent = false
     if (!isServer) {
       this.addEventListener('click', (event) => {
-        if (!isActivationClick(event) || !this.inputEnd) {
+        const target = this.inputStart ?? this.inputEnd
+        if (!isActivationClick(event) || !target) {
           return
         }
         this.focus()
-        dispatchActivationClick(this.inputEnd)
+        dispatchActivationClick(target)
       })
     }
   }
   focus() {
-    this.inputEnd?.focus()
+    ;(this.inputStart ?? this.inputEnd)?.focus()
   }
   willUpdate(changed) {
     this.renderValueStart = changed.has('valueStart') ? this.valueStart : this.inputStart?.valueAsNumber
@@ -220,11 +233,13 @@ export class Slider extends sliderBaseClass {
     // none.
     if (changed.get('handleStartHover') !== undefined) {
       this.toggleRippleHover(this.rippleStart, this.handleStartHover)
-    } else if (changed.get('handleEndHover') !== undefined) {
+    }
+    if (changed.get('handleEndHover') !== undefined) {
       this.toggleRippleHover(this.rippleEnd, this.handleEndHover)
     }
   }
   updated(changed) {
+    super.updated?.(changed)
     // Validate input rendered value and re-render if necessary. This ensures
     // the rendred handle stays in sync with the input thumb which is used for
     // interaction. These can get out of sync if a supplied value does not
@@ -385,7 +400,6 @@ export class Slider extends sliderBaseClass {
       aria-valuemax=${ariaMax}
       .step=${String(this.step)}
       .value=${String(value)}
-      .tabIndex=${start ? 1 : 0}
       aria-label=${ariaLabel || nothing}
       aria-valuetext=${ariaValueText} />`
   }

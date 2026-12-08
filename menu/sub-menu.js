@@ -52,7 +52,6 @@
  * @suppress {visibility}
  */
 import { css, html, isServer, LitElement } from 'lit'
-import { queryAssignedElements } from '../utils/query.js'
 import {
   createDeactivateItemsEvent,
   createRequestActivationEvent,
@@ -87,10 +86,10 @@ export class SubMenu extends LitElement {
     isSubMenu: { type: Boolean, reflect: true },
   }
   get items() {
-    return queryAssignedElements(this, { slot: 'item' })
+    return this.renderRoot?.querySelector('slot[name="item"]')?.assignedElements() ?? []
   }
   get menus() {
-    return queryAssignedElements(this, { slot: 'menu' })
+    return this.renderRoot?.querySelector('slot[name="menu"]')?.assignedElements() ?? []
   }
   get item() {
     return this.items[0] ?? null
