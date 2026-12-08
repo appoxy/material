@@ -696,18 +696,37 @@ export class TextField extends textFieldBaseClass {
   renderErrorIcon() {
     return html`<slot name="error-icon"><md-icon class="error-icon" aria-hidden="true">error</md-icon></slot>`
   }
+  getPickerTriggerLabel(baseLabel) {
+    const fieldLabel = (this.label || this.ariaLabel || '').trim()
+    return fieldLabel ? `${baseLabel}, ${fieldLabel}` : baseLabel
+  }
   renderDefaultDateIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleDatePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose date')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleDatePickerRequest}
       ><md-icon>calendar_today</md-icon></md-icon-button
     >`
   }
   renderDefaultDateTimeIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleDateTimePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose date and time')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleDateTimePickerRequest}
       ><md-icon>calendar_today</md-icon></md-icon-button
     >`
   }
   renderDefaultTimeIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleTimePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose time')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleTimePickerRequest}
       ><md-icon>schedule</md-icon></md-icon-button
     >`
   }
