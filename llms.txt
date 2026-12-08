@@ -517,7 +517,28 @@ snack('Item archived', {
 </md-text-field>
 ```
 
-### 25. Tooltip (`<md-tooltip>`)
+### 25. Toolbar (`<md-toolbar>`)
+- **Import**: `import 'material/toolbar/toolbar.js'`
+- **Attributes / Props**:
+  - `type`: `'floating'` (default) | `'docked'` (alias: `variant`)
+  - `orientation`: `'horizontal'` (default) | `'vertical'` (docked toolbars are always horizontal)
+  - `color`: `'standard'` (default) | `'vibrant'`
+  - `position`: `'static'` (default) | `'bottom'` | `'top'` | `'start'` | `'end'`; `fab-position` (`fabPosition`): `'end'` (default) | `'start'`; `contained`: `boolean`
+  - `scroll-behavior` (`scrollBehavior`): `'none'` (default) | `'hide'` | `'collapse'`; `scroll-target` (`scrollTarget`): `string | EventTarget`; `scroll-threshold` (`scrollThreshold`): `number` (`8`)
+  - `hidden-bar` (`hiddenBar`), `collapsed`: `boolean`; `label`: `string`
+- **Methods**: `show()`, `hide()`, `collapse()`, `expand()`, `getToolbarItems()`
+- **Slots**: `(default)` primary actions, `leading`, `trailing`, `fab` (paired adjacent `<md-fab>`).
+- **Events**: `scroll-state-change` (`detail: { hiddenBar, collapsed, scrollTop }`).
+
+```html
+<md-toolbar color="vibrant" aria-label="Document actions">
+  <md-icon-button aria-label="Undo"><md-icon>undo</md-icon></md-icon-button>
+  <md-icon-button aria-label="Redo"><md-icon>redo</md-icon></md-icon-button>
+  <md-fab slot="fab" variant="primary" aria-label="Compose"><md-icon slot="icon">add</md-icon></md-fab>
+</md-toolbar>
+```
+
+### 26. Tooltip (`<md-tooltip>`)
 - **Import**: `import 'material/tooltip/tooltip.js'`
 - **Usage**: Wrap the target trigger element inside `<md-tooltip>`.
 - **Attributes / Props**: `type`: `'plain'` (default) | `'rich'`; `text`: `string`; `headline`: `string` (rich); `open`: `boolean`.
@@ -559,4 +580,5 @@ snack('Item archived', {
 - [Switch](https://raw.githubusercontent.com/appoxy/material/main/switch/README.md): Form-associated toggle switches with optional icons.
 - [Tabs](https://raw.githubusercontent.com/appoxy/material/main/tabs/README.md): Primary, secondary, inline-icon, and scrollable tabs.
 - [Text Field](https://raw.githubusercontent.com/appoxy/material/main/text/README.md): Outlined/filled text fields, textareas, color inputs, and integrated date/time pickers.
+- [Toolbar](https://raw.githubusercontent.com/appoxy/material/main/toolbar/README.md): Floating horizontal/vertical pill toolbars, full-width docked toolbars, vibrant colors, paired FABs, and scroll hide/collapse.
 - [Tooltip](https://raw.githubusercontent.com/appoxy/material/main/tooltip/README.md): Plain and rich interactive tooltips.

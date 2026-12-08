@@ -7,7 +7,7 @@ import { LitElement, html, css, nothing } from 'lit'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
 
 /**
- * Canonical 25 component directories in appoxy/material.
+ * Canonical 26 component directories in appoxy/material.
  */
 export const COMPONENTS = [
   { slug: 'app', title: 'App Bar', defaultImports: ["import 'material/app/bar.js'"] },
@@ -94,6 +94,7 @@ export const COMPONENTS = [
     defaultImports: ["import 'material/tabs/tabs.js'", "import 'material/tabs/tab.js'"],
   },
   { slug: 'text', title: 'Text Field', defaultImports: ["import 'material/text/text-field.js'"] },
+  { slug: 'toolbar', title: 'Toolbar', defaultImports: ["import 'material/toolbar/toolbar.js'"] },
   { slug: 'tooltip', title: 'Tooltip', defaultImports: ["import 'material/tooltip/tooltip.js'"] },
 ]
 
@@ -145,6 +146,7 @@ export const TAG_TO_MODULE = {
   'md-tab': 'material/tabs/tab.js',
   'md-tabs': 'material/tabs/tabs.js',
   'md-text-field': 'material/text/text-field.js',
+  'md-toolbar': 'material/toolbar/toolbar.js',
   'md-tooltip': 'material/tooltip/tooltip.js',
 }
 
