@@ -104,25 +104,25 @@ syncPosition()
 
 ### Properties & Attributes
 
-| Property            | Attribute             | Type      | Default                          | Description                                                                                                           |
-| ------------------- | --------------------- | --------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `open`              | `open`                | `boolean` | `false`                          | Whether the sheet is currently open.                                                                                  |
-| `position`          | `position`            | `string`  | `'bottom'`                       | Edge to anchor to: `'bottom'`, `'end'` (or `'side'`), `'start'`, `'right'`, or `'left'`.                              |
-| `modal`             | `modal`               | `boolean` | `true`                           | When `true`, displays as a modal sheet with backdrop scrim. When `false`, displays as a standard sheet without scrim. |
-| `type`              | `type`                | `string`  | `''`                             | Optional variant alias (`'modal'` or `'standard'`).                                                                   |
-| `inline`            | `inline`              | `boolean` | `false`                          | Places a standard side sheet in-flow (`position: sticky`) inside a flex/grid container so adjacent content reflows.   |
-| `detached`          | `detached`            | `boolean` | `false`                          | Detaches the sheet from viewport edges with `16px` margins and rounded corners on all four sides.                     |
-| `divider`           | `divider`             | `boolean` | `false`                          | Renders `<md-divider>` separators below the header and above the bottom actions bar.                                  |
-| `headline`          | `headline`            | `string`  | `''`                             | Header title text.                                                                                                    |
-| `hasDragHandle`     | `has-drag-handle`     | `boolean` | `true` (bottom) / `false` (side) | Whether to render the top drag handle pill. Defaults automatically by `position` unless explicitly set.               |
-| `hasCloseButton`    | `has-close-button`    | `boolean` | `true` (side) / `false` (bottom) | Whether to render the header close (`×`) icon button. Defaults automatically by `position` unless explicitly set.     |
-| `hasBackButton`     | `has-back-button`     | `boolean` | `false`                          | Renders a leading back (`←`) icon button in the header that dispatches `back` when clicked.                           |
-| `closeLabel`        | `close-label`         | `string`  | `'Close'`                        | Accessible `aria-label` for the built-in close icon button.                                                           |
-| `backLabel`         | `back-label`          | `string`  | `'Back'`                         | Accessible `aria-label` for the built-in back icon button.                                                            |
-| `returnValue`       | —                     | `string`  | `''`                             | Return value set when closing the sheet (also supports `<form method="dialog">` submitters).                          |
-| `preventScrimClose` | `prevent-scrim-close` | `boolean` | `false`                          | Prevents clicking the backdrop scrim from dismissing a modal sheet.                                                   |
-| `fullWidth`         | `full-width`          | `boolean` | `false`                          | Bypasses max-width constraints (`640px` bottom / `400px` side) to span 100% width.                                    |
-| `quick`             | `quick`               | `boolean` | `false`                          | Skips open and close transitions.                                                                                     |
+| Property            | Attribute             | Type      | Default                          | Description                                                                                                                                      |
+| ------------------- | --------------------- | --------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `open`              | `open`                | `boolean` | `false`                          | Whether the sheet is currently open.                                                                                                             |
+| `position`          | `position`            | `string`  | `'bottom'`                       | Edge to anchor to: `'bottom'`, `'end'` (or `'side'`), `'start'`, `'right'`, or `'left'`.                                                         |
+| `modal`             | `modal`               | `boolean` | `true`                           | When `true`, displays as a modal sheet with backdrop scrim. When `false`, displays as a standard sheet without scrim.                            |
+| `type`              | `type`                | `string`  | `''`                             | Optional variant alias (`'modal'` or `'standard'`).                                                                                              |
+| `inline`            | `inline`              | `boolean` | `false`                          | Places a standard side sheet in-flow (`position: sticky`) inside a flex/grid container so adjacent content reflows.                              |
+| `detached`          | `detached`            | `boolean` | `false`                          | Detaches the sheet from viewport edges with `16px` margins and rounded corners on all four sides.                                                |
+| `divider`           | `divider`             | `boolean` | `false`                          | Renders `<md-divider>` separators below the header and above the bottom actions bar.                                                             |
+| `headline`          | `headline`            | `string`  | `''`                             | Header title text.                                                                                                                               |
+| `hasDragHandle`     | `has-drag-handle`     | `boolean` | `true` (bottom) / `false` (side) | Whether to render the top drag handle pill. Defaults automatically by `position` unless explicitly set.                                          |
+| `hasCloseButton`    | `has-close-button`    | `boolean` | `true` (side) / `false` (bottom) | Whether to render the header close (`×`) icon button. Defaults automatically by `position` unless explicitly set.                                |
+| `hasBackButton`     | `has-back-button`     | `boolean` | `false`                          | Renders a leading back (`←`) icon button in the header that dispatches `back` when clicked.                                                      |
+| `closeLabel`        | `close-label`         | `string`  | `'Close'`                        | Accessible `aria-label` for the built-in close icon button and drag-handle button (falls back to `'Close sheet'` on the drag handle when empty). |
+| `backLabel`         | `back-label`          | `string`  | `'Back'`                         | Accessible `aria-label` for the built-in back icon button.                                                                                       |
+| `returnValue`       | —                     | `string`  | `''`                             | Return value set when closing the sheet (also supports `<form method="dialog">` submitters).                                                     |
+| `preventScrimClose` | `prevent-scrim-close` | `boolean` | `false`                          | Prevents clicking the backdrop scrim from dismissing a modal sheet.                                                                              |
+| `fullWidth`         | `full-width`          | `boolean` | `false`                          | Bypasses max-width constraints (`640px` bottom / `400px` side) to span 100% width.                                                               |
+| `quick`             | `quick`               | `boolean` | `false`                          | Skips open and close transitions.                                                                                                                |
 
 ### Methods
 
@@ -155,15 +155,16 @@ syncPosition()
 
 ### CSS Shadow Parts
 
-| Part          | Description                               |
-| ------------- | ----------------------------------------- |
-| `scrim`       | Modal backdrop scrim element.             |
-| `sheet`       | Primary sheet surface container.          |
-| `drag-handle` | Top drag handle wrapper.                  |
-| `header`      | Header bar containing buttons & headline. |
-| `headline`    | Headline title element.                   |
-| `content`     | Scrollable body container.                |
-| `actions`     | Bottom actions footer container.          |
+| Part          | Description                                              |
+| ------------- | -------------------------------------------------------- |
+| `scrim`       | Modal backdrop scrim element.                            |
+| `sheet`       | Primary sheet surface container.                         |
+| `focus-ring`  | Inward focus ring on the sheet surface container.        |
+| `drag-handle` | Interactive top drag handle dismiss button (`<button>`). |
+| `header`      | Header bar containing buttons & headline.                |
+| `headline`    | Headline title element.                                  |
+| `content`     | Scrollable body container.                               |
+| `actions`     | Bottom actions footer container.                         |
 
 ### CSS Custom Properties
 

@@ -519,7 +519,16 @@ const styles = css`
 
 const SIDE_POSITIONS = new Set(['end', 'side', 'start', 'right', 'left'])
 const DRAG_CLICK_SUPPRESS_PX = 6
-const INERT_EXEMPT_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META', 'NOSCRIPT', 'MD-SNACKBAR'])
+const INERT_EXEMPT_TAGS = new Set([
+  'SCRIPT',
+  'STYLE',
+  'TEMPLATE',
+  'LINK',
+  'META',
+  'NOSCRIPT',
+  'MD-SNACKBAR',
+  'MD-DIALOG',
+])
 const NATIVE_FOCUSABLE_TAGS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'])
 const DEFAULT_MODAL_ROOT = {}
 const MODAL_INERT_STATES = new WeakMap()
@@ -556,6 +565,38 @@ function isExemptFromInert(el) {
   return INERT_EXEMPT_TAGS.has(tag)
 }
 
+function collectShadowSlotSiblings(node, siblings, visitedSlots = new Set()) {
+  let slot = node?.assignedSlot ?? null
+  while (slot && !visitedSlots.has(slot)) {
+    visitedSlots.add(slot)
+    let current = slot
+    while (current) {
+      const parent = current.parentNode ?? current.parentElement
+      if (!parent) break
+      const children = parent.children
+      if (children) {
+        for (let i = 0; i < children.length; i++) {
+          const sibling = children[i]
+          if (sibling && sibling !== current && !isExemptFromInert(sibling)) {
+            siblings.add(sibling)
+          }
+        }
+      }
+      const isShadow =
+        (typeof ShadowRoot !== 'undefined' && parent instanceof ShadowRoot) ||
+        Boolean(parent.host && parent.nodeType === 11)
+      if (isShadow) {
+        break
+      }
+      if (parent.assignedSlot) {
+        collectShadowSlotSiblings(parent, siblings, visitedSlots)
+      }
+      current = parent
+    }
+    slot = slot.assignedSlot ?? null
+  }
+}
+
 function collectOutsideSiblings(sheet) {
   const siblings = new Set()
   const doc = sheet.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
@@ -564,6 +605,9 @@ function collectOutsideSiblings(sheet) {
 
   let current = sheet
   while (current && current !== stopBody && current !== stopDocEl) {
+    if (current.assignedSlot) {
+      collectShadowSlotSiblings(current, siblings)
+    }
     const parent = current.parentNode ?? current.parentElement
     if (!parent) break
     const children = parent.children
@@ -676,6 +720,16 @@ function isNodeDisabledOrHidden(el) {
     if (cs.display === 'none' || cs.visibility === 'hidden') return true
   }
   return false
+}
+
+function isElementInteractableWithin(el, boundary) {
+  if (!el) return false
+  let current = el
+  while (current && current !== boundary) {
+    if (isNodeDisabledOrHidden(current)) return false
+    current = current.parentElement ?? current.parentNode ?? null
+  }
+  return true
 }
 
 function getExplicitTabIndex(el) {
@@ -957,6 +1011,14 @@ export class Sheet extends LitElement {
     super.connectedCallback()
     if (this.hasAttribute('open') && !this.isOpen && !this.isOpening) {
       this.show()
+    } else if (this.isOpen && !this.isClosing) {
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.removeEventListener('keydown', this.handleKeydown)
+        window.addEventListener('keydown', this.handleKeydown)
+      }
+      if (this.isModal) {
+        activateModalInert(this)
+      }
     }
   }
 
@@ -1004,7 +1066,7 @@ export class Sheet extends LitElement {
     if (animId !== this._animId) return
 
     if (typeof document !== 'undefined') {
-      this.prevActiveElement = document.activeElement
+      this.prevActiveElement = getDeepActiveElement(this.ownerDocument ?? document)
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.removeEventListener('keydown', this.handleKeydown)
@@ -1033,7 +1095,7 @@ export class Sheet extends LitElement {
       }
       this.isOpening = false
       this.dispatchEvent(new Event('opened'))
-      if (this.isModal) {
+      if (this.isModal && !this.isFocusInsideSheet()) {
         this.focusContent()
       }
       return
@@ -1216,17 +1278,12 @@ export class Sheet extends LitElement {
     return out
   }
 
-  isFocusInsideSheet(active = getDeepActiveElement()) {
-    if (!active) return false
-    const docActive = typeof document !== 'undefined' ? document.activeElement : null
-    if (docActive === this || active === this || active === this.sheet) return true
-    if (typeof this.contains === 'function' && ((docActive && this.contains(docActive)) || this.contains(active))) {
-      return true
-    }
-    if (typeof this.renderRoot?.contains === 'function' && this.renderRoot.contains(active)) {
-      return true
-    }
-    let current = active
+  isNodeInsideSheet(node) {
+    if (!node) return false
+    if (node === this || node === this.sheet || node === this.renderRoot) return true
+    if (typeof this.contains === 'function' && this.contains(node)) return true
+    if (typeof this.renderRoot?.contains === 'function' && this.renderRoot.contains(node)) return true
+    let current = node
     while (current) {
       if (current === this || current === this.sheet || current === this.renderRoot) {
         return true
@@ -1234,6 +1291,16 @@ export class Sheet extends LitElement {
       current = current.parentNode ?? current.parentElement ?? current.host ?? null
     }
     return false
+  }
+
+  isFocusInsideSheet(
+    active = getDeepActiveElement(this.ownerDocument ?? (typeof document !== 'undefined' ? document : null)),
+  ) {
+    if (!active) return false
+    if (this.isNodeInsideSheet(active)) return true
+    const doc = this.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
+    const docActive = doc?.activeElement ?? null
+    return active === getDeepActiveElement(doc) && this.isNodeInsideSheet(docActive)
   }
 
   isEventOrFocusInsideSheet(e) {
@@ -1247,35 +1314,45 @@ export class Sheet extends LitElement {
         return true
       }
     }
-    const target = e?.target
-    if (target) {
-      if (target === this || target === this.sheet) return true
-      if (typeof this.contains === 'function' && this.contains(target)) return true
-      if (typeof this.renderRoot?.contains === 'function' && this.renderRoot.contains(target)) return true
-      let current = target
-      while (current) {
-        if (current === this || current === this.sheet || current === this.renderRoot) {
-          return true
-        }
-        current = current.parentNode ?? current.parentElement ?? current.host ?? null
-      }
-    }
+    if (this.isNodeInsideSheet(e?.target)) return true
     return this.isFocusInsideSheet()
   }
 
   focusContent() {
-    const autofocusEl = this.querySelector?.('[autofocus]')
-    if (autofocusEl && !isNodeDisabledOrHidden(autofocusEl) && typeof autofocusEl.focus === 'function') {
-      autofocusEl.focus({ preventScroll: true })
-      return
+    const autofocusCandidates =
+      typeof this.querySelectorAll === 'function'
+        ? this.querySelectorAll('[autofocus]')
+        : this.querySelector?.('[autofocus]')
+          ? [this.querySelector('[autofocus]')]
+          : []
+    for (let i = 0; i < autofocusCandidates.length; i++) {
+      const candidate = autofocusCandidates[i]
+      if (isElementInteractableWithin(candidate, this) && typeof candidate.focus === 'function') {
+        candidate.focus({ preventScroll: true })
+        return
+      }
     }
-    const closeBtn =
-      this.renderRoot?.querySelector?.('.close-button-wrapper.visible .close-btn') ??
-      this.renderRoot?.querySelector?.('.close-button-wrapper.visible md-icon-button') ??
-      this.renderRoot?.querySelector?.('.close-btn')
-    if (closeBtn && !isNodeDisabledOrHidden(closeBtn) && typeof closeBtn.focus === 'function') {
-      closeBtn.focus({ preventScroll: true })
-      return
+
+    const closeSlot = this.renderRoot?.querySelector?.('.close-button-wrapper.visible slot[name="close-button"]')
+    const assignedCloseEls = typeof closeSlot?.assignedElements === 'function' ? closeSlot.assignedElements() : []
+    if (this.hasCloseSlot || assignedCloseEls.length > 0) {
+      const slotTabbables = []
+      const seen = new Set()
+      for (let i = 0; i < assignedCloseEls.length; i++) {
+        collectTabbablesFromNode(assignedCloseEls[i], slotTabbables, seen)
+      }
+      if (slotTabbables.length > 0 && typeof slotTabbables[0].focus === 'function') {
+        slotTabbables[0].focus({ preventScroll: true })
+        return
+      }
+    } else {
+      const closeBtn =
+        this.renderRoot?.querySelector?.('.close-button-wrapper.visible .close-btn') ??
+        this.renderRoot?.querySelector?.('.close-button-wrapper.visible md-icon-button')
+      if (closeBtn && !isNodeDisabledOrHidden(closeBtn) && typeof closeBtn.focus === 'function') {
+        closeBtn.focus({ preventScroll: true })
+        return
+      }
     }
     const dragHandle = this.renderRoot?.querySelector?.('.drag-handle-container')
     if (dragHandle && !isNodeDisabledOrHidden(dragHandle) && typeof dragHandle.focus === 'function') {

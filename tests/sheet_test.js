@@ -207,7 +207,10 @@ function createSheetInstance({
   hasDragHandle,
   hasCloseButton,
   slottedChildren = [],
+  slottedCloseEls = [],
   autofocusEl = null,
+  autofocusEls = null,
+  closeWrapperVisible = undefined,
 } = {}) {
   const sheetEl = new Sheet()
   sheetEl.inert = false
@@ -216,6 +219,7 @@ function createSheetInstance({
   sheetEl.modal = modal
   if (hasDragHandle !== undefined) sheetEl.hasDragHandle = hasDragHandle
   if (hasCloseButton !== undefined) sheetEl.hasCloseButton = hasCloseButton
+  if (slottedCloseEls.length > 0) sheetEl.hasCloseSlot = true
 
   const attrs = new Map()
   sheetEl.setAttribute = (k, v) => {
@@ -233,9 +237,16 @@ function createSheetInstance({
     configurable: true,
     get: () => Promise.resolve(true),
   })
+  sheetEl.scheduleUpdate = () => {}
 
   const dragHandleBtn = sheetEl.hasDragHandle ? makeMockElement('button') : null
   const closeBtn = sheetEl.hasCloseButton ? makeMockElement('button') : null
+  const isCloseVisible = closeWrapperVisible ?? Boolean(sheetEl.hasCloseButton || slottedCloseEls.length > 0)
+  const closeSlot = {
+    tagName: 'SLOT',
+    children: closeBtn ? [closeBtn] : [],
+    assignedElements: () => slottedCloseEls,
+  }
   const defaultSlot = {
     tagName: 'SLOT',
     children: [],
@@ -244,7 +255,7 @@ function createSheetInstance({
 
   const surfaceChildren = []
   if (dragHandleBtn) surfaceChildren.push(dragHandleBtn)
-  if (closeBtn) surfaceChildren.push(closeBtn)
+  if (isCloseVisible) surfaceChildren.push(closeSlot)
   surfaceChildren.push(defaultSlot)
 
   const surface = makeMockElement('div', { children: surfaceChildren })
@@ -252,18 +263,23 @@ function createSheetInstance({
   const scrim = sheetEl.isModal ? makeMockElement('div') : null
   const scroller = { scrollTop: 25 }
 
-  for (const child of slottedChildren) {
+  for (const child of [...slottedChildren, ...slottedCloseEls]) {
     child.parentNode = sheetEl
     child.parentElement = sheetEl
   }
-  sheetEl.children = slottedChildren
+  sheetEl.children = [...slottedCloseEls, ...slottedChildren]
   sheetEl.contains = (target) => {
     if (target === sheetEl) return true
-    return slottedChildren.some((c) => (typeof c.contains === 'function' ? c.contains(target) : c === target))
+    return sheetEl.children.some((c) => (typeof c.contains === 'function' ? c.contains(target) : c === target))
   }
+  const resolvedAutofocusEls = autofocusEls ?? (autofocusEl ? [autofocusEl] : [])
   sheetEl.querySelector = (sel) => {
-    if (sel === '[autofocus]') return autofocusEl
+    if (sel === '[autofocus]') return resolvedAutofocusEls[0] ?? null
     return null
+  }
+  sheetEl.querySelectorAll = (sel) => {
+    if (sel === '[autofocus]') return resolvedAutofocusEls
+    return []
   }
 
   const events = []
@@ -293,11 +309,16 @@ function createSheetInstance({
       if (sel === '.scrim') return scrim
       if (sel === '.content-scroller') return scroller
       if (sel === '.drag-handle-container') return dragHandleBtn
+      if (sel === '.close-button-wrapper.visible slot[name="close-button"]') {
+        return isCloseVisible ? closeSlot : null
+      }
       if (
-        sel === '.close-btn' ||
         sel === '.close-button-wrapper.visible .close-btn' ||
         sel === '.close-button-wrapper.visible md-icon-button'
       ) {
+        return isCloseVisible ? closeBtn : null
+      }
+      if (sel === '.close-btn') {
         return closeBtn
       }
       return null
@@ -359,11 +380,12 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
       const mainContent = makeMockElement('main', { children: [triggerBtn] })
       const preInertAside = makeMockElement('aside', { inert: true, attrs: { inert: '' } })
       const snackbar = makeMockElement('md-snackbar')
+      const dialog = makeMockElement('md-dialog')
 
       const { sheetEl: sheet1, dragHandleBtn: handle1 } = createSheetInstance()
       const { sheetEl: sheet2, dragHandleBtn: handle2 } = createSheetInstance()
 
-      for (const node of [mainContent, preInertAside, snackbar, sheet1, sheet2]) {
+      for (const node of [mainContent, preInertAside, snackbar, dialog, sheet1, sheet2]) {
         node.parentNode = env.body
         node.parentElement = env.body
         env.body.children.push(node)
@@ -378,6 +400,7 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
       assert.equal(mainContent.hasAttribute('inert'), true)
       assert.equal(preInertAside.inert, true)
       assert.equal(snackbar.inert, false, 'md-snackbar stays exempt from sibling inert')
+      assert.equal(dialog.inert, false, 'md-dialog stays exempt from sibling inert')
       assert.equal(sheet1.inert, false)
       assert.equal(sheet2.inert, true)
       assert.equal(env.doc.activeElement, handle1)
@@ -618,7 +641,10 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
       })
       assert.equal(clickPrevented, true, 'post-drag click event must be suppressed')
       assert.equal(sheetEl.open, true)
-      sheetEl.cleanupListeners()
+      if (sheetEl._springTimeout) {
+        clearTimeout(sheetEl._springTimeout)
+        sheetEl._springTimeout = null
+      }
 
       // Tap with minor 3px jitter (< 6px) allows click dismissal
       sheetEl.handleHandlePointerDown({
@@ -664,6 +690,199 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
       await Promise.resolve()
       assert.equal(sheetEl.open, false)
       assert.equal(sheetEl.returnValue, 'close')
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('re-attaches keydown listener and sibling inert when an open modal sheet is re-parented', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const siblingA = makeMockElement('section')
+      const siblingB = makeMockElement('section')
+      const containerA = makeMockElement('div', { children: [siblingA] })
+      const containerB = makeMockElement('div', { children: [siblingB] })
+      const { sheetEl } = createSheetInstance()
+
+      for (const node of [containerA, containerB]) {
+        node.parentNode = env.body
+        node.parentElement = env.body
+        env.body.children.push(node)
+      }
+      sheetEl.parentNode = containerA
+      sheetEl.parentElement = containerA
+      containerA.children.push(sheetEl)
+
+      await sheetEl.show()
+      assert.equal(siblingA.inert, true)
+      assert.equal(containerB.inert, true)
+
+      // Disconnect from containerA and re-parent into containerB while open
+      containerA.children.pop()
+      sheetEl.parentNode = null
+      sheetEl.parentElement = null
+      sheetEl.disconnectedCallback()
+      assert.equal(siblingA.inert, false)
+      assert.equal(containerB.inert, false)
+
+      sheetEl.parentNode = containerB
+      sheetEl.parentElement = containerB
+      containerB.children.push(sheetEl)
+      sheetEl.connectedCallback()
+
+      assert.equal(sheetEl.open, true)
+      assert.equal(siblingB.inert, true, 'new container sibling must be marked inert after re-parenting')
+      assert.equal(containerA.inert, true, 'old container must be marked inert after re-parenting')
+
+      // Escape still dismisses via the re-attached keydown listener
+      env.win.dispatchKeydown({ key: 'Escape' })
+      await Promise.resolve()
+      await Promise.resolve()
+      assert.equal(sheetEl.open, false)
+      assert.equal(siblingB.inert, false)
+      assert.equal(containerA.inert, false)
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('restores deep shadow-root activeElement on close and preserves focus set by opened listener in quick mode', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const deepTriggerBtn = makeMockElement('button')
+      const triggerShadow = {
+        delegatesFocus: false,
+        activeElement: deepTriggerBtn,
+        children: [deepTriggerBtn],
+      }
+      const shadowHost = makeMockElement('custom-panel', { shadowRoot: triggerShadow })
+      shadowHost.focus = () => {
+        // Non-focusable shadow host without delegatesFocus does not move focus
+      }
+      deepTriggerBtn.focus = () => {
+        env.doc.activeElement = shadowHost
+        triggerShadow.activeElement = deepTriggerBtn
+      }
+
+      const customTarget = makeMockElement('button')
+      const { sheetEl } = createSheetInstance({
+        slottedChildren: [customTarget],
+      })
+      for (const node of [shadowHost, sheetEl]) {
+        node.parentNode = env.body
+        node.parentElement = env.body
+        env.body.children.push(node)
+      }
+
+      deepTriggerBtn.focus()
+      assert.equal(env.doc.activeElement, shadowHost)
+      assert.equal(triggerShadow.activeElement, deepTriggerBtn)
+
+      sheetEl.addEventListener('opened', () => {
+        customTarget.focus()
+      })
+
+      await sheetEl.show()
+      assert.equal(
+        env.doc.activeElement,
+        customTarget,
+        'quick open path must not clobber focus moved by an opened listener',
+      )
+
+      // Verify isFocusInsideSheet respects an explicit outside argument even while document.activeElement is inside
+      const outsideBtn = makeMockElement('button')
+      assert.equal(sheetEl.isFocusInsideSheet(outsideBtn), false)
+      assert.equal(sheetEl.isFocusInsideSheet(customTarget), true)
+
+      await sheetEl.close('done')
+      assert.equal(env.doc.activeElement, shadowHost)
+      assert.equal(triggerShadow.activeElement, deepTriggerBtn)
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('skips hidden-ancestor [autofocus] and prioritizes custom slot="close-button" over fallback .close-btn', () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const hiddenAutoInput = makeMockElement('input')
+      const hiddenStep = makeMockElement('div', {
+        style: { display: 'none' },
+        children: [hiddenAutoInput],
+      })
+      const visibleAutoInput = makeMockElement('input')
+      const s1 = createSheetInstance({
+        hasCloseButton: true,
+        hasDragHandle: false,
+        slottedChildren: [hiddenStep, visibleAutoInput],
+        autofocusEls: [hiddenAutoInput, visibleAutoInput],
+      })
+      s1.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, visibleAutoInput, 'should skip [autofocus] inside display:none ancestor')
+
+      // Custom slot="close-button" wins over unrendered fallback .close-btn
+      const customCloseBtn = makeMockElement('button')
+      const s2 = createSheetInstance({
+        position: 'end',
+        hasCloseButton: true,
+        slottedCloseEls: [customCloseBtn],
+      })
+      s2.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, customCloseBtn, 'should focus custom slotted close button')
+
+      // Unscoped .close-btn must NOT be focused when .close-button-wrapper is not visible
+      const fallbackAction = makeMockElement('button')
+      const s3 = createSheetInstance({
+        position: 'bottom',
+        hasCloseButton: true,
+        hasDragHandle: false,
+        closeWrapperVisible: false,
+        slottedChildren: [fallbackAction],
+      })
+      s3.sheetEl.focusContent()
+      assert.equal(env.doc.activeElement, fallbackAction, 'must not focus hidden .close-btn outside visible wrapper')
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('marks shadow-root siblings inert when md-sheet is slotted inside a custom layout host', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const shadowHeader = makeMockElement('header')
+      const slotEl = makeMockElement('slot')
+      const shadowMain = makeMockElement('main', { children: [slotEl] })
+      const appShellShadow = {
+        nodeType: 11,
+        children: [shadowHeader, shadowMain],
+        host: null,
+      }
+      shadowHeader.parentNode = appShellShadow
+      shadowMain.parentNode = appShellShadow
+
+      const appShell = makeMockElement('app-shell', { shadowRoot: appShellShadow })
+      appShellShadow.host = appShell
+      appShell.parentNode = env.body
+      appShell.parentElement = env.body
+      env.body.children.push(appShell)
+
+      const lightSibling = makeMockElement('div')
+      const { sheetEl } = createSheetInstance()
+      sheetEl.assignedSlot = slotEl
+      for (const node of [lightSibling, sheetEl]) {
+        node.parentNode = appShell
+        node.parentElement = appShell
+        appShell.children.push(node)
+      }
+
+      await sheetEl.show()
+      assert.equal(lightSibling.inert, true)
+      assert.equal(shadowHeader.inert, true, 'sibling inside host shadow root must be marked inert')
+      assert.equal(shadowMain.inert, false, 'ancestor of slot inside host shadow root must not be inert')
+
+      await sheetEl.close('done')
+      assert.equal(lightSibling.inert, false)
+      assert.equal(shadowHeader.inert, false, 'shadow sibling inert must be restored on close')
     } finally {
       env.restore()
     }
