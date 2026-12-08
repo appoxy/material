@@ -229,6 +229,18 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
       [...new Set(buttonsPending.properties.map((p) => p.element))],
       ['<md-button>', '<md-button-group>', '<md-icon-button>', '<md-fab>', '<md-split-button>'],
     )
+    const splitProps = buttonsPending.properties.filter((p) => p.element === '<md-split-button>')
+    const splitColor = splitProps.find((p) => p.name === 'color')
+    const splitSize = splitProps.find((p) => p.name === 'size')
+    const splitDisabled = splitProps.find((p) => p.name === 'disabled')
+    assert.equal(splitColor.type, "'filled' | 'tonal' | 'outlined' | 'elevated'")
+    assert.equal(splitColor.defaultVal, "'filled'")
+    assert.doesNotMatch(splitColor.description, /default\s*\|/i)
+    assert.equal(splitSize.type, 'string')
+    assert.equal(splitSize.defaultVal, "'small'")
+    assert.doesNotMatch(splitSize.description, /default/i)
+    assert.equal(splitDisabled.type, 'boolean')
+    assert.equal(splitDisabled.defaultVal, 'false')
     const buttonsImports = getComponentImports('buttons', llmsMap.get('buttons'), buttonsParsed)
     assert.ok(buttonsImports.includes("import 'material/buttons/fab-menu.js'"))
     assert.ok(buttonsImports.includes("import 'material/buttons/fab-menu-item.js'"))
@@ -262,6 +274,7 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
       <script>window.__pwned = true</script>
       <scr<script>ipt>window.__nested = true</script>
       <template><script>alert(1)</script><img src=x onerror=alert(1)></template>
+      <svg><a id="svg-x"><rect width="100" height="100"/><set attributeName="href" to="javascript:alert(1)"/><animate attributeName="href" values="javascript:alert(1)"/></a><foreignObject><script>alert(1)</script></foreignObject><use href="data:image/svg+xml,<svg/>"/></svg>
       <iframe src="https://evil.example"></iframe>
       <img src="photo1.jpg" onerror="alert('xss')" onload="evil()" />
       <img/src=x/onerror=alert(1)>
@@ -276,6 +289,7 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     const clean = sanitizeHtmlFragment(dirty, { isPreview: true, scopePrefix: 'p0' })
     assert.doesNotMatch(clean, /<script/i)
     assert.doesNotMatch(clean, /<template/i)
+    assert.doesNotMatch(clean, /<(?:set|animate|animatemotion|animatetransform|foreignobject|use)\b/i)
     assert.doesNotMatch(clean, /<iframe/i)
     assert.doesNotMatch(clean, /\bonerror=/i)
     assert.doesNotMatch(clean, /\bonload=/i)

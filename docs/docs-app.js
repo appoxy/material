@@ -196,6 +196,12 @@ const FORBIDDEN_TAGS = new Set([
   'frameset',
   'form',
   'template',
+  'foreignobject',
+  'animate',
+  'set',
+  'animatemotion',
+  'animatetransform',
+  'use',
 ])
 
 const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'action', 'formaction', 'poster'])
@@ -1342,31 +1348,49 @@ function parsePropClause(clause = '', elementTag = '') {
     let defaultVal = '—'
     let desc = explicitDesc
 
-    if (/\bboolean\b/i.test(note)) {
-      propType = 'boolean'
-      defaultVal = 'false'
-    } else if (/\bnumber\b/i.test(note)) {
-      propType = 'number'
-      defaultVal = '0'
-    } else if (/\bstring\b/i.test(note)) {
-      propType = 'string'
-      defaultVal = "''"
-    }
-
+    let noteConsumedAsType = false
     const defMatch = note.match(/(`'[^']*'`|`[^`]+`|\d+|true|false)\s+default/i)
     if (defMatch) {
       defaultVal = cleanTickText(defMatch[1])
     }
 
-    const cleanedNote = note
-      .replace(/`?(?:boolean|number|string)`?/gi, '')
-      .replace(/^[\s,—-]+|[\s,—-]+$/g, '')
-      .trim()
+    if (/\bboolean\b/i.test(note)) {
+      propType = 'boolean'
+      if (defaultVal === '—') defaultVal = 'false'
+    } else if (/\bnumber\b/i.test(note)) {
+      propType = 'number'
+      if (defaultVal === '—') defaultVal = '0'
+    } else if (/\bstring\b/i.test(note)) {
+      propType = 'string'
+      if (defaultVal === '—') defaultVal = "''"
+    } else if (/\|/.test(note) && /'[^']*'/.test(note)) {
+      propType = cleanTickText(note.replace(/\s+default\b/gi, '')).replace(/\s*\|\s*/g, ' | ')
+      noteConsumedAsType = true
+    } else if (/^`?'[^']*'`?(?:\s+default)?$/i.test(note)) {
+      propType = 'string'
+      if (defaultVal === '—') {
+        defaultVal = cleanTickText(note.replace(/\s+default\b/gi, ''))
+      }
+      noteConsumedAsType = true
+    }
+
+    const cleanedNote = noteConsumedAsType
+      ? ''
+      : note
+          .replace(/(`'[^']*'`|`[^`]+`|\d+|true|false)\s+default/gi, '')
+          .replace(/`?(?:boolean|number|string)`?/gi, '')
+          .replace(/^[\s,—-]+|[\s,—-]+$/g, '')
+          .trim()
     if (cleanedNote && !desc) {
       desc = cleanedNote
     }
     if (!desc) {
-      desc = elementTag ? `Configures \`${propName}\` on \`${elementTag}\`.` : `Configures \`${propName}\`.`
+      const tagLabel = elementTag ? ` on \`${elementTag}\`` : ''
+      if (propType.includes('|') && propType !== 'string | boolean') {
+        desc = `Selects the \`${propName}\` variant${tagLabel}.`
+      } else {
+        desc = `Configures \`${propName}\`${tagLabel}.`
+      }
     }
 
     rows.push({
@@ -2895,14 +2919,20 @@ export class DocsApp extends LitElement {
 
   _navigateToSearch(search) {
     if (typeof window === 'undefined') return
+    const isSameSearch = window.location.search === search
     const targetUrl = `${window.location.pathname}${search}`
-    if (window.location.search !== search) {
+    if (!isSameSearch || window.location.hash !== '') {
       window.history.pushState({}, '', targetUrl)
     }
     this._lastSearch = window.location.search
-    this.route = resolveRoute(window.location.search)
     this.mobileSidebarOpen = false
     window.scrollTo({ top: 0, behavior: 'instant' })
+    if (isSameSearch && this.docData) {
+      const outline = this._getOutlineItems(this.route, this.docData)
+      this.activeHeadingId = outline[0]?.id || ''
+      return
+    }
+    this.route = resolveRoute(window.location.search)
     this._loadCurrentRoute()
   }
 
@@ -3456,8 +3486,7 @@ export class DocsApp extends LitElement {
             ? 'Shell'
             : block.lang.toUpperCase()
       const runnableCode = buildRunnableSnippet(block.code, block.lang, fallbackImports)
-      const canOpenCodePen =
-        (block.lang === 'html' && block.tags?.length > 0) || (block.lang === 'js' && block.tags?.length > 0)
+      const canOpenCodePen = block.lang === 'html' && block.tags?.length > 0
 
       return html`
         <div class="code-panel standalone-code">
@@ -3478,8 +3507,7 @@ export class DocsApp extends LitElement {
                           openInCodePen(
                             buildCodePenPayload({
                               title: `Material ESM — ${this.route.title}`,
-                              htmlCode: block.lang === 'html' ? block.code : `<${block.tags[0]}></${block.tags[0]}>`,
-                              jsCode: block.lang === 'js' ? block.code : '',
+                              htmlCode: block.code,
                               fallbackImports,
                             }),
                           )}>
