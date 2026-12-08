@@ -315,6 +315,146 @@
           </md-menu>
         </div>
       </div>
+
+      <!-- 6. Single-Select Menu -->
+      <div class="card">
+        <span class="spec-badge">Single-Select</span>
+        <h2>Single-Select Menu (<code>selection="single"</code>)</h2>
+        <p>
+          Exclusive radio selection with aligned leading checkmark and <code>role="menuitemradio"</code>. Selecting a
+          new option deselects the previous one and closes the menu.
+        </p>
+
+        <div class="anchor-wrapper">
+          <md-button id="btn-single" color="tonal" onclick="document.getElementById('menu-single').show()">
+            Dietary: <span id="single-val">Vegan</span>
+          </md-button>
+          <md-menu id="menu-single" anchor="btn-single" selection="single">
+            <md-menu-item value="none">
+              <div slot="headline">No restriction</div>
+            </md-menu-item>
+            <md-menu-item value="vegetarian">
+              <div slot="headline">Vegetarian</div>
+            </md-menu-item>
+            <md-menu-item value="vegan" selected>
+              <div slot="headline">Vegan</div>
+            </md-menu-item>
+            <md-menu-item value="gluten-free">
+              <div slot="headline">Gluten-free</div>
+            </md-menu-item>
+          </md-menu>
+        </div>
+      </div>
+
+      <!-- 7. Multi-Select Menu -->
+      <div class="card">
+        <span class="spec-badge">Multi-Select</span>
+        <h2>Multi-Select Menu (<code>selection="multi"</code>)</h2>
+        <p>
+          Stays open while toggling multiple options (click, Space, or Enter). Dismisses on Escape or outside click.
+          Items expose <code>role="menuitemcheckbox"</code> and aligned checkmarks.
+        </p>
+
+        <div class="anchor-wrapper">
+          <md-button id="btn-multi" color="filled" onclick="document.getElementById('menu-multi').show()">
+            Dietary Filters (<span id="multi-count">2</span>)
+          </md-button>
+          <md-menu id="menu-multi" anchor="btn-multi" selection="multi">
+            <md-menu-item value="vegan" selected>
+              <div slot="headline">Vegan</div>
+            </md-menu-item>
+            <md-menu-item value="gluten-free" selected>
+              <div slot="headline">Gluten-free</div>
+            </md-menu-item>
+            <md-menu-item value="dairy-free">
+              <div slot="headline">Dairy-free</div>
+            </md-menu-item>
+            <md-menu-item value="nut-free">
+              <div slot="headline">Nut-free</div>
+            </md-menu-item>
+            <md-menu-item value="kosher" disabled>
+              <div slot="headline">Kosher (unavailable)</div>
+            </md-menu-item>
+          </md-menu>
+        </div>
+        <p style="margin-top: 12px; margin-bottom: 0; font-size: 0.8125rem">
+          Selected: <strong id="multi-val">vegan, gluten-free</strong>
+        </p>
+      </div>
+
+      <!-- 8. Multi-Select with Leading Icons (Vibrant) -->
+      <div class="card">
+        <span class="spec-badge vibrant">Vibrant Multi-Select</span>
+        <h2>Multi-Select with Icons & Checkboxes</h2>
+        <p>
+          Leading icons stay visible while a trailing checkmark marks selected items. Slotted
+          <code>&lt;md-checkbox&gt;</code> controls also stay synced automatically.
+        </p>
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+          <div class="anchor-wrapper">
+            <md-button id="btn-multi-icons" color="tonal" onclick="document.getElementById('menu-multi-icons').show()">
+              Labels
+            </md-button>
+            <md-menu id="menu-multi-icons" anchor="btn-multi-icons" multiselect vibrant>
+              <md-menu-item value="work" selected>
+                <md-icon slot="start">work</md-icon>
+                <div slot="headline">Work</div>
+              </md-menu-item>
+              <md-menu-item value="personal">
+                <md-icon slot="start">person</md-icon>
+                <div slot="headline">Personal</div>
+              </md-menu-item>
+              <md-menu-item value="travel" selected>
+                <md-icon slot="start">flight</md-icon>
+                <div slot="headline">Travel</div>
+              </md-menu-item>
+            </md-menu>
+          </div>
+
+          <div class="anchor-wrapper">
+            <md-button
+              id="btn-multi-check"
+              color="outlined"
+              onclick="document.getElementById('menu-multi-check').show()">
+              Columns
+            </md-button>
+            <md-menu id="menu-multi-check" anchor="btn-multi-check" multiselect>
+              <md-menu-item value="status" selected>
+                <md-checkbox slot="start"></md-checkbox>
+                <div slot="headline">Status</div>
+              </md-menu-item>
+              <md-menu-item value="owner" selected>
+                <md-checkbox slot="start"></md-checkbox>
+                <div slot="headline">Owner</div>
+              </md-menu-item>
+              <md-menu-item value="updated">
+                <md-checkbox slot="start"></md-checkbox>
+                <div slot="headline">Last updated</div>
+              </md-menu-item>
+            </md-menu>
+          </div>
+        </div>
+      </div>
     </div>
+
+    <script type="module">
+      import 'material/checkbox/checkbox.js'
+
+      const singleMenu = document.getElementById('menu-single')
+      const singleVal = document.getElementById('single-val')
+      singleMenu.addEventListener('change', (e) => {
+        singleVal.textContent = e.detail.item.typeaheadText || e.detail.value
+      })
+
+      const multiMenu = document.getElementById('menu-multi')
+      const multiCount = document.getElementById('multi-count')
+      const multiVal = document.getElementById('multi-val')
+      multiMenu.addEventListener('change', (e) => {
+        const vals = e.detail.value
+        multiCount.textContent = String(vals.length)
+        multiVal.textContent = vals.length ? vals.join(', ') : 'None'
+      })
+    </script>
   </body>
 </html>

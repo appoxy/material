@@ -1,6 +1,6 @@
 {
   "name": "material",
-  "version": "3.6.2",
+  "version": "3.7.19",
   "publishConfig": {
     "access": "public"
   },
@@ -15,22 +15,25 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/material-esm/material.git"
+    "url": "git+https://github.com/appoxy/material.git"
   },
   "license": "Apache-2.0",
   "bugs": {
-    "url": "https://github.com/material-esm/material/issues"
+    "url": "https://github.com/appoxy/material/issues"
   },
-  "homepage": "https://github.com/material-esm/material#readme",
+  "homepage": "https://github.com/appoxy/material#readme",
   "scripts": {
     "start": "npx -y serve",
     "build": "echo 'No build required'",
     "deploy": "wrangler deploy",
     "preview": "wrangler preview",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test": "node --test tests/*_test.js"
   },
   "type": "module",
   "files": [
+    "llms.txt",
+    "**/*.md",
     "**/*.js",
     "**/*.js.map",
     "**/*.d.ts",

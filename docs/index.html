@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Documentation — Material ESM</title>
+    <meta
+      name="description"
+      content="Interactive Material Design 3 Web Components documentation with live ESM previews, copyable snippets, CodePen launchers, and API reference tables." />
+    <link rel="icon" href="../demo/images/material.jpeg" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600&display=swap" />
+
+    <script>
+      ;(function () {
+        const theme = localStorage.getItem('material-theme') || 'device'
+        document.documentElement.setAttribute('data-theme', theme)
+      })()
+    </script>
+
+    <style>
+      :root {
+        --md-ref-typeface-brand: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        --md-ref-typeface-plain: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        --md-ref-typeface-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --md-sys-typescale-label-large-font: var(--md-ref-typeface-plain);
+        --md-sys-typescale-body-large-font: var(--md-ref-typeface-plain);
+        --md-sys-typescale-body-medium-font: var(--md-ref-typeface-plain);
+        --md-sys-typescale-title-large-font: var(--md-ref-typeface-plain);
+      }
+
+      :root,
+      html[data-theme='light'] {
+        color-scheme: light;
+        --md-sys-color-primary: rgb(78 91 146);
+        --md-sys-color-surface-tint: rgb(78 91 146);
+        --md-sys-color-on-primary: rgb(255 255 255);
+        --md-sys-color-primary-container: rgb(221 225 255);
+        --md-sys-color-on-primary-container: rgb(5 22 75);
+        --md-sys-color-secondary: rgb(104 95 18);
+        --md-sys-color-on-secondary: rgb(255 255 255);
+        --md-sys-color-secondary-container: rgb(242 228 138);
+        --md-sys-color-on-secondary-container: rgb(32 28 0);
+        --md-sys-color-tertiary: rgb(117 84 111);
+        --md-sys-color-on-tertiary: rgb(255 255 255);
+        --md-sys-color-tertiary-container: rgb(255 215 244);
+        --md-sys-color-on-tertiary-container: rgb(44 18 41);
+        --md-sys-color-error: rgb(186 26 26);
+        --md-sys-color-on-error: rgb(255 255 255);
+        --md-sys-color-error-container: rgb(255 218 214);
+        --md-sys-color-on-error-container: rgb(65 0 2);
+        --md-sys-color-background: rgb(255 255 255);
+        --md-sys-color-on-background: rgb(26 28 41);
+        --md-sys-color-surface: rgb(255 255 255);
+        --md-sys-color-on-surface: rgb(26 28 41);
+        --md-sys-color-surface-variant: rgb(226 225 236);
+        --md-sys-color-on-surface-variant: rgb(75 85 101);
+        --md-sys-color-outline: rgb(118 118 128);
+        --md-sys-color-outline-variant: rgb(226 232 240);
+        --md-sys-color-shadow: rgb(0 0 0);
+        --md-sys-color-scrim: rgb(0 0 0);
+        --md-sys-color-inverse-surface: rgb(47 48 54);
+        --md-sys-color-inverse-on-surface: rgb(242 240 247);
+        --md-sys-color-inverse-primary: rgb(183 196 255);
+        --md-sys-color-surface-dim: rgb(219 217 224);
+        --md-sys-color-surface-bright: rgb(251 248 255);
+        --md-sys-color-surface-container-lowest: rgb(255 255 255);
+        --md-sys-color-surface-container-low: rgb(248 250 252);
+        --md-sys-color-surface-container: rgb(241 245 249);
+        --md-sys-color-surface-container-high: rgb(233 236 244);
+        --md-sys-color-surface-container-highest: rgb(226 230 240);
+
+        --docs-header-bg: rgba(255, 255, 255, 0.94);
+        --docs-sidebar-bg: #ffffff;
+        --docs-page-bg: #ffffff;
+        --docs-preview-bg: #ffffff;
+        --docs-table-header-bg: #f8fafc;
+        --docs-border: rgba(203, 213, 225, 0.75);
+        --docs-pill-active-bg: #eef0f8;
+        --docs-pill-active-fg: #4e5b92;
+        --docs-code-bg: #16182b;
+        --docs-code-fg: #e2e8f0;
+        --docs-code-border: #1e223d;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          color-scheme: dark;
+          --md-sys-color-primary: rgb(183 196 255);
+          --md-sys-color-surface-tint: rgb(183 196 255);
+          --md-sys-color-on-primary: rgb(30 45 97);
+          --md-sys-color-primary-container: rgb(54 68 121);
+          --md-sys-color-on-primary-container: rgb(221 225 255);
+          --md-sys-color-secondary: rgb(213 200 113);
+          --md-sys-color-on-secondary: rgb(55 49 0);
+          --md-sys-color-secondary-container: rgb(79 71 0);
+          --md-sys-color-on-secondary-container: rgb(242 228 138);
+          --md-sys-color-tertiary: rgb(228 186 218);
+          --md-sys-color-on-tertiary: rgb(67 39 63);
+          --md-sys-color-tertiary-container: rgb(92 61 86);
+          --md-sys-color-on-tertiary-container: rgb(255 215 244);
+          --md-sys-color-error: rgb(255 180 171);
+          --md-sys-color-on-error: rgb(105 0 5);
+          --md-sys-color-error-container: rgb(147 0 10);
+          --md-sys-color-on-error-container: rgb(255 218 214);
+          --md-sys-color-background: rgb(18 19 24);
+          --md-sys-color-on-background: rgb(227 225 233);
+          --md-sys-color-surface: rgb(22 24 31);
+          --md-sys-color-on-surface: rgb(227 225 233);
+          --md-sys-color-surface-variant: rgb(69 70 79);
+          --md-sys-color-on-surface-variant: rgb(198 197 208);
+          --md-sys-color-outline: rgb(144 144 154);
+          --md-sys-color-outline-variant: rgb(62 65 78);
+          --md-sys-color-shadow: rgb(0 0 0);
+          --md-sys-color-scrim: rgb(0 0 0);
+          --md-sys-color-inverse-surface: rgb(227 225 233);
+          --md-sys-color-inverse-on-surface: rgb(47 48 54);
+          --md-sys-color-inverse-primary: rgb(78 91 146);
+          --md-sys-color-surface-dim: rgb(18 19 24);
+          --md-sys-color-surface-bright: rgb(56 57 63);
+          --md-sys-color-surface-container-lowest: rgb(13 14 19);
+          --md-sys-color-surface-container-low: rgb(26 27 34);
+          --md-sys-color-surface-container: rgb(31 33 41);
+          --md-sys-color-surface-container-high: rgb(41 43 52);
+          --md-sys-color-surface-container-highest: rgb(52 54 64);
+
+          --docs-header-bg: rgba(18, 19, 24, 0.92);
+          --docs-sidebar-bg: rgb(18 19 24);
+          --docs-page-bg: rgb(18 19 24);
+          --docs-preview-bg: rgb(25 27 35);
+          --docs-table-header-bg: rgb(28 30 39);
+          --docs-border: rgba(144, 144, 154, 0.22);
+          --docs-pill-active-bg: rgba(84, 100, 168, 0.32);
+          --docs-pill-active-fg: rgb(206 215 255);
+          --docs-code-bg: #101221;
+          --docs-code-fg: #e2e8f0;
+          --docs-code-border: rgba(148, 163, 184, 0.16);
+        }
+      }
+
+      html[data-theme='dark'] {
+        color-scheme: dark;
+        --md-sys-color-primary: rgb(183 196 255);
+        --md-sys-color-surface-tint: rgb(183 196 255);
+        --md-sys-color-on-primary: rgb(30 45 97);
+        --md-sys-color-primary-container: rgb(54 68 121);
+        --md-sys-color-on-primary-container: rgb(221 225 255);
+        --md-sys-color-secondary: rgb(213 200 113);
+        --md-sys-color-on-secondary: rgb(55 49 0);
+        --md-sys-color-secondary-container: rgb(79 71 0);
+        --md-sys-color-on-secondary-container: rgb(242 228 138);
+        --md-sys-color-tertiary: rgb(228 186 218);
+        --md-sys-color-on-tertiary: rgb(67 39 63);
+        --md-sys-color-tertiary-container: rgb(92 61 86);
+        --md-sys-color-on-tertiary-container: rgb(255 215 244);
+        --md-sys-color-error: rgb(255 180 171);
+        --md-sys-color-on-error: rgb(105 0 5);
+        --md-sys-color-error-container: rgb(147 0 10);
+        --md-sys-color-on-error-container: rgb(255 218 214);
+        --md-sys-color-background: rgb(18 19 24);
+        --md-sys-color-on-background: rgb(227 225 233);
+        --md-sys-color-surface: rgb(22 24 31);
+        --md-sys-color-on-surface: rgb(227 225 233);
+        --md-sys-color-surface-variant: rgb(69 70 79);
+        --md-sys-color-on-surface-variant: rgb(198 197 208);
+        --md-sys-color-outline: rgb(144 144 154);
+        --md-sys-color-outline-variant: rgb(62 65 78);
+        --md-sys-color-shadow: rgb(0 0 0);
+        --md-sys-color-scrim: rgb(0 0 0);
+        --md-sys-color-inverse-surface: rgb(227 225 233);
+        --md-sys-color-inverse-on-surface: rgb(47 48 54);
+        --md-sys-color-inverse-primary: rgb(78 91 146);
+        --md-sys-color-surface-dim: rgb(18 19 24);
+        --md-sys-color-surface-bright: rgb(56 57 63);
+        --md-sys-color-surface-container-lowest: rgb(13 14 19);
+        --md-sys-color-surface-container-low: rgb(26 27 34);
+        --md-sys-color-surface-container: rgb(31 33 41);
+        --md-sys-color-surface-container-high: rgb(41 43 52);
+        --md-sys-color-surface-container-highest: rgb(52 54 64);
+
+        --docs-header-bg: rgba(18, 19, 24, 0.92);
+        --docs-sidebar-bg: rgb(18 19 24);
+        --docs-page-bg: rgb(18 19 24);
+        --docs-preview-bg: rgb(25 27 35);
+        --docs-table-header-bg: rgb(28 30 39);
+        --docs-border: rgba(144, 144, 154, 0.22);
+        --docs-pill-active-bg: rgba(84, 100, 168, 0.32);
+        --docs-pill-active-fg: rgb(206 215 255);
+        --docs-code-bg: #101221;
+        --docs-code-fg: #e2e8f0;
+        --docs-code-border: rgba(148, 163, 184, 0.16);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--docs-page-bg);
+        color: var(--md-sys-color-on-background);
+        font-family: var(--md-ref-typeface-plain);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+    </style>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "lit": "https://cdn.jsdelivr.net/npm/lit@3/index.js",
+          "lit/": "https://cdn.jsdelivr.net/npm/lit@3/",
+          "@lit/localize": "https://cdn.jsdelivr.net/npm/@lit/localize/lit-localize.js",
+          "@lit/reactive-element": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/reactive-element.js",
+          "@lit/reactive-element/": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/",
+          "lit-element/lit-element.js": "https://cdn.jsdelivr.net/npm/lit-element@4/lit-element.js",
+          "lit-html": "https://cdn.jsdelivr.net/npm/lit-html@3/lit-html.js",
+          "lit-html/": "https://cdn.jsdelivr.net/npm/lit-html@3/",
+          "marked-down": "https://cdn.jsdelivr.net/gh/treeder/marked-down@2.1.1/marked-down.js",
+          "material/": "../"
+        }
+      }
+    </script>
+
+    <script type="module" src="./docs-app.js"></script>
+  </head>
+  <body>
+    <docs-app></docs-app>
+  </body>
+</html>

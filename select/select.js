@@ -1,4 +1,3 @@
-import { css } from 'lit'
 /**
  * @summary
  * Select menus display a list of choices on temporary surfaces and display the
@@ -28,11 +27,12 @@ import { css } from 'lit'
  */
 var _a
 import '../menu/menu.js'
-import { html, isServer, LitElement, nothing } from 'lit'
+import { css, html, isServer, LitElement, nothing, render } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { html as staticHtml } from 'lit/static-html.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
+import { isActivationClick } from '../internal/events/form-label-activation.js'
 import { redispatchEvent } from '../internal/events/redispatch-event.js'
 import {
   createValidator,
@@ -41,14 +41,39 @@ import {
 } from '../labs/behaviors/constraint-validation.js'
 import { mixinElementInternals } from '../labs/behaviors/element-internals.js'
 import { getFormValue, mixinFormAssociated } from '../labs/behaviors/form-associated.js'
-import { mixinOnReportValidity, onReportValidity } from '../labs/behaviors/on-report-validity.js'
-import { SelectValidator } from '../labs/behaviors/validators/select-validator.js'
+import { mixinOnReportValidity, onReportValidity, resetReportedValidity } from '../labs/behaviors/on-report-validity.js'
+import { Validator } from '../labs/behaviors/validators/validator.js'
 import { getActiveItem } from '../list/internal/list-navigation-helpers.js'
 import { FocusState, isElementInSubtree, isSelectableKey } from '../menu/controllers/shared.js'
 import { TYPEAHEAD_RECORD } from '../menu/controllers/typeaheadController.js'
 import { DEFAULT_TYPEAHEAD_BUFFER_TIME } from '../menu/menu.js'
-import { queryAssignedElements, queryAssignedNodes } from '../utils/query.js'
 import '../internal/field/field.js'
+
+/**
+ * A validator that provides constraint validation that emulates `<select>`
+ * validation.
+ */
+export class SelectValidator extends Validator {
+    computeValidity(state) {
+        if (!this.selectControl) {
+            // Lazily create the platform select
+            this.selectControl = document.createElement('select');
+        }
+        render(html `<option value=${state.value}></option>`, this.selectControl);
+        this.selectControl.value = state.value;
+        this.selectControl.required = state.required;
+        return {
+            validity: this.selectControl.validity,
+            validationMessage: this.selectControl.validationMessage,
+        };
+    }
+    equals(prev, next) {
+        return prev.value === next.value && prev.required === next.required;
+    }
+    copy({ value, required }) {
+        return { value, required };
+    }
+}
 
 const VALUE = Symbol('value')
 // Separate variable needed for closure.
@@ -93,9 +118,9 @@ export class Select extends selectBaseClass {
     color: { type: String },
     quick: { type: Boolean },
     required: { type: Boolean },
-    errorText: { type: String },
+    errorText: { type: String, attribute: 'error-text' },
     label: { type: String },
-    supportingText: { type: String },
+    supportingText: { type: String, attribute: 'supporting-text' },
     error: { type: Boolean, reflect: true },
     menuPositioning: { type: String, attribute: 'menu-positioning' },
     clampMenuWidth: { type: Boolean, attribute: 'clamp-menu-width' },
@@ -273,6 +298,12 @@ export class Select extends selectBaseClass {
     }
     this.addEventListener('focus', this.handleFocus.bind(this))
     this.addEventListener('blur', this.handleBlur.bind(this))
+    this.addEventListener('click', (event) => {
+      if (!isActivationClick(event) || !this.field) {
+        return
+      }
+      this.focus()
+    })
   }
   /**
    * Selects an option given the value of the option, and updates MdSelect's
@@ -298,6 +329,7 @@ export class Select extends selectBaseClass {
    * Reset the select to its default value.
    */
   reset() {
+    this[resetReportedValidity]?.()
     for (const option of this.options) {
       option.selected = option.hasAttribute('selected')
     }
@@ -310,8 +342,8 @@ export class Select extends selectBaseClass {
     invalidEvent?.preventDefault()
     const prevMessage = this.getErrorText()
     this.nativeError = !!invalidEvent
-    this.nativeErrorText = this.validationMessage
-    if (prevMessage === this.getErrorText()) {
+    this.nativeErrorText = this.nativeError ? this.validationMessage : ''
+    if (this.nativeError && prevMessage === this.getErrorText()) {
       this.field?.reannounceError()
     }
   }
@@ -365,6 +397,7 @@ export class Select extends selectBaseClass {
     }
   }
   renderField() {
+    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()
     return staticHtml`
       <md-field
           aria-haspopup="listbox"
@@ -372,10 +405,12 @@ export class Select extends selectBaseClass {
           part="field"
           id="field"
           tabindex=${this.disabled ? '-1' : '0'}
-          aria-label=${this.ariaLabel || nothing}
+          aria-label=${ariaLabel || nothing}
           aria-describedby="description"
           aria-expanded=${this.open ? 'true' : 'false'}
           aria-controls="listbox"
+          aria-invalid=${this.hasError ? 'true' : this.ariaInvalid || 'false'}
+          aria-required=${this.required ? 'true' : this.ariaRequired || nothing}
           class="field"
           color=${this.color}
           label=${this.label}
@@ -422,7 +457,7 @@ export class Select extends selectBaseClass {
     return html`<div id="label">${this.displayText || html`&nbsp;`}</div>`
   }
   renderMenu() {
-    const ariaLabel = this.label || this.ariaLabel
+    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()
     return html`<div class="menu-wrapper">
       <md-menu
         id="listbox"
@@ -518,6 +553,9 @@ export class Select extends selectBaseClass {
     }
   }
   handleClick() {
+    if (this.disabled) {
+      return
+    }
     this.open = !this.open
   }
   handleFocus() {
@@ -567,6 +605,7 @@ export class Select extends selectBaseClass {
     // which fire whenever the option element changes (value or selectedIndex)
     // on user interaction.
     let hasSelectedOptionChanged = false
+    const prevValue = this[VALUE]
     if (selectedOptions.length) {
       const [firstSelectedOption] = selectedOptions[0]
       hasSelectedOptionChanged = this.lastSelectedOption !== firstSelectedOption
@@ -578,6 +617,9 @@ export class Select extends selectBaseClass {
       this.lastSelectedOption = null
       this[VALUE] = ''
       this.displayText = ''
+    }
+    if (prevValue !== this[VALUE]) {
+      this.requestUpdate('value', prevValue)
     }
     return hasSelectedOptionChanged
   }
@@ -712,10 +754,17 @@ export class Select extends selectBaseClass {
     return this.value
   }
   formResetCallback() {
+    super.formResetCallback()
     this.reset()
   }
   formStateRestoreCallback(state) {
     this.value = state
+  }
+  focus(options) {
+    if (this.disabled) {
+      return
+    }
+    this.field?.focus(options)
   }
   click() {
     this.field?.click()
@@ -731,16 +780,13 @@ export class Select extends selectBaseClass {
     return this.renderRoot?.querySelector('.list-item')
   }
   get headlineElements() {
-    // return this.renderRoot?.querySelectorAll('slot[name="headline"]')
-    return queryAssignedElements(this, { slot: 'headline' })
+    return this.renderRoot?.querySelector('slot[name="headline"]')?.assignedElements() ?? []
   }
   get supportingTextElements() {
-    // return this.renderRoot?.querySelectorAll('slot[name="supporting-text"]')
-    return queryAssignedElements(this, { slot: 'supporting-text' })
+    return this.renderRoot?.querySelector('slot[name="supporting-text"]')?.assignedElements() ?? []
   }
   get defaultElements() {
-    // return this.renderRoot?.querySelector('slot').assignedElements({ flatten: true })
-    return queryAssignedElements(this, { flatten: true })
+    return this.renderRoot?.querySelector('slot:not([name])')?.assignedElements({ flatten: true }) ?? []
   }
 
   get field() {
@@ -753,11 +799,10 @@ export class Select extends selectBaseClass {
     return this.renderRoot?.querySelector('#label')
   }
   get leadingIcons() {
-    // return this.renderRoot?.querySelector('slot[name="leading-icon"]').assignedElements({ flatten: true })
-    return queryAssignedElements(this, { slot: 'leading-icon', flatten: true })
+    return this.renderRoot?.querySelector('slot[name="leading-icon"]')?.assignedElements({ flatten: true }) ?? []
   }
   get trailingIcons() {
-    return queryAssignedElements(this, { slot: 'trailing-icon', flatten: true })
+    return this.renderRoot?.querySelector('slot[name="trailing-icon"]')?.assignedElements({ flatten: true }) ?? []
   }
 
   static styles = [

@@ -1,23 +1,261 @@
-import { LitElement, css, html, nothing } from 'lit'
+import { LitElement, css, html, isServer, nothing } from 'lit'
 import '../internal/field/field.js'
 import '../icon/icon.js'
-import '../buttons/icon-button.js'
-import '../pickers/datetime-picker-dialog.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { live } from 'lit/directives/live.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { html as staticHtml } from 'lit/static-html.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
+import { isActivationClick } from '../internal/events/form-label-activation.js'
 import { redispatchEvent } from '../internal/events/redispatch-event.js'
 import {
   createValidator,
   getValidityAnchor,
   mixinConstraintValidation,
 } from '../labs/behaviors/constraint-validation.js'
-import { mixinElementInternals } from '../labs/behaviors/element-internals.js'
+import { internals, mixinElementInternals } from '../labs/behaviors/element-internals.js'
 import { getFormValue, mixinFormAssociated } from '../labs/behaviors/form-associated.js'
-import { mixinOnReportValidity, onReportValidity } from '../labs/behaviors/on-report-validity.js'
-import { TextFieldValidator } from '../labs/behaviors/validators/text-field-validator.js'
+import { mixinOnReportValidity, onReportValidity, resetReportedValidity } from '../labs/behaviors/on-report-validity.js'
+import { Validator } from '../labs/behaviors/validators/validator.js'
+
+/**
+ * A validator that provides constraint validation that emulates `<input>` and
+ * `<textarea>` validation.
+ */
+export class TextFieldValidator extends Validator {
+    computeValidity({ state, renderedControl }) {
+        let inputOrTextArea = renderedControl;
+        if (isInputState(state) && !inputOrTextArea) {
+            // Get cached <input> or create it.
+            inputOrTextArea = this.inputControl || document.createElement('input');
+            // Cache the <input> to re-use it next time.
+            this.inputControl = inputOrTextArea;
+        }
+        else if (!inputOrTextArea) {
+            // Get cached <textarea> or create it.
+            inputOrTextArea =
+                this.textAreaControl || document.createElement('textarea');
+            // Cache the <textarea> to re-use it next time.
+            this.textAreaControl = inputOrTextArea;
+        }
+        // Set this variable so we can check it for input-specific properties.
+        const input = isInputState(state)
+            ? inputOrTextArea
+            : null;
+        // Set input's "type" first, since this can change the other properties
+        if (input) {
+            input.type = state.type;
+        }
+        if (inputOrTextArea.value !== state.value) {
+            // Only programmatically set the value if there's a difference. When using
+            // the rendered control, the value will always be up to date. Setting the
+            // property (even if it's the same string) will reset the internal <input>
+            // dirty flag, making minlength and maxlength validation reset.
+            inputOrTextArea.value = state.value;
+        }
+        inputOrTextArea.required = state.required;
+        // The following IDLAttribute properties will always hydrate an attribute,
+        // even if set to a the default value ('' or -1). The presence of the
+        // attribute triggers constraint validation, so we must remove the attribute
+        // when empty.
+        if (input) {
+            const inputState = state;
+            if (inputState.pattern) {
+                input.pattern = inputState.pattern;
+            }
+            else {
+                input.removeAttribute('pattern');
+            }
+            if (inputState.min) {
+                input.min = inputState.min;
+            }
+            else {
+                input.removeAttribute('min');
+            }
+            if (inputState.max) {
+                input.max = inputState.max;
+            }
+            else {
+                input.removeAttribute('max');
+            }
+            if (inputState.step) {
+                input.step = inputState.step;
+            }
+            else {
+                input.removeAttribute('step');
+            }
+        }
+        // Use -1 to represent no minlength and maxlength, which is what the
+        // platform input returns. However, it will throw an error if you try to
+        // manually set it to -1.
+        //
+        // While the type is `number`, it may actually be `null` at runtime.
+        // `null > -1` is true since `null` coerces to `0`, so we default null and
+        // undefined to -1.
+        //
+        // We set attributes instead of properties since setting a property may
+        // throw an out of bounds error in relation to the other property.
+        // Attributes will not throw errors while the state is updating.
+        if ((state.minLength ?? -1) > -1) {
+            inputOrTextArea.setAttribute('minlength', String(state.minLength));
+        }
+        else {
+            inputOrTextArea.removeAttribute('minlength');
+        }
+        if ((state.maxLength ?? -1) > -1) {
+            inputOrTextArea.setAttribute('maxlength', String(state.maxLength));
+        }
+        else {
+            inputOrTextArea.removeAttribute('maxlength');
+        }
+        return {
+            validity: inputOrTextArea.validity,
+            validationMessage: inputOrTextArea.validationMessage,
+        };
+    }
+    equals({ state: prev }, { state: next }) {
+        // Check shared input and textarea properties
+        const inputOrTextAreaEqual = prev.type === next.type &&
+            prev.value === next.value &&
+            prev.required === next.required &&
+            prev.minLength === next.minLength &&
+            prev.maxLength === next.maxLength;
+        if (!isInputState(prev) || !isInputState(next)) {
+            // Both are textareas, all relevant properties are equal.
+            return inputOrTextAreaEqual;
+        }
+        // Check additional input-specific properties.
+        return (inputOrTextAreaEqual &&
+            prev.pattern === next.pattern &&
+            prev.min === next.min &&
+            prev.max === next.max &&
+            prev.step === next.step);
+    }
+    copy({ state }) {
+        // Don't hold a reference to the rendered control when copying since we
+        // don't use it when checking if the state changed.
+        return {
+            state: isInputState(state)
+                ? this.copyInput(state)
+                : this.copyTextArea(state),
+            renderedControl: null,
+        };
+    }
+    copyInput(state) {
+        const { type, pattern, min, max, step } = state;
+        return {
+            ...this.copySharedState(state),
+            type,
+            pattern,
+            min,
+            max,
+            step,
+        };
+    }
+    copyTextArea(state) {
+        return {
+            ...this.copySharedState(state),
+            type: state.type,
+        };
+    }
+    copySharedState({ value, required, minLength, maxLength, }) {
+        return { value, required, minLength, maxLength };
+    }
+}
+function isInputState(state) {
+    return state.type !== 'textarea';
+}
+function isFormSubmitter(element) {
+  const tag = element.localName ?? element.tagName?.toLowerCase?.() ?? ''
+  if (tag === 'button') {
+    const type = (element.type ?? element.getAttribute?.('type') ?? 'submit').toLowerCase()
+    return type !== 'button' && type !== 'reset' && type !== 'menu'
+  }
+  if (tag === 'input') {
+    const type = (element.type ?? element.getAttribute?.('type') ?? 'text').toLowerCase()
+    return type === 'submit' || type === 'image'
+  }
+  if (tag === 'md-button' || tag === 'md-icon-button') {
+    if (element.href || element.getAttribute?.('href')) {
+      return false
+    }
+    const type = (element.type ?? element.getAttribute?.('type') ?? 'submit').toLowerCase()
+    return type !== 'button' && type !== 'reset'
+  }
+  return false
+}
+function isOwnedByForm(element, form) {
+  if ('form' in element && element.form !== undefined) {
+    return element.form === form
+  }
+  const formAttr = element.getAttribute?.('form')
+  if (formAttr !== null && formAttr !== undefined) {
+    return Boolean(form.id && formAttr === form.id)
+  }
+  return typeof form.contains === 'function' ? form.contains(element) && element.closest?.('form') === form : true
+}
+function isSubmitterDisabled(submitter) {
+  return Boolean(submitter.disabled || submitter.hasAttribute?.('disabled') || submitter.matches?.(':disabled'))
+}
+function getDefaultFormSubmitter(form) {
+  const root = form.id ? form.getRootNode?.() : null
+  const queryRoot = typeof root?.querySelectorAll === 'function' ? root : form
+  const candidates =
+    typeof queryRoot.querySelectorAll === 'function'
+      ? queryRoot.querySelectorAll('button, input, md-button, md-icon-button')
+      : (form.elements ?? [])
+  for (const candidate of candidates) {
+    if (isOwnedByForm(candidate, form) && isFormSubmitter(candidate)) {
+      return candidate
+    }
+  }
+  return null
+}
+function submitFormWithSubmitter(form, submitter) {
+  if (!submitter) {
+    form.requestSubmit()
+    return
+  }
+  const tag = submitter.localName ?? submitter.tagName?.toLowerCase?.() ?? ''
+  if (tag === 'md-button' || tag === 'md-icon-button') {
+    const elementInternals = submitter[internals]
+    const submitListener = (submitEvent) => {
+      Object.defineProperty(submitEvent, 'submitter', {
+        configurable: true,
+        enumerable: true,
+        get: () => submitter,
+      })
+    }
+    form.addEventListener?.('submit', submitListener, { capture: true, once: true })
+    if (submitter.name && elementInternals) {
+      elementInternals.setFormValue(submitter.value)
+    }
+    try {
+      form.requestSubmit()
+    } finally {
+      if (submitter.name && elementInternals) {
+        elementInternals.setFormValue(null)
+      }
+      form.removeEventListener?.('submit', submitListener, { capture: true })
+    }
+    return
+  }
+  form.requestSubmit(submitter)
+}
+let _pickerDepsPromise = null
+function ensurePickerDeps() {
+  if (!_pickerDepsPromise) {
+    _pickerDepsPromise = Promise.all([
+      import('../buttons/icon-button.js'),
+      import('../pickers/datetime-picker-dialog.js'),
+    ]).catch((err) => {
+      _pickerDepsPromise = null
+      throw err
+    })
+  }
+  return _pickerDepsPromise
+}
+
 // Separate variable needed for closure.
 const textFieldBaseClass = mixinOnReportValidity(
   mixinConstraintValidation(mixinFormAssociated(mixinElementInternals(LitElement))),
@@ -260,6 +498,14 @@ export class TextField extends textFieldBaseClass {
     this.nativeErrorText = ''
 
     this.color = 'outlined'
+    if (!isServer) {
+      this.addEventListener('click', (event) => {
+        if (!isActivationClick(event)) {
+          return
+        }
+        this.focus()
+      })
+    }
   }
   /**
    * Gets or sets the direction in which selection occurred.
@@ -405,6 +651,7 @@ export class TextField extends textFieldBaseClass {
    * Reset the text field to its default value.
    */
   reset() {
+    this[resetReportedValidity]?.()
     this.dirty = false
     this.value = this.getAttribute('value') ?? (this.type === 'color' ? '#000000' : '')
     this.nativeError = false
@@ -431,6 +678,7 @@ export class TextField extends textFieldBaseClass {
     return html`${this.renderField()} ${this.renderDialog()}`
   }
   updated(changedProperties) {
+    super.updated?.(changedProperties)
     // Keep changedProperties arg so that subclasses may call it
     // If a property such as `type` changes and causes the internal <input>
     // value to change without dispatching an event, re-sync it.
@@ -442,6 +690,9 @@ export class TextField extends textFieldBaseClass {
       this.value = value
     }
     if (changedProperties.has('type')) {
+      if (this.type === 'date' || this.type === 'datetime-local' || this.type === 'time') {
+        ensurePickerDeps().catch(() => {})
+      }
       this.handleIconChange()
     }
   }
@@ -523,18 +774,37 @@ export class TextField extends textFieldBaseClass {
   renderErrorIcon() {
     return html`<slot name="error-icon"><md-icon class="error-icon" aria-hidden="true">error</md-icon></slot>`
   }
+  getPickerTriggerLabel(baseLabel) {
+    const fieldLabel = (this.label || this.ariaLabel || '').trim()
+    return fieldLabel ? `${baseLabel}, ${fieldLabel}` : baseLabel
+  }
   renderDefaultDateIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleDatePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose date')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleDatePickerRequest}
       ><md-icon>calendar_today</md-icon></md-icon-button
     >`
   }
   renderDefaultDateTimeIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleDateTimePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose date and time')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleDateTimePickerRequest}
       ><md-icon>calendar_today</md-icon></md-icon-button
     >`
   }
   renderDefaultTimeIcon() {
-    return html`<md-icon-button type="button" @click=${this.handleTimePickerRequest}
+    return html`<md-icon-button
+      type="button"
+      aria-label=${this.getPickerTriggerLabel('Choose time')}
+      aria-haspopup="dialog"
+      ?disabled=${this.disabled || this.readOnly}
+      @click=${this.handleTimePickerRequest}
       ><md-icon>schedule</md-icon></md-icon-button
     >`
   }
@@ -546,7 +816,8 @@ export class TextField extends textFieldBaseClass {
           .type=${this.type}
           .min=${this.min}
           .max=${this.max}
-          .value=${this.value}></md-datetime-picker-dialog>
+          .value=${this.value}
+          @confirm=${this.handlePickerConfirm}></md-datetime-picker-dialog>
       `
     }
     return nothing
@@ -564,21 +835,35 @@ export class TextField extends textFieldBaseClass {
     this.openPickerDialog()
   }
 
-  openPickerDialog() {
+  handlePickerConfirm(e) {
+    this.value = e.target.value
+    if (this.nativeError) {
+      this.nativeErrorText = this.validationMessage
+    }
+    this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    this.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  async openPickerDialog() {
+    if (this.disabled || this.readOnly) {
+      return
+    }
+    try {
+      await ensurePickerDeps()
+    } catch {
+      return
+    }
+    if (!this.isConnected) return
     const fieldPicker = this.renderRoot.getElementById('datetime-picker-dialog')
     if (fieldPicker) {
       fieldPicker.value = this.value // Ensure value is synced
       fieldPicker.show()
-      fieldPicker.addEventListener('confirm', () => {
-        this.value = fieldPicker.value
-        this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
-        this.dispatchEvent(new Event('change', { bubbles: true }))
-      })
     }
   }
   renderInputOrTextarea() {
     const style = { direction: this.textDirection }
-    const ariaLabel = this.ariaLabel || this.label || nothing
+    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText() || nothing
+    const ariaInvalid = this.hasError ? 'true' : this.ariaInvalid || 'false'
     // lit-anaylzer `autocomplete` types are too strict
     // tslint:disable-next-line:no-any
     const autocomplete = this.autocomplete
@@ -592,7 +877,7 @@ export class TextField extends textFieldBaseClass {
           class="input"
           style=${styleMap(style)}
           aria-describedby="description"
-          aria-invalid=${this.hasError}
+          aria-invalid=${ariaInvalid}
           aria-label=${ariaLabel}
           ?disabled=${this.disabled}
           maxlength=${hasMaxLength ? this.maxLength : nothing}
@@ -613,6 +898,14 @@ export class TextField extends textFieldBaseClass {
     }
     const prefix = this.renderPrefix()
     const suffix = this.renderSuffix()
+    const describedByIds = ['description']
+    if (this.prefixText) {
+      describedByIds.push('prefix')
+    }
+    if (this.suffixText) {
+      describedByIds.push('suffix')
+    }
+    const ariaDescribedBy = describedByIds.join(' ')
     // TODO(b/243805848): remove `as unknown as number` and `as any` once lit
     // analyzer is fixed
     // tslint:disable-next-line:no-any
@@ -623,8 +916,8 @@ export class TextField extends textFieldBaseClass {
         <input
           class="input"
           style=${styleMap(style)}
-          aria-describedby="description"
-          aria-invalid=${this.hasError}
+          aria-describedby=${ariaDescribedBy}
+          aria-invalid=${ariaInvalid}
           aria-label=${ariaLabel}
           ?disabled=${this.disabled}
           inputmode=${inputMode || nothing}
@@ -644,6 +937,7 @@ export class TextField extends textFieldBaseClass {
           @focus=${this.handleFocusChange}
           @blur=${this.handleFocusChange}
           @input=${this.handleInput}
+          @keydown=${this.handleKeydown}
           @select=${this.redispatchEvent}
           autocomplete=${autocomplete || nothing} />
         ${suffix}
@@ -664,7 +958,8 @@ export class TextField extends textFieldBaseClass {
       suffix: isSuffix,
       prefix: !isSuffix,
     }
-    return html`<span class="${classMap(classes)}">${text}</span>`
+    const id = isSuffix ? 'suffix' : 'prefix'
+    return html`<span id=${id} class="${classMap(classes)}">${text}</span>`
   }
   getErrorText() {
     return this.error ? this.errorText : this.nativeErrorText
@@ -679,6 +974,41 @@ export class TextField extends textFieldBaseClass {
   handleInput(event) {
     this.dirty = true
     this.value = event.target.value
+    if (this.nativeError) {
+      this.nativeErrorText = this.validationMessage
+    }
+  }
+  async handleKeydown(event) {
+    if (
+      event.key !== 'Enter' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey ||
+      this.disabled ||
+      this.type === 'textarea' ||
+      this.type === 'color'
+    ) {
+      return
+    }
+    // Wait a full task so bubble-phase keydown listeners on <md-text-field>
+    // or <form> can call event.preventDefault() before implicit submission.
+    await new Promise((resolve) => setTimeout(resolve))
+    if (event.defaultPrevented || this.disabled || this.type === 'textarea' || this.type === 'color') {
+      return
+    }
+    const form = this.form
+    if (!form) {
+      return
+    }
+    const submitter = getDefaultFormSubmitter(form)
+    if (submitter && isSubmitterDisabled(submitter)) {
+      return
+    }
+    submitFormWithSubmitter(form, submitter)
   }
   redispatchEvent(event) {
     redispatchEvent(this, event)
@@ -719,6 +1049,7 @@ export class TextField extends textFieldBaseClass {
     return this.value || (this.type === 'color' ? '#000000' : '')
   }
   formResetCallback() {
+    super.formResetCallback()
     this.reset()
   }
   formStateRestoreCallback(state) {
@@ -743,8 +1074,8 @@ export class TextField extends textFieldBaseClass {
     invalidEvent?.preventDefault()
     const prevMessage = this.getErrorText()
     this.nativeError = !!invalidEvent
-    this.nativeErrorText = this.validationMessage
-    if (prevMessage === this.getErrorText()) {
+    this.nativeErrorText = this.nativeError ? this.validationMessage : ''
+    if (this.nativeError && prevMessage === this.getErrorText()) {
       this.field?.reannounceError()
     }
   }
@@ -886,6 +1217,8 @@ __decorate([
 
       .input::-webkit-calendar-picker-indicator {
         display: none;
+        -webkit-appearance: none;
+        appearance: none;
       }
 
       .input::-webkit-search-decoration,

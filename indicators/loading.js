@@ -180,13 +180,7 @@ function getShapes() {
   return _shapes
 }
 
-function lerpShapes(a, b, t) {
-  const out = new Array(a.length)
-  for (let i = 0; i < a.length; i++) {
-    out[i] = [a[i][0] + (b[i][0] - a[i][0]) * t, a[i][1] + (b[i][1] - a[i][1]) * t]
-  }
-  return out
-}
+const _lerpBuffer = new Float32Array(POINTS_PER_SHAPE * 2)
 
 function getMorphedShape(morphFraction) {
   const shapes = getShapes()
@@ -194,7 +188,105 @@ function getMorphedShape(morphFraction) {
   const from = ((idx % SHAPE_COUNT) + SHAPE_COUNT) % SHAPE_COUNT
   const to = (from + 1) % SHAPE_COUNT
   const t = Math.max(0, Math.min(1, morphFraction - idx))
-  return lerpShapes(shapes[from], shapes[to], t)
+  const a = shapes[from]
+  const b = shapes[to]
+  for (let i = 0; i < a.length; i++) {
+    const j = i * 2
+    _lerpBuffer[j] = a[i][0] + (b[i][0] - a[i][0]) * t
+    _lerpBuffer[j + 1] = a[i][1] + (b[i][1] - a[i][1]) * t
+  }
+  return _lerpBuffer
+}
+
+const _reducedMotionMql =
+  typeof window !== 'undefined' ? (window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null) : null
+const _forcedColorsMql = typeof window !== 'undefined' ? (window.matchMedia?.('(forced-colors: active)') ?? null) : null
+
+// --- Module-Level Shared Ticker & Lazy Observers ---
+const _activeLoaders = new Set()
+const _observedVisibilityLoaders = new Set()
+const _observedResizeLoaders = new Set()
+let _sharedRafId = 0
+let _sharedIo = null
+let _sharedRo = null
+
+function _tickLoaders(ts) {
+  _sharedRafId = 0
+  const reduced = Boolean(_reducedMotionMql?.matches)
+  for (const loader of _activeLoaders) {
+    if (loader.paused || loader._isOffscreen || loader.isConnected === false) {
+      _activeLoaders.delete(loader)
+      loader.rafId = 0
+      continue
+    }
+    try {
+      loader._stepFrame(ts, reduced)
+    } catch (err) {
+      _activeLoaders.delete(loader)
+      loader.rafId = 0
+      console.error(err)
+    }
+  }
+  if (_activeLoaders.size > 0 && !_sharedRafId && typeof requestAnimationFrame !== 'undefined') {
+    _sharedRafId = requestAnimationFrame(_tickLoaders)
+    for (const loader of _activeLoaders) {
+      loader.rafId = _sharedRafId
+    }
+  }
+}
+
+function _handleLoadingIntersections(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (target && _observedVisibilityLoaders.has(target)) {
+      target._onIntersection(entry.isIntersecting)
+    }
+  }
+}
+
+function _observeLoadingVisibility(loader) {
+  if (typeof IntersectionObserver === 'undefined' || _observedVisibilityLoaders.has(loader)) return
+  if (!_sharedIo) {
+    _sharedIo = new IntersectionObserver(_handleLoadingIntersections, { rootMargin: '50px' })
+  }
+  _observedVisibilityLoaders.add(loader)
+  _sharedIo.observe(loader)
+}
+
+function _unobserveLoadingVisibility(loader) {
+  if (!_observedVisibilityLoaders.delete(loader)) return
+  _sharedIo?.unobserve(loader)
+  if (_observedVisibilityLoaders.size === 0 && _sharedIo) {
+    _sharedIo.disconnect()
+    _sharedIo = null
+  }
+}
+
+function _handleLoadingResizes(entries) {
+  for (const entry of entries) {
+    const target = entry.target
+    if (target && _observedResizeLoaders.has(target) && target._explicitSize == null) {
+      target._syncCanvasSize()
+    }
+  }
+}
+
+function _observeLoadingResize(loader) {
+  if (typeof ResizeObserver === 'undefined' || _observedResizeLoaders.has(loader)) return
+  if (!_sharedRo) {
+    _sharedRo = new ResizeObserver(_handleLoadingResizes)
+  }
+  _observedResizeLoaders.add(loader)
+  _sharedRo.observe(loader)
+}
+
+function _unobserveLoadingResize(loader) {
+  if (!_observedResizeLoaders.delete(loader)) return
+  _sharedRo?.unobserve(loader)
+  if (_observedResizeLoaders.size === 0 && _sharedRo) {
+    _sharedRo.disconnect()
+    _sharedRo = null
+  }
 }
 
 // --- Animator State Machine ---
@@ -279,8 +371,11 @@ function drawIndicator(ctx, cssSize, points, rotation, options) {
   ctx.translate(cx, cy)
   ctx.rotate((rotation * Math.PI) / 180)
   ctx.beginPath()
-  for (let i = 0; i <= points.length; i++) {
-    const [px, py] = points[i % points.length]
+  const count = points.length / 2
+  for (let i = 0; i <= count; i++) {
+    const j = (i % count) * 2
+    const px = points[j]
+    const py = points[j + 1]
     if (i === 0) ctx.moveTo(px * scale, py * scale)
     else ctx.lineTo(px * scale, py * scale)
   }
@@ -314,8 +409,7 @@ export class Loading extends LitElement {
       position: relative;
       align-items: center;
       justify-content: center;
-      contain: strict;
-      content-visibility: auto;
+      contain: layout style paint;
       width: var(--_size);
       height: var(--_size);
     }
@@ -358,7 +452,20 @@ export class Loading extends LitElement {
     this.resolvedColor = '#6750a4'
     this.resolvedContainerColor = '#eaddff'
     this.frameCount = 0
-    this._resizeObserver = null
+    this._connected = false
+    this._listeningContentVisibility = false
+    this._cvSkipped = false
+    this._ioOffscreen = false
+    this._isOffscreen = false
+    this._onContentVisibilityChange = (e) => {
+      this._cvSkipped = Boolean(e.skipped)
+      this._isOffscreen = this._cvSkipped || this._ioOffscreen
+      if (this._isOffscreen) {
+        this.stopAnimation()
+      } else if (!this.paused) {
+        this.startAnimation()
+      }
+    }
   }
 
   get size() {
@@ -369,13 +476,26 @@ export class Loading extends LitElement {
     const old = this.size
     const parsed = value === null || value === undefined || value === '' ? null : Number(value)
     this._explicitSize = Number.isFinite(parsed) && parsed > 0 ? parsed : null
+    this._syncResizeObserver()
     this.requestUpdate('size', old)
   }
 
   render() {
+    const rawIndicatorColor = this.color || this._defaultIndicatorColor()
+    const rawContainerColor = this.containerColor || this._defaultContainerColor()
+    const indicatorColor = rawIndicatorColor.trim().startsWith('--')
+      ? `var(${rawIndicatorColor.trim()})`
+      : rawIndicatorColor
+    const bgContainerColor = rawContainerColor.trim().startsWith('--')
+      ? `var(${rawContainerColor.trim()})`
+      : rawContainerColor
     return html`
-      <div class="loading" role="progressbar" aria-label=${this.ariaLabel || 'Loading'}>
-        <canvas id="canvas" aria-hidden="true"></canvas>
+      <div
+        class="loading"
+        role="progressbar"
+        aria-label=${this.ariaLabel || 'Loading'}
+        style="color: ${indicatorColor}">
+        <canvas id="canvas" aria-hidden="true" style="color: ${bgContainerColor}"></canvas>
       </div>
     `
   }
@@ -392,9 +512,20 @@ export class Loading extends LitElement {
   }
 
   updateResolvedColors() {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(forced-colors: active)').matches) {
+    if (_forcedColorsMql?.matches) {
       this.resolvedColor = 'CanvasText'
       this.resolvedContainerColor = 'Canvas'
+      return
+    }
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const cs = window.getComputedStyle(this)
+      const loadingEl = this.renderRoot?.querySelector('.loading')
+      const canvasEl = this.renderRoot?.querySelector('#canvas')
+      const computedIndicator = loadingEl ? window.getComputedStyle(loadingEl).color?.trim() : ''
+      const computedContainer = canvasEl ? window.getComputedStyle(canvasEl).color?.trim() : ''
+      this.resolvedColor = computedIndicator || this._resolveColor(this.color || this._defaultIndicatorColor(), cs)
+      this.resolvedContainerColor =
+        computedContainer || this._resolveColor(this.containerColor || this._defaultContainerColor(), cs)
       return
     }
     this.resolvedColor = this._resolveColor(this.color || this._defaultIndicatorColor())
@@ -427,49 +558,74 @@ export class Loading extends LitElement {
     }
   }
 
+  _onIntersection(isIntersecting) {
+    this._ioOffscreen = !isIntersecting
+    this._isOffscreen = this._cvSkipped || this._ioOffscreen
+    if (this._isOffscreen) {
+      this.stopAnimation()
+    } else if (!this.paused) {
+      this.startAnimation()
+    }
+  }
+
+  _stepFrame(ts, reduced) {
+    this.animator.speed = this.speed * (reduced ? 0.25 : 1)
+    this.animator.paused = this.paused
+    this.animator.update(ts)
+
+    this.frameCount++
+    if (this.frameCount % 60 === 0) {
+      this.updateResolvedColors()
+    }
+
+    this._drawCurrentFrame()
+  }
+
   startAnimation() {
-    if (this.paused) return
-    if (this.rafId || typeof requestAnimationFrame === 'undefined') return
+    if (this.paused || this._isOffscreen || this.isConnected === false) return
+    if (this.rafId || _activeLoaders.has(this) || typeof requestAnimationFrame === 'undefined') return
     const canvas = this.renderRoot?.querySelector('#canvas')
     if (!canvas) return
     if (!this.ctx) {
       this._syncCanvasSize()
     }
     this.animator.lastTs = 0
-
-    const loop = (ts) => {
-      const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      this.animator.speed = this.speed * (reduced ? 0.25 : 1)
-      this.animator.paused = this.paused
-      this.animator.update(ts)
-
-      this.frameCount++
-      if (this.frameCount % 60 === 0) {
-        this.updateResolvedColors()
-      }
-
-      this._drawCurrentFrame()
-      this.rafId = requestAnimationFrame(loop)
+    _activeLoaders.add(this)
+    if (!_sharedRafId) {
+      _sharedRafId = requestAnimationFrame(_tickLoaders)
     }
-    this.rafId = requestAnimationFrame(loop)
+    this.rafId = _sharedRafId
   }
 
   stopAnimation() {
-    if (this.rafId && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(this.rafId)
-      this.rafId = 0
+    _activeLoaders.delete(this)
+    this.rafId = 0
+    if (_activeLoaders.size === 0 && _sharedRafId) {
+      if (typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(_sharedRafId)
+      }
+      _sharedRafId = 0
+    }
+  }
+
+  _syncResizeObserver() {
+    if (this._connected && this._explicitSize == null) {
+      _observeLoadingResize(this)
+    } else {
+      _unobserveLoadingResize(this)
     }
   }
 
   connectedCallback() {
+    this._connected = true
     super.connectedCallback()
-    if (typeof ResizeObserver !== 'undefined' && !this._resizeObserver) {
-      this._resizeObserver = new ResizeObserver(() => {
-        if (this._explicitSize == null) {
-          this._syncCanvasSize()
-        }
-      })
-      this._resizeObserver.observe(this)
+    this._syncResizeObserver()
+    if (typeof document !== 'undefined') {
+      if ('oncontentvisibilityautostatechange' in this && !this._listeningContentVisibility) {
+        this.addEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+        this._listeningContentVisibility = true
+      }
+      _observeLoadingVisibility(this)
     }
     if (this.hasUpdated) {
       this.updateResolvedColors()
@@ -482,12 +638,18 @@ export class Loading extends LitElement {
   }
 
   disconnectedCallback() {
+    this._connected = false
     super.disconnectedCallback()
     this.stopAnimation()
-    if (this._resizeObserver) {
-      this._resizeObserver.disconnect()
-      this._resizeObserver = null
+    _unobserveLoadingResize(this)
+    if (this._listeningContentVisibility) {
+      this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
+      this._listeningContentVisibility = false
     }
+    _unobserveLoadingVisibility(this)
+    this._cvSkipped = false
+    this._ioOffscreen = false
+    this._isOffscreen = false
   }
 
   firstUpdated() {
@@ -527,31 +689,31 @@ export class Loading extends LitElement {
     }
   }
 
-  _resolveColor(colorString, depth = 0) {
+  _resolveColor(colorString, cs = null, depth = 0) {
     if (depth > 5) return '#6750a4'
     if (!colorString) return '#6750a4'
     const trimmed = colorString.trim()
-    const windowExists = typeof window !== 'undefined'
+    const style = cs ?? (typeof window !== 'undefined' ? window.getComputedStyle(this) : null)
     if (trimmed === 'currentColor') {
-      return (windowExists ? window.getComputedStyle(this).color : '') || '#6750a4'
+      return style?.color || '#6750a4'
     }
     if (trimmed.startsWith('var(') && trimmed.endsWith(')')) {
       const content = trimmed.substring(4, trimmed.length - 1).trim()
       const commaIdx = content.indexOf(',')
       if (commaIdx === -1) {
         const varName = content.trim()
-        const val = windowExists ? window.getComputedStyle(this).getPropertyValue(varName).trim() : ''
-        return val ? this._resolveColor(val, depth + 1) : '#6750a4'
+        const val = style ? style.getPropertyValue(varName).trim() : ''
+        return val ? this._resolveColor(val, style, depth + 1) : '#6750a4'
       } else {
         const varName = content.substring(0, commaIdx).trim()
         const fallback = content.substring(commaIdx + 1).trim()
-        const val = windowExists ? window.getComputedStyle(this).getPropertyValue(varName).trim() : ''
-        return val ? this._resolveColor(val, depth + 1) : this._resolveColor(fallback, depth + 1)
+        const val = style ? style.getPropertyValue(varName).trim() : ''
+        return val ? this._resolveColor(val, style, depth + 1) : this._resolveColor(fallback, style, depth + 1)
       }
     }
     if (trimmed.startsWith('--')) {
-      const val = windowExists ? window.getComputedStyle(this).getPropertyValue(trimmed).trim() : ''
-      return val ? this._resolveColor(val, depth + 1) : '#6750a4'
+      const val = style ? style.getPropertyValue(trimmed).trim() : ''
+      return val ? this._resolveColor(val, style, depth + 1) : '#6750a4'
     }
     return trimmed
   }

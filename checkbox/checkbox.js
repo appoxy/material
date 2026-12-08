@@ -1,7 +1,6 @@
 import '../internal/focus/focus-ring.js'
 import '../internal/ripple/ripple.js'
 import { html, isServer, LitElement, nothing, css } from 'lit'
-import { property, query, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
 import { dispatchActivationClick, isActivationClick } from '../internal/events/form-label-activation.js'
@@ -101,7 +100,8 @@ export class Checkbox extends checkboxBaseClass {
       'prev-disabled': this.prevDisabled,
     })
     // Needed for closure conformance
-    const { ariaLabel, ariaInvalid } = this
+    const ariaLabel = this.ariaLabel || this.getAssociatedLabelText()
+    const { ariaInvalid } = this
     // Note: <input> needs to be rendered before the <svg> for
     // form.reportValidity() to work in Chrome.
     return html`
@@ -159,6 +159,9 @@ export class Checkbox extends checkboxBaseClass {
   }
   [createValidator]() {
     return new CheckboxValidator(() => this)
+  }
+  get input() {
+    return this.renderRoot?.querySelector('#input')
   }
   [getValidityAnchor]() {
     return this.input
