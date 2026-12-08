@@ -40,16 +40,22 @@ describe('md-slider async ripple queries and hover state', () => {
     slider.renderRoot = undefined
 
     let startSettled = false
+    let endSettled = false
     const startPending = slider.rippleStart.then((val) => {
       startSettled = true
       return val
     })
+    const endPending = slider.rippleEnd.then((val) => {
+      endSettled = true
+      return val
+    })
     await Promise.resolve()
     assert.equal(startSettled, false, 'rippleStart should wait for updateComplete before querying')
+    assert.equal(endSettled, false, 'rippleEnd should wait for updateComplete before querying')
 
     resolveUpdate(true)
     assert.equal(await startPending, null)
-    assert.equal(await slider.rippleEnd, null)
+    assert.equal(await endPending, null)
 
     // 2. Missing matching elements resolve to null
     slider.renderRoot = { querySelector: () => null }
