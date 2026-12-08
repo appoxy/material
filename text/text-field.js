@@ -13,9 +13,9 @@ import {
   getValidityAnchor,
   mixinConstraintValidation,
 } from '../labs/behaviors/constraint-validation.js'
-import { mixinElementInternals } from '../labs/behaviors/element-internals.js'
+import { internals, mixinElementInternals } from '../labs/behaviors/element-internals.js'
 import { getFormValue, mixinFormAssociated } from '../labs/behaviors/form-associated.js'
-import { mixinOnReportValidity, onReportValidity } from '../labs/behaviors/on-report-validity.js'
+import { mixinOnReportValidity, onReportValidity, resetReportedValidity } from '../labs/behaviors/on-report-validity.js'
 import { Validator } from '../labs/behaviors/validators/validator.js'
 
 /**
@@ -164,6 +164,83 @@ export class TextFieldValidator extends Validator {
 }
 function isInputState(state) {
     return state.type !== 'textarea';
+}
+function isFormSubmitter(element) {
+  const tag = element.localName ?? element.tagName?.toLowerCase?.() ?? ''
+  if (tag === 'button') {
+    const type = (element.type ?? element.getAttribute?.('type') ?? 'submit').toLowerCase()
+    return type !== 'button' && type !== 'reset' && type !== 'menu'
+  }
+  if (tag === 'input') {
+    const type = (element.type ?? element.getAttribute?.('type') ?? 'text').toLowerCase()
+    return type === 'submit' || type === 'image'
+  }
+  if (tag === 'md-button' || tag === 'md-icon-button') {
+    if (element.href || element.getAttribute?.('href')) {
+      return false
+    }
+    const type = (element.type ?? element.getAttribute?.('type') ?? 'submit').toLowerCase()
+    return type !== 'button' && type !== 'reset'
+  }
+  return false
+}
+function isOwnedByForm(element, form) {
+  if ('form' in element && element.form !== undefined) {
+    return element.form === form
+  }
+  const formAttr = element.getAttribute?.('form')
+  if (formAttr !== null && formAttr !== undefined) {
+    return Boolean(form.id && formAttr === form.id)
+  }
+  return typeof form.contains === 'function' ? form.contains(element) && element.closest?.('form') === form : true
+}
+function isSubmitterDisabled(submitter) {
+  return Boolean(submitter.disabled || submitter.hasAttribute?.('disabled') || submitter.matches?.(':disabled'))
+}
+function getDefaultFormSubmitter(form) {
+  const root = form.id ? form.getRootNode?.() : null
+  const queryRoot = typeof root?.querySelectorAll === 'function' ? root : form
+  const candidates =
+    typeof queryRoot.querySelectorAll === 'function'
+      ? queryRoot.querySelectorAll('button, input, md-button, md-icon-button')
+      : (form.elements ?? [])
+  for (const candidate of candidates) {
+    if (isOwnedByForm(candidate, form) && isFormSubmitter(candidate)) {
+      return candidate
+    }
+  }
+  return null
+}
+function submitFormWithSubmitter(form, submitter) {
+  if (!submitter) {
+    form.requestSubmit()
+    return
+  }
+  const tag = submitter.localName ?? submitter.tagName?.toLowerCase?.() ?? ''
+  if (tag === 'md-button' || tag === 'md-icon-button') {
+    const elementInternals = submitter[internals]
+    const submitListener = (submitEvent) => {
+      Object.defineProperty(submitEvent, 'submitter', {
+        configurable: true,
+        enumerable: true,
+        get: () => submitter,
+      })
+    }
+    form.addEventListener?.('submit', submitListener, { capture: true, once: true })
+    if (submitter.name && elementInternals) {
+      elementInternals.setFormValue(submitter.value)
+    }
+    try {
+      form.requestSubmit()
+    } finally {
+      if (submitter.name && elementInternals) {
+        elementInternals.setFormValue(null)
+      }
+      form.removeEventListener?.('submit', submitListener, { capture: true })
+    }
+    return
+  }
+  form.requestSubmit(submitter)
 }
 let _pickerDepsPromise = null
 function ensurePickerDeps() {
@@ -574,6 +651,7 @@ export class TextField extends textFieldBaseClass {
    * Reset the text field to its default value.
    */
   reset() {
+    this[resetReportedValidity]?.()
     this.dirty = false
     this.value = this.getAttribute('value') ?? (this.type === 'color' ? '#000000' : '')
     this.nativeError = false
@@ -759,6 +837,9 @@ export class TextField extends textFieldBaseClass {
 
   handlePickerConfirm(e) {
     this.value = e.target.value
+    if (this.nativeError) {
+      this.nativeErrorText = this.validationMessage
+    }
     this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     this.dispatchEvent(new Event('change', { bubbles: true }))
   }
@@ -856,6 +937,7 @@ export class TextField extends textFieldBaseClass {
           @focus=${this.handleFocusChange}
           @blur=${this.handleFocusChange}
           @input=${this.handleInput}
+          @keydown=${this.handleKeydown}
           @select=${this.redispatchEvent}
           autocomplete=${autocomplete || nothing} />
         ${suffix}
@@ -892,6 +974,41 @@ export class TextField extends textFieldBaseClass {
   handleInput(event) {
     this.dirty = true
     this.value = event.target.value
+    if (this.nativeError) {
+      this.nativeErrorText = this.validationMessage
+    }
+  }
+  async handleKeydown(event) {
+    if (
+      event.key !== 'Enter' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey ||
+      this.disabled ||
+      this.type === 'textarea' ||
+      this.type === 'color'
+    ) {
+      return
+    }
+    // Wait a full task so bubble-phase keydown listeners on <md-text-field>
+    // or <form> can call event.preventDefault() before implicit submission.
+    await new Promise((resolve) => setTimeout(resolve))
+    if (event.defaultPrevented || this.disabled || this.type === 'textarea' || this.type === 'color') {
+      return
+    }
+    const form = this.form
+    if (!form) {
+      return
+    }
+    const submitter = getDefaultFormSubmitter(form)
+    if (submitter && isSubmitterDisabled(submitter)) {
+      return
+    }
+    submitFormWithSubmitter(form, submitter)
   }
   redispatchEvent(event) {
     redispatchEvent(this, event)
@@ -932,6 +1049,7 @@ export class TextField extends textFieldBaseClass {
     return this.value || (this.type === 'color' ? '#000000' : '')
   }
   formResetCallback() {
+    super.formResetCallback()
     this.reset()
   }
   formStateRestoreCallback(state) {
@@ -956,8 +1074,8 @@ export class TextField extends textFieldBaseClass {
     invalidEvent?.preventDefault()
     const prevMessage = this.getErrorText()
     this.nativeError = !!invalidEvent
-    this.nativeErrorText = this.validationMessage
-    if (prevMessage === this.getErrorText()) {
+    this.nativeErrorText = this.nativeError ? this.validationMessage : ''
+    if (this.nativeError && prevMessage === this.getErrorText()) {
       this.field?.reannounceError()
     }
   }
