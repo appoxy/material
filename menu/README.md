@@ -4,6 +4,14 @@ Menus display a list of choices on a temporary surface. They appear when users i
 
 Supports both the Material 3 **Baseline Menu** specification and the updated **Material 3 Expressive Vertical Menu** specification.
 
+## Import
+
+```js
+import 'material/menu/menu.js'
+import 'material/menu/menu-item.js'
+import 'material/menu/sub-menu.js'
+```
+
 ## Basic Usage
 
 ```html

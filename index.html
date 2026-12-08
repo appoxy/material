@@ -822,6 +822,20 @@
         background: rgba(255, 255, 255, 0.25);
       }
 
+      .code-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .code-block-label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--md-sys-color-on-surface-variant);
+        margin: 0 0 0.4rem;
+      }
+
       /* --- Component Showcase --- */
       .filter-chips {
         display: flex;
@@ -1224,7 +1238,7 @@
         <a href="#" class="brand">
           <img src="./demo/images/material.jpeg" alt="Material ESM Logo" />
           <span>Material ESM</span>
-          <span class="version-tag">v3.3.2</span>
+          <span class="version-tag">v3.7.17</span>
         </a>
 
         <ul class="nav-links">
@@ -1578,14 +1592,21 @@
         <!-- CDN Tab -->
         <div id="tab-cdn" class="tab-content active">
           <p style="margin: 0 0 1rem; color: var(--md-sys-color-on-surface-variant)">
-            Add the importmap to your HTML <code>&lt;head&gt;</code> and immediately import components:
+            Add the font stylesheets and importmap to your HTML <code>&lt;head&gt;</code>, then import components:
           </p>
           <div class="code-container">
             <button class="copy-action" onclick="copySnippet(document.getElementById('cdnCode').innerText, this)">
               <span class="material-symbols-outlined" style="font-size: 16px">content_copy</span>
               <span>Copy</span>
             </button>
-            <pre><code id="cdnCode">&lt;!-- 1. Add Importmap in &lt;head&gt; --&gt;
+            <pre><code id="cdnCode">&lt;!-- 1. Load Material Symbols &amp; Google Sans Flex in &lt;head&gt; --&gt;
+&lt;link rel="preconnect" href="https://fonts.googleapis.com" /&gt;
+&lt;link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /&gt;
+&lt;link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;family=Google+Sans+Flex:wght@400;500;700&amp;display=swap" /&gt;
+
+&lt;!-- 2. Add Importmap in &lt;head&gt; --&gt;
 &lt;script type="importmap"&gt;
 {
   "imports": {
@@ -1602,61 +1623,108 @@
 }
 &lt;/script&gt;
 
-&lt;!-- 2. Import components anywhere --&gt;
+&lt;!-- 3. Import components anywhere --&gt;
 &lt;script type="module"&gt;
   import 'material/buttons/button.js'
+  import 'material/icon/icon.js'
   import 'material/text/text-field.js'
 &lt;/script&gt;
 
-&lt;!-- 3. Use components directly --&gt;
+&lt;!-- 4. Use components directly --&gt;
 &lt;md-text-field label="Your Name"&gt;&lt;/md-text-field&gt;
-&lt;md-button color="filled"&gt;Submit&lt;/md-button&gt;</code></pre>
+&lt;md-button color="filled"&gt;
+  &lt;md-icon slot="icon"&gt;send&lt;/md-icon&gt;
+  Submit
+&lt;/md-button&gt;</code></pre>
           </div>
         </div>
 
         <!-- NPM Tab -->
         <div id="tab-npm" class="tab-content">
           <p style="margin: 0 0 1rem; color: var(--md-sys-color-on-surface-variant)">
-            Install via npm or yarn for Vite, Next.js, Rollup, or webpack setups:
+            Install via npm or pnpm, then import individual ESM modules in Vite, Next.js, Rollup, or webpack:
           </p>
-          <div class="code-container">
-            <button class="copy-action" onclick="copySnippet(document.getElementById('npmCode').innerText, this)">
-              <span class="material-symbols-outlined" style="font-size: 16px">content_copy</span>
-              <span>Copy</span>
-            </button>
-            <pre><code id="npmCode"># Install with npm
+          <div class="code-stack">
+            <div>
+              <div class="code-block-label">1. Install package in your terminal</div>
+              <div class="code-container">
+                <button class="copy-action" onclick="copySnippet(document.getElementById('npmCode').innerText, this)">
+                  <span class="material-symbols-outlined" style="font-size: 16px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <pre><code id="npmCode"># Install with npm
 npm install appoxy/material
 
 # Or with pnpm / yarn
-pnpm add appoxy/material
+pnpm add appoxy/material</code></pre>
+              </div>
+            </div>
 
-// In your application code (React, Vue, Svelte, Vite):
+            <div>
+              <div class="code-block-label">2. Import components in JavaScript</div>
+              <div class="code-container">
+                <button
+                  class="copy-action"
+                  onclick="copySnippet(document.getElementById('npmImportsCode').innerText, this)">
+                  <span class="material-symbols-outlined" style="font-size: 16px">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <pre><code id="npmImportsCode">// In your application code (React, Vue, Svelte, Vite):
 import 'material/buttons/button.js'
+import 'material/icon/icon.js'
 import 'material/text/text-field.js'
 import 'material/indicators/progress.js'</code></pre>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- Self-Hosted Tab -->
         <div id="tab-self" class="tab-content">
           <p style="margin: 0 0 1rem; color: var(--md-sys-color-on-surface-variant)">
-            Serve the repository directly from your local static assets directory:
+            Host the Material ESM files locally, then load the icon font, import map, and components in your HTML:
           </p>
           <div class="code-container">
             <button class="copy-action" onclick="copySnippet(document.getElementById('selfCode').innerText, this)">
               <span class="material-symbols-outlined" style="font-size: 16px">content_copy</span>
               <span>Copy</span>
             </button>
-            <pre><code id="selfCode">&lt;!-- Point importmap to your local vendor directory --&gt;
+            <pre><code id="selfCode">&lt;!-- 1. Load Material Symbols &amp; Google Sans Flex in &lt;head&gt; --&gt;
+&lt;link rel="preconnect" href="https://fonts.googleapis.com" /&gt;
+&lt;link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /&gt;
+&lt;link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;family=Google+Sans+Flex:wght@400;500;700&amp;display=swap" /&gt;
+
+&lt;!-- 2. Add Importmap in &lt;head&gt; --&gt;
 &lt;script type="importmap"&gt;
 {
   "imports": {
     "lit": "https://cdn.jsdelivr.net/npm/lit@3/index.js",
     "lit/": "https://cdn.jsdelivr.net/npm/lit@3/",
+    "@lit/localize": "https://cdn.jsdelivr.net/npm/@lit/localize/lit-localize.js",
+    "@lit/reactive-element": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/reactive-element.js",
+    "@lit/reactive-element/": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/",
+    "lit-element/lit-element.js": "https://cdn.jsdelivr.net/npm/lit-element@4/lit-element.js",
+    "lit-html": "https://cdn.jsdelivr.net/npm/lit-html@3/lit-html.js",
+    "lit-html/": "https://cdn.jsdelivr.net/npm/lit-html@3/",
     "material/": "./vendor/material/"
   }
 }
-&lt;/script&gt;</code></pre>
+&lt;/script&gt;
+
+&lt;!-- 3. Import &amp; Use Components --&gt;
+&lt;script type="module"&gt;
+  import 'material/buttons/button.js'
+  import 'material/icon/icon.js'
+  import 'material/text/text-field.js'
+&lt;/script&gt;
+
+&lt;md-text-field label="Your Name"&gt;&lt;/md-text-field&gt;
+&lt;md-button color="filled"&gt;
+  &lt;md-icon slot="icon"&gt;check&lt;/md-icon&gt;
+  Save
+&lt;/md-button&gt;</code></pre>
           </div>
         </div>
       </div>
@@ -2593,6 +2661,7 @@ import 'material/indicators/progress.js'</code></pre>
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && themeMenu?.classList.contains('open')) {
+          e.preventDefault()
           closeThemeMenu()
           themeToggleBtn?.focus()
         }
@@ -2782,6 +2851,27 @@ md-carousel { width: 100%; height: 220px; }`,
           snackbar.show()
         }
       }
+    </script>
+
+    <!-- Runtime Version Sync -->
+    <script type="module">
+      // Synchronize navbar version badge from ./package.json on load
+      async function syncVersionBadge() {
+        try {
+          const res = await fetch('./package.json', { cache: 'no-cache' })
+          if (!res.ok) return
+          const pkg = await res.json()
+          if (pkg && typeof pkg.version === 'string' && pkg.version.trim()) {
+            const normalized = pkg.version.trim().startsWith('v') ? pkg.version.trim() : `v${pkg.version.trim()}`
+            document.querySelectorAll('.version-tag').forEach((el) => {
+              el.textContent = normalized
+            })
+          }
+        } catch {
+          // Keep static fallback version badge when offline
+        }
+      }
+      syncVersionBadge()
     </script>
   </body>
 </html>

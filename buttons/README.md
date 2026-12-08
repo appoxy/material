@@ -1,5 +1,17 @@
 # Buttons
 
+## Import
+
+```js
+import 'material/buttons/button.js'
+import 'material/buttons/button-group.js'
+import 'material/buttons/fab.js'
+import 'material/buttons/fab-menu.js'
+import 'material/buttons/fab-menu-item.js'
+import 'material/buttons/icon-button.js'
+import 'material/buttons/split-button.js'
+```
+
 ## Regular Buttons
 
 [Material 3 expressive buttons](https://m3.material.io/components/buttons/overview).

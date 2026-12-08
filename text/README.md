@@ -1,5 +1,13 @@
 # Text Field
 
+## Import
+
+```js
+import 'material/text/text-field.js'
+```
+
+## Usage
+
 ```html
 <md-text-field label="Name" color="outlined"></md-text-field>
 
