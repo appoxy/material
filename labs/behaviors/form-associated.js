@@ -90,6 +90,104 @@ export const getFormState = Symbol('getFormState');
  *     `mixinElementInternals()`.
  * @return The provided class with `FormAssociated` mixed in.
  */
+const privateLabelObserver = Symbol('privateLabelObserver');
+const privateObservedLabels = Symbol('privateObservedLabels');
+const privateLastLabelText = Symbol('privateLastLabelText');
+const privateRootEntry = Symbol('privateRootEntry');
+const privateSyncLabelObserver = Symbol('privateSyncLabelObserver');
+const privateReadAssociatedLabelText = Symbol('privateReadAssociatedLabelText');
+const privateTrackAssociatedLabels = Symbol('privateTrackAssociatedLabels');
+const rootLabelObservers = new WeakMap();
+function extractLabelNodeText(node, control) {
+    if (!node || node === control) {
+        return '';
+    }
+    if (node.nodeType === 3) {
+        return node.data ?? node.textContent ?? '';
+    }
+    if (node.hidden || node.hasAttribute?.('hidden') || node.getAttribute?.('aria-hidden') === 'true') {
+        return '';
+    }
+    const children = node.childNodes;
+    if (!children) {
+        return typeof node.textContent === 'string' ? node.textContent : '';
+    }
+    let text = '';
+    for (let i = 0; i < children.length; i++) {
+        text += extractLabelNodeText(children[i], control);
+    }
+    return text;
+}
+function mutationTouchesLabel(mutations) {
+    for (const mutation of mutations) {
+        if (mutation.type === 'attributes') {
+            if (mutation.target?.localName === 'label') {
+                return true;
+            }
+            continue;
+        }
+        for (const node of mutation.addedNodes) {
+            if (node.nodeType === 1 && (node.localName === 'label' || (node.firstElementChild && node.querySelector?.('label')))) {
+                return true;
+            }
+        }
+        for (const node of mutation.removedNodes) {
+            if (node.nodeType === 1 && (node.localName === 'label' || (node.firstElementChild && node.querySelector?.('label')))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+function registerRootLabelObserver(element) {
+    if (typeof MutationObserver === 'undefined' || !element.isConnected || typeof element.getRootNode !== 'function') {
+        return null;
+    }
+    const root = element.getRootNode();
+    if (!root || root === element || (root.nodeType !== 9 && root.nodeType !== 11)) {
+        return null;
+    }
+    if (element[privateRootEntry]?.root === root) {
+        return element[privateRootEntry];
+    }
+    if (element[privateRootEntry]) {
+        unregisterRootLabelObserver(element);
+    }
+    let entry = rootLabelObservers.get(root);
+    if (!entry) {
+        const elements = new Set();
+        const observer = new MutationObserver((mutations) => {
+            if (!mutationTouchesLabel(mutations)) {
+                return;
+            }
+            for (const el of elements) {
+                el[privateSyncLabelObserver](true);
+            }
+        });
+        observer.observe(root, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['for'],
+        });
+        entry = { root, observer, elements };
+        rootLabelObservers.set(root, entry);
+    }
+    entry.elements.add(element);
+    return entry;
+}
+function unregisterRootLabelObserver(element) {
+    const entry = element[privateRootEntry];
+    if (!entry) {
+        return;
+    }
+    entry.elements.delete(element);
+    if (entry.elements.size === 0) {
+        entry.observer.disconnect();
+        rootLabelObservers.delete(entry.root);
+    }
+    element[privateRootEntry] = null;
+}
 export function mixinFormAssociated(base) {
     class FormAssociatedElement extends base {
         static properties = {
@@ -102,6 +200,109 @@ export function mixinFormAssociated(base) {
         }
         get labels() {
             return this[internals].labels;
+        }
+        [privateReadAssociatedLabelText]() {
+            let labels;
+            try {
+                labels = this.labels;
+            }
+            catch {
+                return '';
+            }
+            if (!labels || !labels.length) {
+                return '';
+            }
+            const parts = [];
+            for (let i = 0; i < labels.length; i++) {
+                const text = extractLabelNodeText(labels[i], this).replace(/\s+/g, ' ').trim();
+                if (text) {
+                    parts.push(text);
+                }
+            }
+            return parts.join(' ');
+        }
+        getAssociatedLabelText() {
+            const text = this[privateReadAssociatedLabelText]();
+            if (this.isConnected) {
+                this[privateTrackAssociatedLabels] = true;
+                this[privateRootEntry] = registerRootLabelObserver(this);
+                if (!this[privateLabelObserver]) {
+                    this[privateSyncLabelObserver](false, text);
+                }
+                else {
+                    this[privateLastLabelText] = text;
+                }
+            }
+            return text;
+        }
+        connectedCallback() {
+            super.connectedCallback?.();
+            if (this[privateTrackAssociatedLabels]) {
+                this[privateRootEntry] = registerRootLabelObserver(this);
+                this[privateSyncLabelObserver](true);
+            }
+        }
+        disconnectedCallback() {
+            super.disconnectedCallback?.();
+            this[privateLabelObserver]?.disconnect();
+            this[privateLabelObserver] = null;
+            this[privateObservedLabels] = null;
+            unregisterRootLabelObserver(this);
+        }
+        updated(changed) {
+            super.updated?.(changed);
+            if (this[privateTrackAssociatedLabels]) {
+                this[privateSyncLabelObserver](false);
+            }
+        }
+        [privateSyncLabelObserver](notifyOnChange, precomputedText) {
+            const currentText = precomputedText !== undefined ? precomputedText : this[privateReadAssociatedLabelText]();
+            const prevText = this[privateLastLabelText];
+            this[privateLastLabelText] = currentText;
+            if (typeof MutationObserver !== 'undefined' && this.isConnected) {
+                let labels;
+                try {
+                    labels = Array.from(this.labels ?? []);
+                }
+                catch {
+                    labels = [];
+                }
+                const prevLabels = this[privateObservedLabels];
+                const sameLabels = Boolean(prevLabels &&
+                    prevLabels.length === labels.length &&
+                    labels.every((label, index) => label === prevLabels[index]));
+                if (!this[privateLabelObserver] || !sameLabels) {
+                    if (!this[privateLabelObserver]) {
+                        this[privateLabelObserver] = new MutationObserver(() => {
+                            this[privateSyncLabelObserver](true);
+                        });
+                    }
+                    else {
+                        this[privateLabelObserver].disconnect();
+                    }
+                    if (typeof this.nodeType === 'number') {
+                        this[privateLabelObserver].observe(this, {
+                            attributes: true,
+                            attributeFilter: ['id'],
+                        });
+                    }
+                    for (const label of labels) {
+                        if (label && typeof label.nodeType === 'number') {
+                            this[privateLabelObserver].observe(label, {
+                                childList: true,
+                                subtree: true,
+                                characterData: true,
+                                attributes: true,
+                                attributeFilter: ['hidden', 'aria-hidden'],
+                            });
+                        }
+                    }
+                    this[privateObservedLabels] = labels;
+                }
+            }
+            if (notifyOnChange && prevText !== undefined && currentText !== prevText) {
+                this.requestUpdate();
+            }
         }
         // Use @property for the `name` and `disabled` properties to add them to the
         // `observedAttributes` array and trigger `attributeChangedCallback()`.

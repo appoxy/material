@@ -360,7 +360,7 @@ export class MenuItem extends LitElement {
     this._hasStartContent = false
     this._hasEndContent = false
     this._hasSelectionControl = false
-    this.menuItemController = new MenuItemController(this, {
+    this.menuItemController = this.createMenuItemController({
       getHeadlineElements: () => {
         return this.headlineElements
       },
@@ -372,6 +372,14 @@ export class MenuItem extends LitElement {
       },
       getInteractiveElement: () => this.listItemRoot,
     })
+  }
+  /**
+   * Creates the MenuItemController instance for this item. Subclasses can
+   * override this hook to supply a specialized controller without creating
+   * and removing a throwaway base controller.
+   */
+  createMenuItemController(config) {
+    return new MenuItemController(this, config)
   }
   /**
    * The text that is selectable via typeahead. If not set, defaults to the
@@ -496,13 +504,17 @@ export class MenuItem extends LitElement {
     const ariaChecked = this.menuItemController.isCheckable
       ? this.ariaChecked || (this.selected ? 'true' : 'false')
       : this.ariaChecked || nothing
+    const ariaSelected =
+      this.menuItemController.role === 'option'
+        ? this.ariaSelected || (this.selected ? 'true' : 'false')
+        : this.ariaSelected || nothing
     return staticHtml`
       <${tag}
         id="item"
         tabindex=${this.disabled && !isAnchor ? -1 : 0}
         role=${this.menuItemController.role}
         aria-label=${this.ariaLabel || nothing}
-        aria-selected=${this.ariaSelected || nothing}
+        aria-selected=${ariaSelected}
         aria-checked=${ariaChecked}
         aria-disabled=${this.disabled ? 'true' : nothing}
         aria-expanded=${this.ariaExpanded || nothing}
