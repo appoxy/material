@@ -25,7 +25,6 @@ import { css, html, LitElement, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { literal, html as staticHtml } from 'lit/static-html.js'
 import { MenuItemController } from './controllers/menuItemController.js'
-import { queryAssignedElements, queryAssignedNodes } from '../utils/query.js'
 
 export const menuItemStyles = css`
   :host {
@@ -389,13 +388,13 @@ export class MenuItem extends LitElement {
     return this.renderRoot.querySelector('.list-item')
   }
   get headlineElements() {
-    return queryAssignedElements(this, { slot: 'headline' })
+    return this.renderRoot?.querySelector('slot[name="headline"]')?.assignedElements() ?? []
   }
   get supportingTextElements() {
-    return queryAssignedElements(this, { slot: 'supporting-text' })
+    return this.renderRoot?.querySelector('slot[name="supporting-text"]')?.assignedElements() ?? []
   }
   get defaultElements() {
-    return queryAssignedNodes(this, { slot: '' })
+    return this.renderRoot?.querySelector('slot:not([name])')?.assignedNodes() ?? []
   }
 
   firstUpdated(changed) {
@@ -415,8 +414,8 @@ export class MenuItem extends LitElement {
   }
 
   syncSlottedContent() {
-    const startEls = queryAssignedElements(this, { slot: 'start' })
-    const endEls = queryAssignedElements(this, { slot: 'end' })
+    const startEls = this.renderRoot?.querySelector('slot[name="start"]')?.assignedElements() ?? []
+    const endEls = this.renderRoot?.querySelector('slot[name="end"]')?.assignedElements() ?? []
     this._hasStartContent = startEls.length > 0
     this._hasEndContent = endEls.length > 0
     const controls = findSelectionControls([...startEls, ...endEls])
@@ -429,8 +428,8 @@ export class MenuItem extends LitElement {
     const list =
       controls ??
       findSelectionControls([
-        ...queryAssignedElements(this, { slot: 'start' }),
-        ...queryAssignedElements(this, { slot: 'end' }),
+        ...(this.renderRoot?.querySelector('slot[name="start"]')?.assignedElements() ?? []),
+        ...(this.renderRoot?.querySelector('slot[name="end"]')?.assignedElements() ?? []),
       ])
     for (const control of list) {
       const tag = control.tagName?.toLowerCase()

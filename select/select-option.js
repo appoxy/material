@@ -36,7 +36,6 @@ import '../internal/ripple/ripple.js'
 import { html, LitElement, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
-import { queryAssignedElements, queryAssignedNodes } from '../utils/query.js'
 import { MenuItemController } from '../menu/controllers/menuItemController.js'
 
 /**
@@ -188,14 +187,13 @@ export class SelectOption extends LitElement {
     return this.renderRoot.querySelector('.list-item')
   }
   get headlineElements() {
-
-    return queryAssignedElements(this, { slot: 'headline' })
+    return this.renderRoot?.querySelector('slot[name="headline"]')?.assignedElements() ?? []
   }
   get supportingTextElements() {
-    return queryAssignedElements(this, { slot: 'supporting-text' })
+    return this.renderRoot?.querySelector('slot[name="supporting-text"]')?.assignedElements() ?? []
   }
   get defaultElements() {
-    return queryAssignedNodes(this, { slot: '' })
+    return this.renderRoot?.querySelector('slot:not([name])')?.assignedNodes() ?? []
   }
 
   static styles = [menuItemStyles]

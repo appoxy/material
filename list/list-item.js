@@ -5,7 +5,6 @@ import { html, LitElement, nothing, css } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { literal, html as staticHtml } from 'lit/static-html.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
-import { queryAssignedElements, queryAssignedNodes } from '../utils/query.js'
 import { createRequestActivationEvent } from './internal/list-navigation-helpers.js'
 
 const SELECTION_CONTROL_SELECTOR = 'md-checkbox, md-radio, md-switch, input[type="checkbox"], input[type="radio"]'
@@ -141,7 +140,7 @@ export class ListItem extends LitElement {
   }
 
   get headlineText() {
-    const headlineEls = queryAssignedElements(this, { slot: 'headline' })
+    const headlineEls = this.renderRoot?.querySelector('slot[name="headline"]')?.assignedElements() ?? []
     const headline = headlineEls
       .map((el) => el.textContent?.trim())
       .filter(Boolean)
@@ -149,7 +148,7 @@ export class ListItem extends LitElement {
     if (headline) return headline
     const lightHeadline = this.querySelector?.('[slot="headline"]')?.textContent?.trim()
     if (lightHeadline) return lightHeadline
-    const defaultNodes = queryAssignedNodes(this, { slot: '' })
+    const defaultNodes = this.renderRoot?.querySelector('slot:not([name])')?.assignedNodes() ?? []
     const assignedText = defaultNodes
       .map((node) => node.textContent?.trim())
       .filter(Boolean)
@@ -197,8 +196,8 @@ export class ListItem extends LitElement {
   }
 
   syncSlottedContent() {
-    const startEls = queryAssignedElements(this, { slot: 'start' })
-    const endEls = queryAssignedElements(this, { slot: 'end' })
+    const startEls = this.renderRoot?.querySelector('slot[name="start"]')?.assignedElements() ?? []
+    const endEls = this.renderRoot?.querySelector('slot[name="end"]')?.assignedElements() ?? []
     this._hasStartContent = startEls.length > 0
     this._hasEndContent = endEls.length > 0
     const controls = findSelectionControls([...startEls, ...endEls])
@@ -212,8 +211,8 @@ export class ListItem extends LitElement {
     const list =
       controls ??
       findSelectionControls([
-        ...queryAssignedElements(this, { slot: 'start' }),
-        ...queryAssignedElements(this, { slot: 'end' }),
+        ...(this.renderRoot?.querySelector('slot[name="start"]')?.assignedElements() ?? []),
+        ...(this.renderRoot?.querySelector('slot[name="end"]')?.assignedElements() ?? []),
       ])
     for (const control of list) {
       const tag = control.tagName?.toLowerCase()

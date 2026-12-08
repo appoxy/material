@@ -5,7 +5,6 @@
  */
 import { html, LitElement, nothing, css } from 'lit'
 import { isRtl } from '../internal/controller/is-rtl.js'
-import { queryAssignedElements } from '../utils/query.js'
 import '../icon/icon.js'
 import '../internal/elevation/elevation.js'
 import '../internal/focus/focus-ring.js'
@@ -106,7 +105,8 @@ export class Carousel extends LitElement {
   }
 
   get items() {
-    return queryAssignedElements(this, { flatten: true, selector: '[md-carousel-item], md-carousel-item' })
+    const elements = this.renderRoot?.querySelector('slot:not([name])')?.assignedElements({ flatten: true }) ?? []
+    return elements.filter((node) => node.matches('[md-carousel-item], md-carousel-item'))
   }
 
   get scrollerElement() {
