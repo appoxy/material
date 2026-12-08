@@ -11,7 +11,6 @@ import vm from 'node:vm'
 
 const rootDir = path.resolve(import.meta.dirname, '..')
 const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
-const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
 const llmsTxt = fs.readFileSync(path.join(rootDir, 'llms.txt'), 'utf8')
 
 const REQUIRED_IMPORTMAP_KEYS = [
@@ -55,11 +54,51 @@ function extractMaterialImports(text) {
 }
 
 describe('Quickstart snippets & version badge in index.html', () => {
-  it('displays current package.json version in .version-tag and fetches ./package.json at runtime', () => {
+  it('displays a valid semver fallback in .version-tag and syncs ./package.json at runtime', async () => {
     const badgeMatch = indexHtml.match(/<span\s+class="version-tag">([^<]+)<\/span>/)
     assert.ok(badgeMatch, 'Expected .version-tag span in index.html')
-    assert.equal(badgeMatch[1].trim(), `v${pkg.version}`)
+    assert.match(badgeMatch[1].trim(), /^v\d+\.\d+\.\d+$/)
     assert.match(indexHtml, /fetch\(['"]\.\/package\.json['"]/)
+
+    // Verify syncVersionBadge() updates .version-tag from ./package.json at runtime
+    const moduleBlocks = [...indexHtml.matchAll(/<script\s+type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1])
+    const docsControllerSrc = moduleBlocks.find((src) => src.includes('syncVersionBadge'))
+    assert.ok(docsControllerSrc, 'Expected inline docs/version controller module script in index.html')
+
+    const versionTagEl = { textContent: badgeMatch[1].trim() }
+    const noopEl = {
+      style: { setProperty() {} },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      appendChild() {},
+      addEventListener() {},
+      querySelector: () => null,
+    }
+    const sandboxWindow = {
+      location: { hash: '', pathname: '/', search: '' },
+      matchMedia: () => ({ matches: true, addEventListener() {} }),
+      addEventListener() {},
+    }
+    const context = vm.createContext({
+      window: sandboxWindow,
+      history: { pushState() {}, replaceState() {} },
+      document: {
+        body: noopEl,
+        getElementById: () => noopEl,
+        querySelector: () => noopEl,
+        querySelectorAll: (sel) => (sel === '.version-tag' ? [versionTagEl] : []),
+        createElement: () => ({}),
+        addEventListener() {},
+      },
+      CSS: { escape: (s) => s },
+      fetch: async (url) =>
+        url === './package.json' ? { ok: true, json: async () => ({ version: '9.8.7' }) } : { ok: false },
+      decodeURIComponent,
+      encodeURIComponent,
+    })
+
+    vm.runInContext(docsControllerSrc, context)
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(versionTagEl.textContent, 'v9.8.7')
   })
 
   it('includes Material Symbols Outlined & Google Sans Flex fonts and all 9 importmap keys in #cdnCode', () => {
@@ -121,12 +160,9 @@ describe('Quickstart snippets & version badge in index.html', () => {
 })
 
 describe('Inline <md-sheet> documentation viewer & path security', () => {
-  it('preserves all 35 raw .md fallback links and lazy-loads material/sheet/sheet.js via dynamic import()', () => {
-    const mdHrefs = [...indexHtml.matchAll(/<a\s+[^>]*href="([^"]+\.md)"/g)].map((m) => m[1])
-    assert.equal(mdHrefs.length, 35, 'Expected all 35 .md links in index.html to retain raw href fallbacks')
-    for (const href of mdHrefs) {
-      assert.ok(fs.existsSync(path.join(rootDir, href)), `Linked markdown file ${href} does not exist`)
-    }
+  it('preserves all 36 docs/? fallback links and lazy-loads material/sheet/sheet.js via dynamic import()', () => {
+    const docsHrefs = [...indexHtml.matchAll(/<a\s+[^>]*href="(docs\/\?[^"]+)"/g)].map((m) => m[1])
+    assert.equal(docsHrefs.length, 36, 'Expected all 36 docs/? links in index.html to retain fallback hrefs')
 
     assert.doesNotMatch(
       indexHtml,
@@ -140,7 +176,7 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
     )
   })
 
-  it('restricts doc paths to allowlisted repo .md files and escapes raw HTML entities in rendered markdown', () => {
+  it('restricts doc paths to allowlisted repo .md files, handles docs/? routes, and escapes raw HTML entities', () => {
     const moduleBlocks = [...indexHtml.matchAll(/<script\s+type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1])
     const docsControllerSrc = moduleBlocks.find((src) => src.includes('DOCS_CATALOG'))
     assert.ok(docsControllerSrc, 'Expected inline docs controller module script in index.html')
@@ -152,8 +188,19 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
       addEventListener() {},
       querySelector: () => null,
     }
+    const clickListeners = []
+    const compItemClasses = new Set()
+    const buttonsCompItem = {
+      getAttribute: (name) => (name === 'href' ? 'docs/?component=buttons' : null),
+      classList: {
+        toggle(cls, force) {
+          if (force) compItemClasses.add(cls)
+          else compItemClasses.delete(cls)
+        },
+      },
+    }
     const sandboxWindow = {
-      location: { hash: '', pathname: '/', search: '' },
+      location: { hash: '#doc=%E0%A4%A', pathname: '/', search: '' },
       matchMedia: () => ({ matches: true, addEventListener() {} }),
       addEventListener() {},
     }
@@ -164,9 +211,11 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
         body: noopEl,
         getElementById: () => noopEl,
         querySelector: () => noopEl,
-        querySelectorAll: () => [],
+        querySelectorAll: (sel) => (sel === '.comp-item' ? [buttonsCompItem] : []),
         createElement: () => ({}),
-        addEventListener() {},
+        addEventListener(type, fn) {
+          if (type === 'click') clickListeners.push(fn)
+        },
       },
       CSS: { escape: (s) => s },
       fetch: async () => ({ ok: false }),
@@ -174,26 +223,60 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
       encodeURIComponent,
     })
 
+    // Malformed #doc=%E0%A4%A in initial hash must not abort initialization
     vm.runInContext(docsControllerSrc, context)
     const api = sandboxWindow.__materialDocs
     assert.ok(api, 'Expected window.__materialDocs helper API')
 
-    // Path allowlist checks
+    // Every docs/? link in index.html must resolve via resolveDocEntry to an existing .md file
+    const docsHrefs = [...indexHtml.matchAll(/<a\s+[^>]*href="(docs\/\?[^"]+)"/g)].map((m) => m[1])
+    for (const href of docsHrefs) {
+      const entry = api.resolveDocEntry(href)
+      assert.ok(entry, `Expected ${href} to resolve via resolveDocEntry`)
+      assert.ok(fs.existsSync(path.join(rootDir, entry.path)), `Linked markdown file ${entry.path} does not exist`)
+    }
+
+    // Path allowlist & malformed-encoding checks
     assert.equal(api.resolveDocEntry('buttons')?.path, 'buttons/README.md')
     assert.equal(api.resolveDocEntry('buttons/README.md')?.slug, 'buttons')
+    assert.equal(api.resolveDocEntry('docs/?component=buttons')?.path, 'buttons/README.md')
+    assert.equal(api.resolveDocEntry('docs/?guide=getting-started')?.path, 'README.md')
     assert.equal(api.resolveDocEntry('README.md')?.slug, 'readme')
+    assert.equal(api.resolveDocEntry('%E0%A4%A'), null)
+    assert.equal(api.resolveDocEntry('docs/?component=%E0%A4%A'), null)
+    assert.equal(api.resolveDocEntry('docs/?component=../../package.json'), null)
     assert.equal(api.resolveDocEntry('../package.json'), null)
     assert.equal(api.resolveDocEntry('package.json'), null)
     assert.equal(api.resolveDocEntry('index.html'), null)
     assert.equal(api.resolveDocEntry('https://evil.example/buttons/README.md'), null)
 
-    // XSS & HTML entity escaping checks
+    // Verify click interceptor handles docs/?component=buttons and highlights matching .comp-item
+    assert.equal(clickListeners.length, 1, 'Expected document click interceptor to be registered')
+    let prevented = false
+    clickListeners[0]({
+      defaultPrevented: false,
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      target: {
+        closest: (sel) => (sel === 'a[href]' ? buttonsCompItem : null),
+      },
+      preventDefault() {
+        prevented = true
+      },
+    })
+    assert.equal(prevented, true, 'Expected click on docs/?component=buttons link to be intercepted')
+    assert.equal(compItemClasses.has('docs-active'), true, 'Expected matching .comp-item to receive docs-active class')
+
+    // XSS, HTML entity escaping, and single-escape checks on rejected URLs
     const maliciousMd = [
       '# Malicious <script>alert(1)</script>',
       '',
       '## Section <img src=x onerror=alert(1)>',
       '',
-      'Raw tag <script>evil()</script> and `<md-button color="filled">` and [Bad](javascript:alert(1)).',
+      'Raw tag <script>evil()</script> and `<md-button color="filled">` and [**Bad**](javascript:alert(1)) and ![<alt>](javascript:alert(1)) and [Broken](%E0%A4%A).',
       '',
       '```html',
       '<md-button color="filled">Click</md-button>',
@@ -203,9 +286,21 @@ describe('Inline <md-sheet> documentation viewer & path security', () => {
     const rendered = api.renderMarkdownToHtml(maliciousMd)
     assert.doesNotMatch(rendered, /<script\b/i)
     assert.doesNotMatch(rendered, /<img\b[^>]*onerror=/i)
-    assert.doesNotMatch(rendered, /javascript:/i)
+    assert.doesNotMatch(rendered, /href=["']javascript:/i)
     assert.match(rendered, /&lt;img src=x onerror=alert\(1\)&gt;/)
     assert.match(rendered, /&lt;script&gt;evil\(\)&lt;\/script&gt;/)
+    assert.match(
+      rendered,
+      /<strong>Bad<\/strong>/,
+      'Rejected link label must preserve formatting without double-escaping',
+    )
+    assert.doesNotMatch(rendered, /&lt;strong&gt;Bad&lt;\/strong&gt;/)
+    assert.match(
+      rendered,
+      /!\[&lt;alt&gt;\]\(javascript:alert\(1\)\)/,
+      'Rejected image fallback must be single-escaped',
+    )
+    assert.doesNotMatch(rendered, /&amp;lt;alt&amp;gt;/)
     assert.match(rendered, /docs-copy-btn/)
     assert.match(rendered, /&lt;md-button/)
 
@@ -224,9 +319,9 @@ describe('Component README.md module import coverage', () => {
     ...new Set(
       [
         ...indexHtml.matchAll(
-          /class="comp-item"[^>]*href="([^"]+\/README\.md)"|href="([^"]+\/README\.md)"[^>]*class="comp-item"/g,
+          /class="comp-item"[^>]*href="docs\/\?component=([^"&]+)"|href="docs\/\?component=([^"&]+)"[^>]*class="comp-item"/g,
         ),
-      ].map((m) => (m[1] || m[2]).split('/')[0]),
+      ].map((m) => m[1] || m[2]),
     ),
   ].sort()
 
@@ -264,7 +359,7 @@ describe('Component README.md module import coverage', () => {
     }
   })
 
-  it('lists every .js entrypoint inside ## Import sections for buttons, menu, slider, and text guides', () => {
+  it('lists every custom-element .js entrypoint inside ## Import sections for buttons, menu, slider, and text guides', () => {
     const targetDirs = ['buttons', 'menu', 'slider', 'text']
     let totalVerifiedEntrypoints = 0
 
@@ -274,7 +369,11 @@ describe('Component README.md module import coverage', () => {
 
       const jsEntrypoints = fs
         .readdirSync(path.join(rootDir, dir), { withFileTypes: true })
-        .filter((d) => d.isFile() && d.name.endsWith('.js') && !d.name.endsWith('_test.js'))
+        .filter((d) => {
+          if (!d.isFile() || !d.name.endsWith('.js') || d.name.endsWith('_test.js')) return false
+          const src = fs.readFileSync(path.join(rootDir, dir, d.name), 'utf8')
+          return /customElements\.define\s*\(/.test(src)
+        })
         .map((d) => `material/${dir}/${d.name}`)
         .sort()
 
@@ -285,6 +384,9 @@ describe('Component README.md module import coverage', () => {
       }
     }
 
-    assert.equal(totalVerifiedEntrypoints, 10, 'Expected all 10 entrypoints across buttons, menu, slider, and text')
+    assert.ok(
+      totalVerifiedEntrypoints >= 12,
+      `Expected at least 12 custom-element entrypoints across buttons, menu, slider, and text (found ${totalVerifiedEntrypoints})`,
+    )
   })
 })

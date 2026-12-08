@@ -1582,7 +1582,7 @@
         <a href="#" class="brand">
           <img src="./demo/images/material.jpeg" alt="Material ESM Logo" />
           <span>Material ESM</span>
-          <span class="version-tag">v3.7.7</span>
+          <span class="version-tag">v3.7.17</span>
         </a>
 
         <ul class="nav-links">
@@ -3290,9 +3290,49 @@ md-carousel { width: 100%; height: 220px; }`,
         ['text-field', 'text'],
       ])
 
+      function safeDecodeURIComponent(value) {
+        try {
+          return decodeURIComponent(value)
+        } catch {
+          return null
+        }
+      }
+
       function resolveDocEntry(input) {
         if (!input || typeof input !== 'string') return null
-        const raw = decodeURIComponent(input.trim()).replace(/^\.\//, '').split('#')[0]
+        const trimmed = input.trim().split('#')[0]
+        if (!trimmed || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.startsWith('/')) {
+          return null
+        }
+
+        const docsQueryMatch = trimmed.replace(/^\.\//, '').match(/^docs\/\?(.+)$/i)
+        if (docsQueryMatch) {
+          let routeSlug = null
+          for (const pair of docsQueryMatch[1].split('&')) {
+            const eqIdx = pair.indexOf('=')
+            if (eqIdx <= 0) continue
+            const key = safeDecodeURIComponent(pair.slice(0, eqIdx))
+            if (!key) return null
+            const lowerKey = key.toLowerCase()
+            if (lowerKey === 'component' || lowerKey === 'guide') {
+              const val = safeDecodeURIComponent(pair.slice(eqIdx + 1))
+              if (val === null) return null
+              routeSlug = val.trim()
+              break
+            }
+          }
+          if (!routeSlug || routeSlug.includes('..') || routeSlug.includes('/') || routeSlug.includes('\\')) {
+            return null
+          }
+          const lowerRoute = routeSlug.toLowerCase()
+          if (DOCS_BY_SLUG.has(lowerRoute)) return DOCS_BY_SLUG.get(lowerRoute)
+          if (SLUG_ALIASES.has(lowerRoute)) return DOCS_BY_SLUG.get(SLUG_ALIASES.get(lowerRoute))
+          return null
+        }
+
+        const decoded = safeDecodeURIComponent(trimmed)
+        if (decoded === null) return null
+        const raw = decoded.replace(/^\.\//, '')
         if (!raw || raw.includes('..') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) || raw.startsWith('/')) {
           return null
         }
@@ -3331,7 +3371,11 @@ md-carousel { width: 100%; height: 220px; }`,
         }
         const docEntry = resolveDocEntry(trimmed)
         if (docEntry) {
-          return { type: 'doc', url: docEntry.path, entry: docEntry }
+          const docHref =
+            docEntry.slug === 'readme'
+              ? 'docs/?guide=getting-started'
+              : `docs/?component=${encodeURIComponent(docEntry.slug)}`
+          return { type: 'doc', url: docHref, entry: docEntry }
         }
         if (/^\.\/(?:docs|demo)\/[a-zA-Z0-9._/-]+$/.test(trimmed)) {
           return { type: 'asset', url: trimmed }
@@ -3393,13 +3437,19 @@ md-carousel { width: 100%; height: 220px; }`,
         // 1. Protect inline code spans first
         let working = String(rawText).replace(/`([^`]+)`/g, (_, code) => stash(`<code>${escapeHtml(code)}</code>`))
 
+        const restoreTokensEscaped = (text) =>
+          text
+            .split(/(\x00TOK_\d+\x00)/)
+            .map((part) => (/^\x00TOK_(\d+)\x00$/.test(part) ? tokens[Number(part.slice(5, -1))] : escapeHtml(part)))
+            .join('')
+
         // 2. Linked badge images: [![alt](imgUrl)](linkUrl)
         working = working.replace(
           /\[!\[([^\]]*)\]\(((?:\([^)\s]*\)|[^)\s])+)\)\]\(((?:\([^)\s]*\)|[^)\s])+)\)/g,
           (full, alt, imgUrl, linkUrl) => {
             const safeImg = sanitizeHref(imgUrl)
             const safeLink = sanitizeHref(linkUrl)
-            if (!safeImg || !safeLink) return escapeHtml(full)
+            if (!safeImg || !safeLink) return stash(restoreTokensEscaped(full))
             const imgTag = `<img src="${escapeHtml(safeImg.url)}" alt="${escapeHtml(alt)}" loading="lazy" />`
             return stash(
               `<a href="${escapeHtml(safeLink.url)}" target="_blank" rel="noopener noreferrer">${imgTag}</a>`,
@@ -3410,23 +3460,20 @@ md-carousel { width: 100%; height: 220px; }`,
         // 3. Standalone markdown images: ![alt](imgUrl)
         working = working.replace(/!\[([^\]]*)\]\(((?:\([^)\s]*\)|[^)\s])+)\)/g, (full, alt, imgUrl) => {
           const safeImg = sanitizeHref(imgUrl)
-          if (!safeImg) return escapeHtml(full)
+          if (!safeImg) return stash(restoreTokensEscaped(full))
           return stash(`<img src="${escapeHtml(safeImg.url)}" alt="${escapeHtml(alt)}" loading="lazy" />`)
         })
 
         // 4. Markdown links: [label](url)
         working = working.replace(/\[([^\]]+)\]\(((?:\([^)\s]*\)|[^)\s])+)\)/g, (full, label, rawUrl) => {
           const safe = sanitizeHref(rawUrl)
-          if (!safe) return formatEscapedInline(label)
-          const renderedLabel = label.replace(/\x00TOK_(\d+)\x00/g, (_, idx) => tokens[Number(idx)])
-          // Re-run inline formatting safely on non-token label segments
           const safeLabel = label
             .split(/(\x00TOK_\d+\x00)/)
             .map((part) =>
               /^\x00TOK_(\d+)\x00$/.test(part) ? tokens[Number(part.slice(5, -1))] : formatEscapedInline(part),
             )
             .join('')
-          void renderedLabel
+          if (!safe) return stash(safeLabel)
           if (safe.type === 'doc') {
             return stash(
               `<a href="${escapeHtml(safe.url)}" data-doc-slug="${escapeHtml(safe.entry.slug)}">${safeLabel}</a>`,
@@ -3658,7 +3705,10 @@ md-carousel { width: 100%; height: 220px; }`,
 
       function ensureSheetLoaded() {
         if (!sheetModulePromise) {
-          sheetModulePromise = import('material/sheet/sheet.js')
+          sheetModulePromise = import('material/sheet/sheet.js').catch((err) => {
+            sheetModulePromise = null
+            throw err
+          })
         }
         return sheetModulePromise
       }
@@ -3684,7 +3734,8 @@ md-carousel { width: 100%; height: 220px; }`,
         const entry = slug ? DOCS_BY_SLUG.get(slug) : null
         document.querySelectorAll('.comp-item').forEach((link) => {
           const href = link.getAttribute('href') || ''
-          link.classList.toggle('docs-active', Boolean(entry && href === entry.path))
+          const linkedEntry = resolveDocEntry(href)
+          link.classList.toggle('docs-active', Boolean(entry && linkedEntry && linkedEntry.slug === entry.slug))
         })
       }
 
@@ -3720,11 +3771,18 @@ md-carousel { width: 100%; height: 220px; }`,
         }
 
         try {
-          const [, mdText] = await Promise.all([ensureSheetLoaded(), fetchDocMarkdown(entry)])
+          const [sheetResult, mdResult] = await Promise.allSettled([ensureSheetLoaded(), fetchDocMarkdown(entry)])
           if (reqId !== activeRequestId) return true
+          if (sheetResult.status === 'rejected') {
+            throw sheetResult.reason
+          }
 
           syncDocsSheetViewport()
-          docsSheetBody.innerHTML = renderMarkdownToHtml(mdText)
+          if (mdResult.status === 'fulfilled') {
+            docsSheetBody.innerHTML = renderMarkdownToHtml(mdResult.value)
+          } else {
+            docsSheetBody.innerHTML = `<p>${escapeHtml(mdResult.reason?.message || 'Unable to load documentation.')}</p>`
+          }
           document.body.classList.add('docs-sheet-open')
 
           if (!docsSheet.open) {
@@ -3732,10 +3790,22 @@ md-carousel { width: 100%; height: 220px; }`,
           }
           const scroller = docsSheet.scroller || docsSheet.shadowRoot?.querySelector('[part="content"]')
           if (scroller) scroller.scrollTop = 0
-          return true
+          return mdResult.status === 'fulfilled'
         } catch (err) {
           if (reqId !== activeRequestId) return false
-          docsSheetBody.innerHTML = `<p>${escapeHtml(err?.message || 'Unable to load documentation.')}</p>`
+          activeDocSlug = null
+          document.body.classList.remove('docs-sheet-open')
+          updateActiveDocLinks(null)
+          if (window.location.hash.startsWith('#doc=')) {
+            history.replaceState(null, '', window.location.pathname + window.location.search)
+          }
+          const message = err?.message || 'Unable to load documentation.'
+          docsSheetBody.innerHTML = `<p>${escapeHtml(message)}</p>`
+          const snackbar = document.getElementById('globalSnackbar')
+          if (snackbar && typeof snackbar.show === 'function') {
+            snackbar.message = message
+            snackbar.show()
+          }
           return false
         }
       }
@@ -3771,7 +3841,7 @@ md-carousel { width: 100%; height: 220px; }`,
         }
       })
 
-      // Intercept clicks on all 35 .md links on index.html (and relative .md links inside rendered docs)
+      // Intercept clicks on docs/?... links and relative .md links while preserving fallback hrefs
       document.addEventListener('click', (e) => {
         if (
           e.defaultPrevented ||
@@ -3787,7 +3857,10 @@ md-carousel { width: 100%; height: 220px; }`,
         if (!link) return
         const rawHref = link.getAttribute('href') || ''
         if (!rawHref || rawHref.startsWith('#') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawHref)) return
-        if (!rawHref.split('#')[0].toLowerCase().endsWith('.md')) return
+        const baseHref = rawHref.split('#')[0].replace(/^\.\//, '').toLowerCase()
+        const isDocsRoute = baseHref.startsWith('docs/?')
+        const isMarkdownLink = baseHref.endsWith('.md')
+        if (!isDocsRoute && !isMarkdownLink) return
 
         const entry = resolveDocEntry(rawHref)
         if (!entry) return
