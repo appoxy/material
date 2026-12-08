@@ -7,6 +7,7 @@ import '../../buttons/icon-button.js'
 import '../../buttons/split-button.js'
 import '../../buttons/fab.js'
 import '../../buttons/fab-menu.js'
+import '../../toolbar/toolbar.js'
 import '../../card/card.js'
 import '../../chips/chip-set.js'
 import '../../chips/chip.js'
@@ -33,6 +34,7 @@ import { styles as sharedStyles } from './styles.js'
 import { styles as typography } from '../../typography/md-typescale-styles.js'
 import { expressiveScrollFieldStyles, renderScrollFieldsSection } from './expressive-scroll-field.js'
 import { expressiveFabMenuStyles, renderFabMenuSection } from './expressive-fab-menu.js'
+import { expressiveToolbarStyles, renderToolbarsSection } from './expressive-toolbar.js'
 
 class ExpressiveComponent extends LitElement {
   static styles = [
@@ -40,6 +42,7 @@ class ExpressiveComponent extends LitElement {
     typography,
     expressiveScrollFieldStyles,
     expressiveFabMenuStyles,
+    expressiveToolbarStyles,
     css`
       :host {
         display: block;
@@ -273,7 +276,7 @@ class ExpressiveComponent extends LitElement {
           </div>
         </section>
 
-        ${renderScrollFieldsSection(this)} ${renderFabMenuSection()}
+        ${renderScrollFieldsSection(this)} ${renderToolbarsSection()} ${renderFabMenuSection()}
 
         <!-- 3. Buttons & Actions Section -->
         <section class="demo-section">

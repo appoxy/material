@@ -161,8 +161,8 @@ describe('Component README.md module import coverage', () => {
     ),
   ].sort()
 
-  it('covers all 25 component directories with valid material/<dir>/... imports that exist on disk', () => {
-    assert.equal(componentDirs.length, 25, 'Expected 25 component guides in the component directory')
+  it('covers all 26 component directories with valid material/<dir>/... imports that exist on disk', () => {
+    assert.equal(componentDirs.length, 26, 'Expected 26 component guides in the component directory')
 
     for (const dir of componentDirs) {
       const readmePath = path.join(rootDir, dir, 'README.md')
