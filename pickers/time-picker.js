@@ -453,7 +453,7 @@ export class TimePicker extends LitElement {
 
   _parseHourString(rawValue) {
     const trimmed = String(rawValue ?? '').trim()
-    if (!/^-?\d+$/.test(trimmed)) return null
+    if (!/^\d+$/.test(trimmed)) return null
     const num = Number(trimmed)
     if (!Number.isInteger(num)) return null
     if (this._is24Hour) {
@@ -466,7 +466,7 @@ export class TimePicker extends LitElement {
 
   _parseMinuteString(rawValue) {
     const trimmed = String(rawValue ?? '').trim()
-    if (!/^-?\d+$/.test(trimmed)) return null
+    if (!/^\d+$/.test(trimmed)) return null
     const num = Number(trimmed)
     if (!Number.isInteger(num) || num < 0 || num > 59) return null
     return num

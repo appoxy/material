@@ -324,6 +324,12 @@ describe('md-time-picker accessibility, dual-mode input, and 24-hour dial', () =
       },
     }
 
+    // Rejects negative zero ('-0') in both 24h hour and minute parsers
+    picker.format = 24
+    assert.equal(picker._parseHourString('-0'), null)
+    assert.equal(picker._parseMinuteString('-0'), null)
+    picker.format = 12
+
     // Invalid hour blocks validateInputs and focuses .hour-input
     picker.handleHourInput({ target: { value: '99' } })
     assert.equal(picker.validateInputs(), false)
