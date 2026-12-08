@@ -348,7 +348,6 @@ export class Radio extends radioBaseClass {
     super.updated?.(changed)
     this[internals].ariaChecked = String(this.checked)
     this[internals].ariaDisabled = String(this.disabled)
-    this[internals].ariaRequired = String(this.required)
     if (changed?.has?.('disabled')) {
       this.selectionController.updateTabIndices()
     }

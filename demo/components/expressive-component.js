@@ -629,9 +629,8 @@ class ExpressiveComponent extends LitElement {
             </div>
             <div class="slider-group">
               <div class="slider-header">
-                <label class="slider-label" for="price-range-slider">
-                  Price range ($${this.priceStart} to $${this.priceEnd})
-                </label>
+                <label class="slider-label" for="price-range-slider">Price range</label>
+                <span class="slider-value">$${this.priceStart} – $${this.priceEnd}</span>
               </div>
               <md-slider
                 id="price-range-slider"

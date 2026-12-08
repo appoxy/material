@@ -148,8 +148,20 @@ describe('form-associated label resolution and MutationObserver syncing', () => 
       }
 
       sw.connectedCallback()
+      assert.equal(observers.length, 0, 'observers should attach lazily only when getAssociatedLabelText() is used')
       assert.equal(sw.getAssociatedLabelText(), 'Initial label')
       assert.ok(observers.length >= 2, 'expected root and label MutationObservers')
+
+      const radio = new Radio()
+      radio.performUpdate = () => {}
+      radio.nodeType = 1
+      radio.isConnected = true
+      radio.getRootNode = () => rootNode
+      attachMockInternals(radio, [labelEl])
+      const observersBeforeRadio = observers.length
+      radio.connectedCallback()
+      assert.equal(observers.length, observersBeforeRadio, 'md-radio should not attach label MutationObservers')
+      radio.disconnectedCallback()
 
       const instanceObserver = observers.find((o) => o.targets.some((t) => t.target === labelEl))
       assert.ok(instanceObserver, 'expected instance observer watching associated label')
@@ -292,7 +304,8 @@ describe('md-radio nested input removal, validity anchor, and disabled tabIndex'
     radio.updated(new Map([['disabled', false]]))
     assert.equal(radio[internals], radioInternals)
     assert.equal(radioInternals.ariaChecked, 'false')
-    assert.equal(radioInternals.ariaRequired, 'true')
+    assert.equal(radioInternals.ariaDisabled, 'false')
+    assert.equal(radioInternals.ariaRequired, '')
   })
 })
 
@@ -315,7 +328,7 @@ describe('md-slider and md-text-field label and description forwarding', () => {
     assert.equal(range.renderAriaLabelEnd, 'Volume end')
 
     const renderedRange = flattenTemplate(range.render())
-    assert.doesNotMatch(renderedRange, /tabIndex=1/)
+    assert.doesNotMatch(renderedRange, /tabIndex=/i)
   })
 
   it('forwards associated labels and links prefix/suffix spans in aria-describedby on md-text-field', () => {

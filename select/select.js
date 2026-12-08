@@ -32,7 +32,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { html as staticHtml } from 'lit/static-html.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
-import { dispatchActivationClick, isActivationClick } from '../internal/events/form-label-activation.js'
+import { isActivationClick } from '../internal/events/form-label-activation.js'
 import { redispatchEvent } from '../internal/events/redispatch-event.js'
 import {
   createValidator,
@@ -304,7 +304,6 @@ export class Select extends selectBaseClass {
         return
       }
       this.focus()
-      dispatchActivationClick(this.field)
     })
   }
   /**

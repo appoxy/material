@@ -600,6 +600,7 @@ export class TextField extends textFieldBaseClass {
     return html`${this.renderField()} ${this.renderDialog()}`
   }
   updated(changedProperties) {
+    super.updated?.(changedProperties)
     // Keep changedProperties arg so that subclasses may call it
     // If a property such as `type` changes and causes the internal <input>
     // value to change without dispatching an event, re-sync it.

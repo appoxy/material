@@ -95,6 +95,8 @@ const privateObservedLabels = Symbol('privateObservedLabels');
 const privateLastLabelText = Symbol('privateLastLabelText');
 const privateRootEntry = Symbol('privateRootEntry');
 const privateSyncLabelObserver = Symbol('privateSyncLabelObserver');
+const privateReadAssociatedLabelText = Symbol('privateReadAssociatedLabelText');
+const privateTrackAssociatedLabels = Symbol('privateTrackAssociatedLabels');
 const rootLabelObservers = new WeakMap();
 function extractLabelNodeText(node, control) {
     if (!node || node === control) {
@@ -119,7 +121,10 @@ function extractLabelNodeText(node, control) {
 function mutationTouchesLabel(mutations) {
     for (const mutation of mutations) {
         if (mutation.type === 'attributes') {
-            return true;
+            if (mutation.target?.localName === 'label') {
+                return true;
+            }
+            continue;
         }
         for (const node of mutation.addedNodes) {
             if (node.nodeType === 1 && (node.localName === 'label' || (node.firstElementChild && node.querySelector?.('label')))) {
@@ -141,6 +146,12 @@ function registerRootLabelObserver(element) {
     const root = element.getRootNode();
     if (!root || root === element || (root.nodeType !== 9 && root.nodeType !== 11)) {
         return null;
+    }
+    if (element[privateRootEntry]?.root === root) {
+        return element[privateRootEntry];
+    }
+    if (element[privateRootEntry]) {
+        unregisterRootLabelObserver(element);
     }
     let entry = rootLabelObservers.get(root);
     if (!entry) {
@@ -190,7 +201,7 @@ export function mixinFormAssociated(base) {
         get labels() {
             return this[internals].labels;
         }
-        getAssociatedLabelText() {
+        [privateReadAssociatedLabelText]() {
             let labels;
             try {
                 labels = this.labels;
@@ -210,25 +221,37 @@ export function mixinFormAssociated(base) {
             }
             return parts.join(' ');
         }
-        connectedCallback() {
-            super.connectedCallback?.();
-            this[privateLastLabelText] = this.getAssociatedLabelText();
-            this[privateRootEntry] = registerRootLabelObserver(this);
-            this[privateSyncLabelObserver](false);
+        getAssociatedLabelText() {
+            const text = this[privateReadAssociatedLabelText]();
+            if (this.isConnected) {
+                this[privateTrackAssociatedLabels] = true;
+                this[privateRootEntry] = registerRootLabelObserver(this);
+                if (!this[privateLabelObserver]) {
+                    this[privateSyncLabelObserver](false, text);
+                }
+                else {
+                    this[privateLastLabelText] = text;
+                }
+            }
+            return text;
         }
         disconnectedCallback() {
             super.disconnectedCallback?.();
             this[privateLabelObserver]?.disconnect();
             this[privateLabelObserver] = null;
             this[privateObservedLabels] = null;
+            this[privateTrackAssociatedLabels] = false;
+            this[privateLastLabelText] = undefined;
             unregisterRootLabelObserver(this);
         }
         updated(changed) {
             super.updated?.(changed);
-            this[privateSyncLabelObserver](false);
+            if (this[privateTrackAssociatedLabels]) {
+                this[privateSyncLabelObserver](false);
+            }
         }
-        [privateSyncLabelObserver](notifyOnChange) {
-            const currentText = this.getAssociatedLabelText();
+        [privateSyncLabelObserver](notifyOnChange, precomputedText) {
+            const currentText = precomputedText !== undefined ? precomputedText : this[privateReadAssociatedLabelText]();
             const prevText = this[privateLastLabelText];
             this[privateLastLabelText] = currentText;
             if (typeof MutationObserver !== 'undefined' && this.isConnected) {

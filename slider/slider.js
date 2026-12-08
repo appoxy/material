@@ -224,6 +224,7 @@ export class Slider extends sliderBaseClass {
     }
   }
   updated(changed) {
+    super.updated?.(changed)
     // Validate input rendered value and re-render if necessary. This ensures
     // the rendred handle stays in sync with the input thumb which is used for
     // interaction. These can get out of sync if a supplied value does not
@@ -384,7 +385,6 @@ export class Slider extends sliderBaseClass {
       aria-valuemax=${ariaMax}
       .step=${String(this.step)}
       .value=${String(value)}
-      .tabIndex=${0}
       aria-label=${ariaLabel || nothing}
       aria-valuetext=${ariaValueText} />`
   }
