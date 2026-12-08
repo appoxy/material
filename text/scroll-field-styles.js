@@ -179,7 +179,7 @@ export const scrollFieldStyles = css`
     overscroll-behavior-y: contain;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    padding-block: var(--_item-height);
+    padding-block: calc(var(--_item-height) * (var(--_visible-items) - 1) / 2);
     box-sizing: border-box;
     cursor: grab;
     touch-action: pan-y;
@@ -362,18 +362,6 @@ export const scrollFieldStyles = css`
 
   .root.error .caption {
     color: var(--_error-color);
-  }
-
-  .fallback-input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 `
 

@@ -8,44 +8,24 @@ import { html, isServer, LitElement, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
-import { scrollFieldGroupStyles, scrollFieldStyles } from './scroll-field-styles.js'
+import {
+  clampIndex,
+  computeRangeSpec,
+  computeWindowBounds,
+  formatNumericValue,
+  normalizeOptionsList,
+  parseOptionsAttribute,
+  prefersReducedMotion,
+  resolveNumericIndex,
+  resolveOptionIndex,
+  WINDOW_RADIUS,
+  WINDOW_THRESHOLD,
+  wrapIndex,
+} from './scroll-field-helpers.js'
+import { scrollFieldStyles } from './scroll-field-styles.js'
+export { ScrollFieldGroup } from './scroll-field-group.js'
 
 const HANDLED_KEY = Symbol('handledScrollFieldKey')
-const WINDOW_THRESHOLD = 240
-const WINDOW_RADIUS = 100
-
-const clampIndex = (index, count) => (count <= 0 ? 0 : Math.min(Math.max(0, index), count - 1))
-const wrapIndex = (index, count) => (count <= 0 ? 0 : ((index % count) + count) % count)
-
-function countDecimals(num) {
-  if (!Number.isFinite(num)) return 0
-  const str = String(num)
-  if (str.includes('e-')) return Math.min(6, Number(str.split('e-')[1]) || 0)
-  const dot = str.indexOf('.')
-  return dot === -1 ? 0 : Math.min(6, str.length - dot - 1)
-}
-
-function parseOptionsAttribute(attrValue) {
-  if (attrValue === null || attrValue === undefined || attrValue === '') return null
-  try {
-    const parsed = JSON.parse(attrValue)
-    return Array.isArray(parsed) ? parsed : null
-  } catch {
-    const parts = String(attrValue)
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter(Boolean)
-    return parts.length > 0 ? parts : null
-  }
-}
-
-function prefersReducedMotion() {
-  return (
-    !isServer &&
-    typeof window !== 'undefined' &&
-    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-  )
-}
 
 /**
  * Material 3 Expressive Scroll Field (`md-scroll-field`).
@@ -120,28 +100,27 @@ export class ScrollField extends LitElement {
   }
 
   get normalizedOptions() {
-    if (!Array.isArray(this.options) || this.options.length === 0) return []
-    return this.options.map((entry) => {
-      if (entry !== null && typeof entry === 'object') {
-        const val = String(entry.value ?? entry.label ?? '')
-        const lbl = String(entry.label ?? entry.value ?? '')
-        return { value: val, label: lbl, ariaLabel: entry.ariaLabel ? String(entry.ariaLabel) : '' }
-      }
-      return { value: String(entry), label: String(entry), ariaLabel: '' }
-    })
+    if (!Array.isArray(this.options) || this.options.length === 0) {
+      this._cachedOptionsRef = null
+      this._cachedOptionsLen = 0
+      this._cachedNormalizedOptions = []
+      return this._cachedNormalizedOptions
+    }
+    if (this._cachedOptionsRef === this.options && this._cachedOptionsLen === this.options.length) {
+      return this._cachedNormalizedOptions
+    }
+    this._cachedOptionsRef = this.options
+    this._cachedOptionsLen = this.options.length
+    this._cachedNormalizedOptions = normalizeOptionsList(this.options)
+    return this._cachedNormalizedOptions
   }
 
   get isOptionsMode() {
-    return this.normalizedOptions.length > 0
+    return Array.isArray(this.options) && this.options.length > 0
   }
 
   _rangeSpec() {
-    const min = Number.isFinite(Number(this.min)) ? Number(this.min) : 0
-    const rawMax = Number(this.max)
-    const max = Number.isFinite(rawMax) ? Math.max(min, rawMax) : Math.max(min, 99)
-    const rawStep = Number(this.step)
-    const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 1
-    return { min, max, step, decimals: Math.max(countDecimals(min), countDecimals(step)) }
+    return computeRangeSpec(this.min, this.max, this.step)
   }
 
   get itemCount() {
@@ -160,15 +139,7 @@ export class ScrollField extends LitElement {
   }
 
   formatNumeric(num) {
-    if (!Number.isFinite(num)) return ''
-    const { decimals } = this._rangeSpec()
-    const fixed = decimals > 0 ? num.toFixed(decimals) : String(num)
-    const padCount = Number.isFinite(this.pad) && this.pad > 0 ? Math.floor(this.pad) : 0
-    if (padCount <= 0) return fixed
-    const isNeg = num < 0
-    const [intPart, decPart] = (isNeg ? fixed.slice(1) : fixed).split('.')
-    const padded = intPart.padStart(padCount, '0')
-    return `${isNeg ? '-' : ''}${decPart !== undefined ? `${padded}.${decPart}` : padded}`
+    return formatNumericValue(num, this._rangeSpec().decimals, this.pad)
   }
 
   valueAtIndex(index) {
@@ -193,18 +164,10 @@ export class ScrollField extends LitElement {
     const count = this.itemCount
     if (count <= 0 || rawVal === undefined || rawVal === null || rawVal === '') return 0
     const str = String(rawVal).trim()
-    if (this.isOptionsMode) {
-      const opts = this.normalizedOptions
-      const exactIdx = opts.findIndex((o) => o.value === str)
-      if (exactIdx !== -1) return exactIdx
-      const lower = str.toLowerCase()
-      const ciIdx = opts.findIndex((o) => o.value.toLowerCase() === lower || o.label.toLowerCase() === lower)
-      return ciIdx !== -1 ? ciIdx : 0
-    }
-    const num = Number(str)
-    if (!Number.isFinite(num)) return 0
-    const { min, max, step } = this._rangeSpec()
-    return clampIndex(Math.round((Math.min(Math.max(num, min), max) - min) / step), count)
+    const match = this.isOptionsMode
+      ? resolveOptionIndex(this.normalizedOptions, str)
+      : resolveNumericIndex(str, this._rangeSpec(), count)
+    return match !== -1 ? match : 0
   }
 
   get selectedIndex() {
@@ -232,6 +195,7 @@ export class ScrollField extends LitElement {
   }
 
   get valueAsNumber() {
+    if (this._isExplicitEmpty) return NaN
     if (this.isOptionsMode) {
       const parsed = Number(this.value)
       return Number.isFinite(parsed) ? parsed : this.selectedIndex
@@ -405,7 +369,46 @@ export class ScrollField extends LitElement {
     this._programmaticTimer = 0
     this._programmaticScroll = false
     this._programmaticTargetTop = null
-    if (recenter) this._recenterLoopIfNeeded()
+    if (recenter) this._recenterLoopIfNeeded(true)
+  }
+
+  _activeVisualSlot(curIdx = this.selectedIndex) {
+    if (!this.isLoopActive) return this.canonicalSlot
+    const count = this.itemCount
+    const total = this.totalSlots
+    const scroller = this.scrollerElement
+    const itemHeight = this._getItemHeight()
+    if (count <= 0 || itemHeight <= 0) return this.canonicalSlot
+
+    let candidate = null
+    if (this._programmaticScroll && this._programmaticTargetTop !== null && this._programmaticTargetTop !== undefined) {
+      candidate = Math.round(this._programmaticTargetTop / itemHeight)
+    } else if (scroller) {
+      candidate = Math.round(scroller.scrollTop / itemHeight)
+    }
+
+    if (candidate !== null && candidate >= 0 && candidate < total && wrapIndex(candidate, count) === curIdx) {
+      return candidate
+    }
+    return this.canonicalSlot
+  }
+
+  _shiftScrollerBySlots(deltaSlots) {
+    if (!deltaSlots) return
+    const scroller = this.scrollerElement
+    if (!scroller) return
+    const itemHeight = this._getItemHeight()
+    const nextTop = Math.max(0, scroller.scrollTop + deltaSlots * itemHeight)
+    const nextSlot = Math.round(nextTop / itemHeight)
+    this._isRecentering = true
+    if (this.totalSlots > WINDOW_THRESHOLD) this._windowCenterSlot = nextSlot
+    const prevBehavior = scroller.style.scrollBehavior
+    scroller.style.scrollBehavior = 'auto'
+    scroller.scrollTop = nextTop
+    scroller.style.scrollBehavior = prevBehavior
+    const clear = () => (this._isRecentering = false)
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear)
+    else setTimeout(clear, 0)
   }
 
   _syncScrollToSlot(slot, smooth = false) {
@@ -436,7 +439,7 @@ export class ScrollField extends LitElement {
     }
   }
 
-  _recenterLoopIfNeeded() {
+  _recenterLoopIfNeeded(strict = false) {
     if (!this.isLoopActive || this._dragging || this._editing) return
     const scroller = this.scrollerElement
     if (!scroller) return
@@ -445,22 +448,15 @@ export class ScrollField extends LitElement {
     if (count * itemHeight <= 0) return
 
     const repeats = this.totalSlots / count
+    const mid = count < 5 ? 2 : 1
     const currentSlotFloat = scroller.scrollTop / itemHeight
-    if (currentSlotFloat < count * 0.5 || currentSlotFloat >= (repeats - 0.5) * count) {
-      const roundedSlot = Math.round(currentSlotFloat)
-      const subPixelOffset = scroller.scrollTop - roundedSlot * itemHeight
-      const mid = count < 5 ? 2 : 1
+    const roundedSlot = Math.round(currentSlotFloat)
+    const needsRecenter = strict
+      ? roundedSlot < mid * count || roundedSlot >= (mid + 1) * count
+      : currentSlotFloat < count * 0.5 || currentSlotFloat >= (repeats - 0.5) * count
+    if (needsRecenter) {
       const canonical = mid * count + wrapIndex(roundedSlot, count)
-
-      this._isRecentering = true
-      if (this.totalSlots > WINDOW_THRESHOLD) this._windowCenterSlot = canonical
-      const prevBehavior = scroller.style.scrollBehavior
-      scroller.style.scrollBehavior = 'auto'
-      scroller.scrollTop = canonical * itemHeight + subPixelOffset
-      scroller.style.scrollBehavior = prevBehavior
-      const clear = () => (this._isRecentering = false)
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear)
-      else setTimeout(clear, 0)
+      this._shiftScrollerBySlots(canonical - roundedSlot)
     }
   }
 
@@ -476,14 +472,29 @@ export class ScrollField extends LitElement {
     const nextIdx = this.isLoopActive ? wrapIndex(curIdx + deltaSteps, count) : clampIndex(curIdx + deltaSteps, count)
     if (nextIdx === curIdx && !this._isExplicitEmpty) return false
 
-    const baseSlot = this.canonicalSlot
-    const visualSlot =
-      this.isLoopActive && Math.abs(deltaSteps) <= count ? baseSlot + deltaSteps : baseSlot - curIdx + nextIdx
+    const shouldAnimate = Boolean(animate && !prefersReducedMotion())
+    const canonicalCur = this.canonicalSlot
+    let visualSlot
+    if (this.isLoopActive && shouldAnimate) {
+      let baseSlot = this._activeVisualSlot(curIdx)
+      if (Math.abs(deltaSteps) <= count) {
+        if (baseSlot + deltaSteps < 0 || baseSlot + deltaSteps >= this.totalSlots) {
+          this._shiftScrollerBySlots(canonicalCur - baseSlot)
+          baseSlot = canonicalCur
+        }
+        visualSlot = baseSlot + deltaSteps
+      } else {
+        if (baseSlot !== canonicalCur) this._shiftScrollerBySlots(canonicalCur - baseSlot)
+        visualSlot = canonicalCur - curIdx + nextIdx
+      }
+    } else {
+      visualSlot = canonicalCur - curIdx + nextIdx
+    }
 
     this._rawValue = this.valueAtIndex(nextIdx)
     this._syncFormState()
     this.requestUpdate()
-    this._syncScrollToSlot(visualSlot, animate)
+    this._syncScrollToSlot(visualSlot, shouldAnimate)
     if (emitEvents) {
       this._emit('input')
       if (commitChange) this._emit('change')
@@ -518,20 +529,10 @@ export class ScrollField extends LitElement {
     let nextIdx = null
 
     if (raw !== '') {
-      if (this.isOptionsMode) {
-        const opts = this.normalizedOptions
-        const lower = raw.toLowerCase()
-        let match = opts.findIndex((o) => o.label.toLowerCase() === lower || o.value.toLowerCase() === lower)
-        if (match === -1) {
-          match = opts.findIndex(
-            (o) => o.label.toLowerCase().startsWith(lower) || o.value.toLowerCase().startsWith(lower),
-          )
-        }
-        if (match !== -1) nextIdx = match
-      } else if (Number.isFinite(Number(raw))) {
-        const { min, max, step } = this._rangeSpec()
-        nextIdx = clampIndex(Math.round((Math.min(Math.max(Number(raw), min), max) - min) / step), this.itemCount)
-      }
+      const match = this.isOptionsMode
+        ? resolveOptionIndex(this.normalizedOptions, raw, { allowPrefix: true })
+        : resolveNumericIndex(raw, this._rangeSpec(), this.itemCount)
+      if (match !== -1) nextIdx = match
     }
 
     this._editing = false
@@ -580,7 +581,7 @@ export class ScrollField extends LitElement {
       const startVal = this._gestureStartValue
       this._gestureStartValue = null
       this._userScrollActive = false
-      this._recenterLoopIfNeeded()
+      this._recenterLoopIfNeeded(true)
       if (startVal !== null && startVal !== this.value) this._emit('change')
     }
   }
@@ -683,7 +684,6 @@ export class ScrollField extends LitElement {
     if (event.pointerType !== 'mouse' || event.button !== 0 || !scroller) return
     this._dragPointerId = event.pointerId
     this._dragStartScrollTop = scroller.scrollTop
-    this._gestureStartValue = this.value
   }
 
   _onPointerMove(event) {
@@ -694,6 +694,7 @@ export class ScrollField extends LitElement {
     if (!this._dragMoved && Math.abs(dy) > 5) {
       this._dragMoved = true
       this._dragging = true
+      this._gestureStartValue = this.value
       if (this._programmaticScroll) this._finishProgrammaticScroll(false)
       scroller.setPointerCapture?.(event.pointerId)
     }
@@ -724,8 +725,8 @@ export class ScrollField extends LitElement {
     this._dragging = false
     if (wasDragging) {
       const slot = this._closestSlot()
-      this._syncScrollToSlot(slot, true)
       this._applySlotFromUserScroll(slot, true)
+      this._syncScrollToSlot(this._closestSlot(), true)
       setTimeout(() => (this._dragMoved = false), 0)
     }
   }
@@ -736,8 +737,8 @@ export class ScrollField extends LitElement {
       this._dragMoved = false
       return
     }
-    const curSlot = this.canonicalSlot
     const curIdx = this.selectedIndex
+    const curSlot = this._activeVisualSlot(curIdx)
     if (slot === curSlot || itemIndex === curIdx) {
       if (!this.readOnly && !this.noTextInput) {
         event.stopPropagation()
@@ -816,14 +817,7 @@ export class ScrollField extends LitElement {
   }
 
   _windowBounds() {
-    const total = this.totalSlots
-    if (total <= WINDOW_THRESHOLD) return { useWindow: false, winStart: 0, winEnd: Math.max(0, total - 1), total }
-    return {
-      useWindow: true,
-      winStart: Math.max(0, this._windowCenterSlot - WINDOW_RADIUS),
-      winEnd: Math.min(total - 1, this._windowCenterSlot + WINDOW_RADIUS),
-      total,
-    }
+    return computeWindowBounds(this.totalSlots, this._windowCenterSlot)
   }
 
   _renderWheelItems(bounds = this._windowBounds()) {
@@ -856,8 +850,8 @@ export class ScrollField extends LitElement {
     const bounds = this._windowBounds()
     const scrollerStyles = bounds.useWindow
       ? {
-          paddingTop: `calc(var(--_item-height) * ${1 + bounds.winStart})`,
-          paddingBottom: `calc(var(--_item-height) * ${1 + Math.max(0, bounds.total - 1 - bounds.winEnd)})`,
+          paddingTop: `calc(var(--_item-height) * ((var(--_visible-items) - 1) / 2 + ${bounds.winStart}))`,
+          paddingBottom: `calc(var(--_item-height) * ((var(--_visible-items) - 1) / 2 + ${Math.max(0, bounds.total - 1 - bounds.winEnd)}))`,
         }
       : {}
     const rootClasses = {
@@ -868,7 +862,7 @@ export class ScrollField extends LitElement {
       error: this.error,
     }
     const { min, max, decimals } = this._rangeSpec()
-    const ariaNow = this.isOptionsMode ? this.selectedIndex : this.valueAsNumber
+    const ariaNow = this._isExplicitEmpty ? NaN : this.isOptionsMode ? this.selectedIndex : this.valueAsNumber
     const ariaLabel = this.ariaLabel || this.label || 'Scroll field'
     const sfx = this.suffix || this.unit || ''
     const captionText = this.error && this.errorText ? this.errorText : this.label || this.supportingText
@@ -907,7 +901,7 @@ export class ScrollField extends LitElement {
           role="spinbutton"
           tabindex="${this.isDisabled || this._editing ? -1 : 0}"
           aria-label="${ariaLabel}"
-          aria-valuenow="${String(Number.isFinite(ariaNow) ? ariaNow : 0)}"
+          aria-valuenow=${Number.isFinite(ariaNow) ? String(ariaNow) : nothing}
           aria-valuemin="${String(this.isOptionsMode ? 0 : min)}"
           aria-valuemax="${String(this.isOptionsMode ? Math.max(0, this.itemCount - 1) : max)}"
           aria-valuetext="${this.computedAriaValueText}"
@@ -934,40 +928,6 @@ export class ScrollField extends LitElement {
           ${editorEl}
         </div>
         ${!labelTop ? captionEl : nothing}
-        ${
-          !this._supportsFormInternals && this.name && !this.isDisabled
-            ? html`<input
-                class="fallback-input"
-                tabindex="-1"
-                aria-hidden="true"
-                name="${this.name}"
-                .value=${this.value} />`
-            : nothing
-        }
-      </div>
-    `
-  }
-}
-
-export class ScrollFieldGroup extends LitElement {
-  static styles = [scrollFieldGroupStyles]
-  static properties = {
-    label: { type: String },
-    plain: { type: Boolean, reflect: true },
-  }
-
-  constructor() {
-    super()
-    this.label = ''
-    this.plain = false
-  }
-
-  render() {
-    const ariaLabel = this.ariaLabel || this.label || nothing
-    return html`
-      ${this.label ? html`<div class="group-header" part="header">${this.label}</div>` : nothing}
-      <div class="group-row" part="group" role="group" aria-label=${ariaLabel}>
-        <slot></slot>
       </div>
     `
   }
@@ -975,8 +935,6 @@ export class ScrollFieldGroup extends LitElement {
 
 ;(() => {
   requestUpdateOnAriaChange(ScrollField)
-  requestUpdateOnAriaChange(ScrollFieldGroup)
 })()
 
 if (!customElements.get('md-scroll-field')) customElements.define('md-scroll-field', ScrollField)
-if (!customElements.get('md-scroll-field-group')) customElements.define('md-scroll-field-group', ScrollFieldGroup)

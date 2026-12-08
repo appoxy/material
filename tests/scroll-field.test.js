@@ -108,7 +108,13 @@ test('Custom elements and Lit CSSResult styles are properly defined', () => {
 })
 
 test('File size & modularity rule: all scroll-field JS files are well under 1,000 lines', () => {
-  const filesToCheck = ['text/scroll-field.js', 'text/scroll-field-styles.js', 'tests/scroll-field.test.js']
+  const filesToCheck = [
+    'text/scroll-field.js',
+    'text/scroll-field-group.js',
+    'text/scroll-field-helpers.js',
+    'text/scroll-field-styles.js',
+    'tests/scroll-field.test.js',
+  ]
   for (const relPath of filesToCheck) {
     const absPath = path.join(repoRoot, relPath)
     const content = fs.readFileSync(absPath, 'utf8')
@@ -202,6 +208,14 @@ test('Discrete options mode: array of strings, array of {value, label, ariaLabel
   assert.equal(unit.value, 'lb')
   assert.equal(unit.formattedValue, 'lb')
   assert.equal(unit.computedAriaValueText, 'pounds')
+
+  // normalizedOptions caches result per options array reference
+  const cachedFirst = unit.normalizedOptions
+  unit._renderWheelItems()
+  assert.strictEqual(unit.normalizedOptions, cachedFirst)
+  unit.options = ['kg', 'lb', 'oz']
+  assert.notStrictEqual(unit.normalizedOptions, cachedFirst)
+  assert.equal(unit.normalizedOptions.length, 3)
 })
 
 test('Finite vs Looping (loop) scroll math, wrap-around, and virtual windowing', () => {
@@ -272,6 +286,106 @@ test('Finite vs Looping (loop) scroll math, wrap-around, and virtual windowing',
   assert.ok(items.length <= 205, `Expected windowed item count <= 205, got ${items.length}`)
 })
 
+test('Looping consecutive steps, outer-copy clicks, and pointer drag release avoid reverse spin and races', () => {
+  // 1. Consecutive upward steps across 12 -> 1 -> 2 advance monotonically without spinning backwards
+  const hours = new ScrollField()
+  hours.min = 1
+  hours.max = 12
+  hours.loop = true
+  hours.value = 12 // curIdx = 11, canonicalSlot = 23
+
+  const scrollCalls = []
+  const mockScroller = {
+    scrollTop: 23 * 48,
+    style: { scrollBehavior: '' },
+    scrollTo({ top, behavior }) {
+      scrollCalls.push({ top, behavior })
+      this.scrollTop = top
+    },
+  }
+  Object.defineProperty(hours, 'scrollerElement', { get: () => mockScroller })
+  hours._getItemHeight = () => 48
+
+  hours.stepBy(1, { emitEvents: true, commitChange: true, animate: true })
+  assert.equal(hours.value, '1')
+  assert.deepEqual(scrollCalls.at(-1), { top: 24 * 48, behavior: 'smooth' })
+
+  // Second consecutive step before recenter advances 24 -> 25 (not backwards to 13)
+  hours.stepBy(1, { emitEvents: true, commitChange: true, animate: true })
+  assert.equal(hours.value, '2')
+  assert.deepEqual(scrollCalls.at(-1), { top: 25 * 48, behavior: 'smooth' })
+
+  // Clicking adjacent slot 26 while resting at outer copy slot 25 advances +1 to slot 26
+  hours._finishProgrammaticScroll(false)
+  hours._onItemClick({ stopPropagation() {} }, 26, 2)
+  assert.equal(hours.value, '3')
+  assert.deepEqual(scrollCalls.at(-1), { top: 26 * 48, behavior: 'smooth' })
+
+  // Settling programmatic scroll strictly recenters outer copy (slot 26 -> middle copy slot 14)
+  hours._finishProgrammaticScroll(true)
+  assert.equal(mockScroller.scrollTop, 14 * 48)
+
+  // Stepping past outer boundary (slot 35 -> +1) shifts synchronously into middle copy before smooth scroll
+  hours._rawValue = '12'
+  mockScroller.scrollTop = 35 * 48
+  hours.stepBy(1, { emitEvents: true, commitChange: true, animate: true })
+  assert.equal(hours.value, '1')
+  assert.deepEqual(scrollCalls.at(-1), { top: 24 * 48, behavior: 'smooth' })
+  hours._finishProgrammaticScroll(true)
+
+  // 2. Consecutive downward steps across 00 -> 59 -> 58 step 60 -> 59 -> 58 without reverse spin
+  const mins = new ScrollField()
+  mins.min = 0
+  mins.max = 59
+  mins.loop = true
+  mins.value = 0
+  const minScrollCalls = []
+  const minScroller = {
+    scrollTop: 60 * 48,
+    style: { scrollBehavior: '' },
+    scrollTo({ top, behavior }) {
+      minScrollCalls.push({ top, behavior })
+      this.scrollTop = top
+    },
+  }
+  Object.defineProperty(mins, 'scrollerElement', { get: () => minScroller })
+  mins._getItemHeight = () => 48
+
+  mins.stepBy(-1, { emitEvents: true, commitChange: true, animate: true })
+  assert.equal(mins.value, '59')
+  assert.deepEqual(minScrollCalls.at(-1), { top: 59 * 48, behavior: 'smooth' })
+
+  mins.stepBy(-1, { emitEvents: true, commitChange: true, animate: true })
+  assert.equal(mins.value, '58')
+  assert.deepEqual(minScrollCalls.at(-1), { top: 58 * 48, behavior: 'smooth' })
+  mins._finishProgrammaticScroll(true)
+  assert.equal(minScroller.scrollTop, (60 + 58) * 48)
+
+  // 3. Non-drag pointer click does not leave stale _gestureStartValue for subsequent native scrolls
+  let changeEvents = 0
+  mins.addEventListener('change', () => changeEvents++)
+  mins._onPointerDown({ pointerType: 'mouse', button: 0, pointerId: 1, clientY: 100 })
+  mins._onPointerUp({ pointerId: 1 })
+  assert.equal(mins._gestureStartValue, null)
+
+  // Settled scroll without value change does not emit spurious change
+  mins._applySlotFromUserScroll(60 + 58, true)
+  assert.equal(changeEvents, 0)
+
+  // 4. Mouse drag released inside outer loop copy with sub-pixel offset recenters BEFORE smooth snap
+  minScrollCalls.length = 0
+  mins._onPointerDown({ pointerType: 'mouse', button: 0, pointerId: 2, clientY: 100 })
+  mins._onPointerMove({ pointerId: 2, clientY: 80 })
+  assert.equal(mins._dragging, true)
+  // Place scroller in copy 0 (slot 5) with +18px sub-pixel offset
+  minScroller.scrollTop = 5 * 48 + 18
+  mins._onPointerUp({ pointerId: 2 })
+  assert.equal(mins.value, '5')
+  assert.deepEqual(minScrollCalls.at(-1), { top: (60 + 5) * 48, behavior: 'smooth' })
+  assert.equal(mins._programmaticTargetTop, (60 + 5) * 48)
+  mins._finishProgrammaticScroll(false)
+})
+
 test('Spinbutton ARIA attributes & keyboard navigation (ArrowUp/Down, PageUp/Down, Home/End)', () => {
   const el = new ScrollField()
   el.min = 0
@@ -284,7 +398,7 @@ test('Spinbutton ARIA attributes & keyboard navigation (ArrowUp/Down, PageUp/Dow
   const htmlOut = renderTemplateToString(el.render())
   assert.match(htmlOut, /role="spinbutton"/)
   assert.match(htmlOut, /aria-label="Target Speed"/)
-  assert.match(htmlOut, /aria-valuenow="25"/)
+  assert.match(htmlOut, /aria-valuenow="?25"?/)
   assert.match(htmlOut, /aria-valuemin="0"/)
   assert.match(htmlOut, /aria-valuemax="100"/)
   assert.match(htmlOut, /aria-valuetext="25 km\/h"/)
@@ -455,8 +569,11 @@ test('Form-associated lifecycle: setFormValue, formResetCallback, formStateResto
   assert.equal(el.value, '64')
 
   // Required + explicit empty triggers valueMissing validity regardless of property order
+  el.min = 10
   el.required = true
   el.value = ''
+  assert.equal(Number.isNaN(el.valueAsNumber), true)
+  assert.doesNotMatch(renderTemplateToString(el.render()), /aria-valuenow="?0"?/)
   assert.equal(el.checkValidity(), false)
   assert.deepEqual(recordedValidity, { valueMissing: true })
 
@@ -624,11 +741,33 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
           const ariaNow = spin.getAttribute('aria-valuenow')
           const ariaText = spin.getAttribute('aria-valuetext')
 
-          // Test loop wrap-around in browser
+          // Test consecutive loop wrap-around steps in browser (00 -> 59 -> 58 without reverse spin)
           const loopWheel = document.getElementById('loop-wheel')
           loopWheel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
           await loopWheel.updateComplete
           const wrappedVal = loopWheel.value
+          const firstStepTop = loopWheel._programmaticTargetTop
+          loopWheel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+          await loopWheel.updateComplete
+          const secondWrappedVal = loopWheel.value
+          const secondStepTop = loopWheel._programmaticTargetTop
+
+          // Test --md-scroll-field-visible-items: 5 padding centering and required empty aria-valuenow omission
+          const customField = document.createElement('md-scroll-field')
+          customField.setAttribute('min', '10')
+          customField.setAttribute('max', '50')
+          customField.setAttribute('required', '')
+          customField.value = ''
+          customField.style.setProperty('--md-scroll-field-visible-items', '5')
+          document.body.appendChild(customField)
+          await customField.updateComplete
+          const customSpin = customField.shadowRoot.querySelector('[role="spinbutton"]')
+          const customScroller = customField.shadowRoot.querySelector('.scroller')
+          const customHeight = Math.round(customSpin.getBoundingClientRect().height)
+          const customPadTop = Math.round(parseFloat(getComputedStyle(customScroller).paddingTop))
+          const emptyHasAriaNow = customSpin.hasAttribute('aria-valuenow')
+          const emptyValueAsNumberIsNaN = Number.isNaN(customField.valueAsNumber)
+          customField.remove()
 
           // Test direct text input commit and cancel in browser
           const cadence = document.getElementById('form-cadence')
@@ -658,7 +797,27 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
           // Test native FormData participation
           const formVal = new FormData(document.getElementById('demo-form')).get('cadence')
 
-          return { count: fields.length, widths, height, ariaNow, ariaText, wrappedVal, openedEditor, afterCommit, afterCancel, afterEndJump, endEvents, formVal }
+          return {
+            count: fields.length,
+            widths,
+            height,
+            ariaNow,
+            ariaText,
+            wrappedVal,
+            secondWrappedVal,
+            firstStepTop,
+            secondStepTop,
+            customHeight,
+            customPadTop,
+            emptyHasAriaNow,
+            emptyValueAsNumberIsNaN,
+            openedEditor,
+            afterCommit,
+            afterCancel,
+            afterEndJump,
+            endEvents,
+            formVal,
+          }
         })()`,
       },
       sessionId,
@@ -674,6 +833,12 @@ test('Live headless browser audit: demo/scroll-field-demo.html renders cleanly w
     assert.equal(data.ariaNow, '7')
     assert.equal(data.ariaText, '07')
     assert.equal(data.wrappedVal, '59')
+    assert.equal(data.secondWrappedVal, '58')
+    assert.equal(data.secondStepTop, data.firstStepTop - 48)
+    assert.equal(data.customHeight, 240)
+    assert.equal(data.customPadTop, 96)
+    assert.equal(data.emptyHasAriaNow, false)
+    assert.equal(data.emptyValueAsNumberIsNaN, true)
     assert.equal(data.openedEditor, true)
     assert.equal(data.afterCommit, '184')
     assert.equal(data.afterCancel, '184')
