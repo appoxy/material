@@ -22,6 +22,7 @@ const { Progress } = await import('../indicators/progress.js')
 const { Loading } = await import('../indicators/loading.js')
 const { Carousel } = await import('../carousel/carousel.js')
 const { Field } = await import('../internal/field/field.js')
+const { ListItem } = await import('../list/list-item.js')
 const { MenuItem } = await import('../menu/menu-item.js')
 const { SubMenu } = await import('../menu/sub-menu.js')
 const { SelectOption } = await import('../select/select-option.js')
@@ -280,6 +281,206 @@ describe('ESM network & runtime performance guards', () => {
         assert.deepEqual(result, items, `${label} should return assigned slot nodes/elements`)
       }
     }
+  })
+
+  it('resolves migrated ListItem and MenuItem slot queries in headlineText, syncSlottedContent, and syncSlottedControls', () => {
+    const makeControl = (tagName) => {
+      const attrs = new Map()
+      return {
+        tagName,
+        checked: false,
+        selected: false,
+        tabIndex: 0,
+        matches: (sel) => sel.includes(tagName.toLowerCase()),
+        setAttribute: (k, v) => attrs.set(k, v),
+        getAttribute: (k) => attrs.get(k),
+      }
+    }
+
+    const makeSlotRoot = (slotMap, calls) => ({
+      querySelector(sel) {
+        calls.push(sel)
+        const entry = slotMap[sel]
+        if (!entry) return null
+        return {
+          assignedElements(opts) {
+            calls.push({ sel, method: 'assignedElements', opts })
+            return entry.elements ?? []
+          },
+          assignedNodes(opts) {
+            calls.push({ sel, method: 'assignedNodes', opts })
+            return entry.nodes ?? []
+          },
+        }
+      },
+    })
+
+    // 1. ListItem.headlineText: missing renderRoot, missing slots, slot[name="headline"], and slot:not([name]) fallback
+    const headlineHost = Object.create(ListItem.prototype)
+    headlineHost.renderRoot = undefined
+    assert.equal(headlineHost.headlineText, '')
+
+    headlineHost.renderRoot = { querySelector: () => null }
+    assert.equal(headlineHost.headlineText, '')
+
+    const headlineCalls = []
+    headlineHost.renderRoot = makeSlotRoot(
+      {
+        'slot[name="headline"]': { elements: [{ textContent: '  Alpha ' }, { textContent: 'Beta' }] },
+      },
+      headlineCalls,
+    )
+    assert.equal(headlineHost.headlineText, 'Alpha Beta')
+    assert.deepEqual(headlineCalls, [
+      'slot[name="headline"]',
+      { sel: 'slot[name="headline"]', method: 'assignedElements', opts: undefined },
+    ])
+
+    const defaultCalls = []
+    headlineHost.renderRoot = makeSlotRoot(
+      {
+        'slot[name="headline"]': { elements: [] },
+        'slot:not([name])': { nodes: [{ textContent: '  Default ' }, { textContent: '   ' }, { textContent: 'Text' }] },
+      },
+      defaultCalls,
+    )
+    assert.equal(headlineHost.headlineText, 'Default Text')
+    assert.deepEqual(defaultCalls, [
+      'slot[name="headline"]',
+      { sel: 'slot[name="headline"]', method: 'assignedElements', opts: undefined },
+      'slot:not([name])',
+      { sel: 'slot:not([name])', method: 'assignedNodes', opts: undefined },
+    ])
+
+    // 2. ListItem.syncSlottedContent() & no-arg ListItem.syncSlottedControls()
+    const listItem = new ListItem()
+    listItem.selectionMode = 'multi'
+    listItem.selected = true
+
+    listItem.renderRoot = undefined
+    listItem.syncSlottedContent()
+    listItem.syncSlottedControls()
+    assert.equal(listItem._hasStartContent, false)
+    assert.equal(listItem._hasEndContent, false)
+    assert.equal(listItem._hasSelectionControl, false)
+    assert.equal(listItem._hasAvatar, false)
+
+    listItem.renderRoot = { querySelector: () => null }
+    listItem.syncSlottedContent()
+    listItem.syncSlottedControls()
+    assert.equal(listItem._hasStartContent, false)
+    assert.equal(listItem._hasEndContent, false)
+
+    const avatarEl = { matches: (sel) => sel.includes('img') }
+    const trailingIcon = { matches: () => false }
+    const listAvatarCalls = []
+    listItem.renderRoot = makeSlotRoot(
+      {
+        'slot[name="start"]': { elements: [avatarEl] },
+        'slot[name="end"]': { elements: [trailingIcon] },
+      },
+      listAvatarCalls,
+    )
+    listItem.syncSlottedContent()
+    assert.equal(listItem._hasStartContent, true)
+    assert.equal(listItem._hasEndContent, true)
+    assert.equal(listItem._hasSelectionControl, false)
+    assert.equal(listItem._hasAvatar, true)
+    assert.deepEqual(listAvatarCalls, [
+      'slot[name="start"]',
+      { sel: 'slot[name="start"]', method: 'assignedElements', opts: undefined },
+      'slot[name="end"]',
+      { sel: 'slot[name="end"]', method: 'assignedElements', opts: undefined },
+    ])
+
+    const listCheckbox = makeControl('MD-CHECKBOX')
+    const listSwitch = makeControl('MD-SWITCH')
+    const listControlCalls = []
+    listItem.renderRoot = makeSlotRoot(
+      {
+        'slot[name="start"]': { elements: [listCheckbox] },
+        'slot[name="end"]': { elements: [listSwitch] },
+      },
+      listControlCalls,
+    )
+    listItem.syncSlottedContent()
+    assert.equal(listItem._hasSelectionControl, true)
+    assert.equal(listItem._hasAvatar, false)
+    assert.equal(listCheckbox.checked, true)
+    assert.equal(listSwitch.selected, true)
+    assert.equal(listCheckbox.tabIndex, -1)
+    assert.equal(listCheckbox.getAttribute('aria-hidden'), 'true')
+    assert.equal(listSwitch.tabIndex, -1)
+    assert.equal(listSwitch.getAttribute('aria-hidden'), 'true')
+
+    listControlCalls.length = 0
+    listItem.selected = false
+    listItem.syncSlottedControls()
+    assert.deepEqual(listControlCalls, [
+      'slot[name="start"]',
+      { sel: 'slot[name="start"]', method: 'assignedElements', opts: undefined },
+      'slot[name="end"]',
+      { sel: 'slot[name="end"]', method: 'assignedElements', opts: undefined },
+    ])
+    assert.equal(listCheckbox.checked, false)
+    assert.equal(listSwitch.selected, false)
+
+    // 3. MenuItem.syncSlottedContent() & no-arg MenuItem.syncSlottedControls()
+    const menuItem = new MenuItem()
+    menuItem.type = 'menuitemcheckbox'
+    menuItem.selected = true
+
+    menuItem.renderRoot = undefined
+    menuItem.syncSlottedContent()
+    menuItem.syncSlottedControls()
+    assert.equal(menuItem._hasStartContent, false)
+    assert.equal(menuItem._hasEndContent, false)
+    assert.equal(menuItem._hasSelectionControl, false)
+
+    menuItem.renderRoot = { querySelector: () => null }
+    menuItem.syncSlottedContent()
+    menuItem.syncSlottedControls()
+    assert.equal(menuItem._hasStartContent, false)
+    assert.equal(menuItem._hasEndContent, false)
+
+    const menuCheckbox = makeControl('MD-CHECKBOX')
+    const menuSwitch = makeControl('MD-SWITCH')
+    const menuControlCalls = []
+    menuItem.renderRoot = makeSlotRoot(
+      {
+        'slot[name="start"]': { elements: [menuCheckbox] },
+        'slot[name="end"]': { elements: [menuSwitch] },
+      },
+      menuControlCalls,
+    )
+    menuItem.syncSlottedContent()
+    assert.equal(menuItem._hasStartContent, true)
+    assert.equal(menuItem._hasEndContent, true)
+    assert.equal(menuItem._hasSelectionControl, true)
+    assert.equal(menuCheckbox.checked, true)
+    assert.equal(menuSwitch.selected, true)
+    assert.equal(menuCheckbox.tabIndex, -1)
+    assert.equal(menuCheckbox.getAttribute('aria-hidden'), 'true')
+    assert.equal(menuSwitch.tabIndex, -1)
+    assert.equal(menuSwitch.getAttribute('aria-hidden'), 'true')
+    assert.deepEqual(menuControlCalls, [
+      'slot[name="start"]',
+      { sel: 'slot[name="start"]', method: 'assignedElements', opts: undefined },
+      'slot[name="end"]',
+      { sel: 'slot[name="end"]', method: 'assignedElements', opts: undefined },
+    ])
+
+    menuControlCalls.length = 0
+    menuItem.selected = false
+    menuItem.syncSlottedControls()
+    assert.deepEqual(menuControlCalls, [
+      'slot[name="start"]',
+      { sel: 'slot[name="start"]', method: 'assignedElements', opts: undefined },
+      'slot[name="end"]',
+      { sel: 'slot[name="end"]', method: 'assignedElements', opts: undefined },
+    ])
+    assert.equal(menuCheckbox.checked, false)
+    assert.equal(menuSwitch.selected, false)
   })
 
   it('pauses wavy md-progress rAF loop when contentvisibilityautostatechange reports skipped', () => {
