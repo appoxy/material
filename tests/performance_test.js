@@ -68,6 +68,20 @@ function resolveRepoModule(fromFile, spec, jsSet) {
   return candidate && jsSet.has(candidate) ? candidate : null
 }
 
+function extractCatalogSpecifiers(docFile, src) {
+  const specs = extractModuleSpecifiers(src)
+  if (docFile.endsWith('.html')) {
+    for (const match of src.matchAll(/<script\b[^>]*\bsrc\s*=\s*['"]([^'"]+)['"]/gi)) {
+      specs.push(match[1])
+    }
+  } else {
+    for (const match of src.matchAll(/`import\s+(?:[^`'"\n]+?\bfrom\s*)?['"]([^'"]+)['"]`/g)) {
+      specs.push(match[1])
+    }
+  }
+  return specs
+}
+
 function findUnreachableJsModules() {
   const jsFiles = walkJs(rootDir)
   const jsSet = new Set(jsFiles)
@@ -91,7 +105,7 @@ function findUnreachableJsModules() {
   for (const docFile of catalogFiles) {
     if (!fs.existsSync(docFile)) continue
     const src = fs.readFileSync(docFile, 'utf8')
-    for (const spec of extractModuleSpecifiers(src)) {
+    for (const spec of extractCatalogSpecifiers(docFile, src)) {
       const target = resolveRepoModule(docFile, spec, jsSet)
       if (target) {
         roots.add(target)
@@ -145,6 +159,15 @@ describe('ESM network & runtime performance guards', () => {
   })
 
   it('keeps every tracked JavaScript module reachable from entrypoints, llms.txt, demos, or active tests', () => {
+    const llmsPath = path.join(rootDir, 'llms.txt')
+    const llmsSpecs = new Set(extractCatalogSpecifiers(llmsPath, fs.readFileSync(llmsPath, 'utf8')))
+    assert.ok(llmsSpecs.has('material/buttons/split-button.js'))
+    assert.ok(llmsSpecs.has('material/nav/rail.js'))
+
+    const tooltipDemoPath = path.join(rootDir, 'demo/tooltip.html')
+    const tooltipSpecs = new Set(extractCatalogSpecifiers(tooltipDemoPath, fs.readFileSync(tooltipDemoPath, 'utf8')))
+    assert.ok(tooltipSpecs.has('../tooltip/tooltip.js'))
+
     assert.deepEqual(findUnreachableJsModules(), [])
   })
 
@@ -158,31 +181,11 @@ describe('ESM network & runtime performance guards', () => {
     const navItemUrl = new URL('../nav/item.js', import.meta.url)
     const { NavigationItem } = await import(navItemUrl)
     assert.equal(globalThis.customElements.get('md-nav-item'), NavigationItem)
+    assert.equal(Array.isArray(NavigationItem.styles), false)
 
-    const cssText = (Array.isArray(NavigationItem.styles) ? NavigationItem.styles : [NavigationItem.styles])
-      .map((s) => s.cssText)
-      .join('\n')
+    const cssText = NavigationItem.styles.cssText
 
-    const expectedOrder = [
-      '.flex',
-      '.col',
-      '.row',
-      '.aic',
-      '.jcc',
-      '.fw',
-      '.g4',
-      '.g8',
-      '.g12',
-      '.g16',
-      '.g24',
-      '.pl4',
-      '.pl8',
-      '.pl16',
-      '.pr4',
-      '.pr8',
-      '.pr16',
-      ':host',
-    ]
+    const expectedOrder = ['.flex', '.col', '.row', '.aic', '.jcc', '.g8', '.g12', ':host']
 
     let lastIndex = -1
     for (const selector of expectedOrder) {
@@ -191,6 +194,11 @@ describe('ESM network & runtime performance guards', () => {
       assert.ok(match, `expected selector ${selector} in NavigationItem.styles`)
       assert.ok(match.index > lastIndex, `expected ${selector} to appear in order after previous utility rule`)
       lastIndex = match.index
+    }
+
+    for (const unused of ['.fw', '.g4', '.g16', '.g24', '.pl4', '.pl8', '.pl16', '.pr4', '.pr8', '.pr16']) {
+      const escaped = unused.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      assert.doesNotMatch(cssText, new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{`), `unexpected unused rule ${unused}`)
     }
   })
 
