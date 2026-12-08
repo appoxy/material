@@ -214,7 +214,7 @@ function _tickLoaders(ts) {
   _sharedRafId = 0
   const reduced = Boolean(_reducedMotionMql?.matches)
   for (const loader of _activeLoaders) {
-    if (loader.paused || loader._isOffscreen) {
+    if (loader.paused || loader._isOffscreen || loader.isConnected === false) {
       _activeLoaders.delete(loader)
       loader.rafId = 0
       continue
@@ -582,7 +582,7 @@ export class Loading extends LitElement {
   }
 
   startAnimation() {
-    if (this.paused || this._isOffscreen) return
+    if (this.paused || this._isOffscreen || this.isConnected === false) return
     if (this.rafId || _activeLoaders.has(this) || typeof requestAnimationFrame === 'undefined') return
     const canvas = this.renderRoot?.querySelector('#canvas')
     if (!canvas) return

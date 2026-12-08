@@ -821,15 +821,24 @@ let _sharedRo = null
 
 function _tickWavyProgress(ts) {
   _sharedWavyRafId = 0
+  const reduced = _reducedMotionMql
+    ? _reducedMotionMql.matches
+    : typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   for (const el of _activeWavyProgress) {
-    if (!el._wavyAnimationActive || el._isOffscreen || el.shape !== 'wavy' || el.type === 'linear') {
+    if (
+      !el._wavyAnimationActive ||
+      el._isOffscreen ||
+      el.isConnected === false ||
+      el.shape !== 'wavy' ||
+      el.type === 'linear'
+    ) {
       _activeWavyProgress.delete(el)
       el._wavyAnimationActive = false
       el._wavyRafId = 0
       continue
     }
     try {
-      el._stepWavyFrame(ts)
+      el._stepWavyFrame(ts, reduced)
     } catch (err) {
       _activeWavyProgress.delete(el)
       el._wavyAnimationActive = false
@@ -1257,13 +1266,12 @@ export class Progress extends LitElement {
     }
   }
 
-  _stepWavyFrame(ts) {
+  _stepWavyFrame(ts, reduced = this._prefersReducedMotion()) {
     if (!this._wavyAnimationActive) return
     if (this._wavyLastTs === 0) this._wavyLastTs = ts
     const rawDt = Math.min((ts - this._wavyLastTs) / 1000, 0.1)
     this._wavyLastTs = ts
 
-    const reduced = this._prefersReducedMotion()
     const dtSec = Math.max(0, rawDt)
     const effectiveWaveDurationMs =
       this._waveDurationMs <= 0 ? 0 : reduced ? Math.max(6000, this._waveDurationMs) : this._waveDurationMs
@@ -1277,7 +1285,12 @@ export class Progress extends LitElement {
   }
 
   _startWavyAnimation() {
-    if (this._wavyAnimationActive || this._isOffscreen || typeof requestAnimationFrame === 'undefined') {
+    if (
+      this._wavyAnimationActive ||
+      this._isOffscreen ||
+      this.isConnected === false ||
+      typeof requestAnimationFrame === 'undefined'
+    ) {
       return
     }
     this._wavyAnimationActive = true

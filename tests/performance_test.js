@@ -560,7 +560,7 @@ describe('ESM network & runtime performance guards', () => {
     }
   })
 
-  it('multiplexes active md-loading instances onto one rAF loop and isolates frame errors', () => {
+  it('multiplexes active md-loading instances onto one rAF loop, isolates frame errors, and guards detached elements', () => {
     const prevRaf = globalThis.requestAnimationFrame
     const prevCancel = globalThis.cancelAnimationFrame
     const prevConsoleError = console.error
@@ -569,6 +569,7 @@ describe('ESM network & runtime performance guards', () => {
     let rafScheduleCount = 0
     let cancelCount = 0
     const errors = []
+    const createdLoaders = []
 
     globalThis.requestAnimationFrame = (cb) => {
       rafScheduleCount++
@@ -604,8 +605,19 @@ describe('ESM network & runtime performance guards', () => {
             return sel === '#canvas' ? {} : null
           },
         }
+        createdLoaders.push(el)
         return el
       })
+
+      // Detached element (isConnected === false) must not start or leak into the shared loop
+      const detached = new Loading()
+      detached.ctx = makeMockCtx()
+      detached.renderRoot = loaders[0].renderRoot
+      Object.defineProperty(detached, 'isConnected', { value: false, configurable: true })
+      createdLoaders.push(detached)
+      detached.startAnimation()
+      assert.equal(detached.rafId, 0)
+      assert.equal(rafScheduleCount, 0)
 
       for (const el of loaders) {
         el.startAnimation()
@@ -633,17 +645,19 @@ describe('ESM network & runtime performance guards', () => {
       assert.equal(loaders[1].rafId, 0)
       assert.equal(cancelCount, 0)
 
-      // One throwing loader is evicted without breaking sibling loaders
+      // One throwing loader and one newly detached loader are evicted without breaking sibling loaders
       loaders[2]._drawCurrentFrame = () => {
         throw new Error('canvas draw failure')
       }
+      Object.defineProperty(loaders[3], 'isConnected', { value: false, configurable: true })
       const cb2 = pendingCb
       pendingCb = null
       cb2(32)
       assert.equal(errors.length, 1)
       assert.equal(loaders[2].rafId, 0)
+      assert.equal(loaders[3].rafId, 0)
+      assert.equal(loaders[3].frameCount, 1)
       assert.equal(loaders[0].frameCount, 2)
-      assert.equal(loaders[3].frameCount, 2)
       assert.equal(rafScheduleCount, 3)
 
       // Stopping remaining loaders cancels the shared loop
@@ -654,13 +668,16 @@ describe('ESM network & runtime performance guards', () => {
       assert.equal(cancelCount, 1)
       assert.equal(pendingCb, null)
     } finally {
+      for (const el of createdLoaders) {
+        el.stopAnimation()
+      }
       globalThis.requestAnimationFrame = prevRaf
       globalThis.cancelAnimationFrame = prevCancel
       console.error = prevConsoleError
     }
   })
 
-  it('multiplexes active circular wavy md-progress instances onto one rAF loop and isolates frame errors', () => {
+  it('multiplexes active circular wavy md-progress instances onto one rAF loop, isolates frame errors, and guards detached elements', () => {
     const prevRaf = globalThis.requestAnimationFrame
     const prevCancel = globalThis.cancelAnimationFrame
     const prevConsoleError = console.error
@@ -669,6 +686,7 @@ describe('ESM network & runtime performance guards', () => {
     let rafScheduleCount = 0
     let cancelCount = 0
     const errors = []
+    const createdItems = []
 
     globalThis.requestAnimationFrame = (cb) => {
       rafScheduleCount++
@@ -702,8 +720,20 @@ describe('ESM network & runtime performance guards', () => {
             return null
           },
         }
+        createdItems.push(el)
         return el
       })
+
+      // Detached element (isConnected === false) must not enter the shared wavy loop
+      const detached = new Progress()
+      detached.type = 'circular'
+      detached.shape = 'wavy'
+      detached.indeterminate = true
+      Object.defineProperty(detached, 'isConnected', { value: false, configurable: true })
+      createdItems.push(detached)
+      detached._updateWavyAnimationState()
+      assert.equal(detached._wavyAnimationActive, false)
+      assert.equal(rafScheduleCount, 0)
 
       for (const el of items) {
         el._updateWavyAnimationState()
@@ -719,27 +749,29 @@ describe('ESM network & runtime performance guards', () => {
         assert.ok((el._attrs.get('.active-track.wavy-circle:d') ?? '').startsWith('M '))
       }
 
-      // One throwing progress element is evicted while siblings keep running
+      // One throwing progress element and one newly detached element are evicted while siblings keep running
       items[1]._renderWavyCircularFrame = () => {
         throw new Error('svg render failure')
       }
+      Object.defineProperty(items[2], 'isConnected', { value: false, configurable: true })
       const cb2 = pendingCb
       pendingCb = null
       cb2(32)
       assert.equal(errors.length, 1)
       assert.equal(items[1]._wavyAnimationActive, false)
       assert.equal(items[1]._wavyRafId, 0)
+      assert.equal(items[2]._wavyAnimationActive, false)
+      assert.equal(items[2]._wavyRafId, 0)
       assert.equal(items[0]._wavyAnimationActive, true)
-      assert.equal(items[2]._wavyAnimationActive, true)
       assert.equal(rafScheduleCount, 3)
 
       items[0]._stopWavyAnimation()
-      assert.equal(cancelCount, 0)
-
-      items[2]._stopWavyAnimation()
       assert.equal(cancelCount, 1)
       assert.equal(pendingCb, null)
     } finally {
+      for (const el of createdItems) {
+        el._stopWavyAnimation()
+      }
       globalThis.requestAnimationFrame = prevRaf
       globalThis.cancelAnimationFrame = prevCancel
       console.error = prevConsoleError
@@ -755,6 +787,7 @@ describe('ESM network & runtime performance guards', () => {
 
     const ioInstances = []
     const roInstances = []
+    const connectedEls = []
     let nextId = 1
 
     globalThis.document = {}
@@ -813,6 +846,7 @@ describe('ESM network & runtime performance guards', () => {
         }
         if (i === 4) el.size = 64
         el.connectedCallback()
+        connectedEls.push(el)
         return el
       })
 
@@ -824,6 +858,19 @@ describe('ESM network & runtime performance guards', () => {
       assert.equal(roInstances.length, 1, 'expected 1 shared ResizeObserver for Loading')
       assert.equal(roInstances[0].targets.size, 4, 'explicit size="64" Loading must attach 0 ResizeObserver targets')
       assert.equal(roInstances[0].targets.has(loaders[4]), false)
+
+      // Shared ResizeObserver dispatches _syncCanvasSize only for observed implicit-size loaders
+      let loadingResizeCalls = 0
+      loaders[1]._syncCanvasSize = () => {
+        loadingResizeCalls++
+      }
+      let explicitResizeCalls = 0
+      loaders[4]._syncCanvasSize = () => {
+        explicitResizeCalls++
+      }
+      roInstances[0].cb([{ target: loaders[1] }, { target: loaders[4] }])
+      assert.equal(loadingResizeCalls, 1)
+      assert.equal(explicitResizeCalls, 0)
 
       // Dynamic size toggle updates ResizeObserver membership immediately
       loaders[0].size = 64
@@ -847,23 +894,34 @@ describe('ESM network & runtime performance guards', () => {
       linearFlat.type = 'linear'
       linearFlat.shape = 'flat'
       linearFlat.connectedCallback()
+      connectedEls.push(linearFlat)
 
       const linearWavy = new Progress()
       linearWavy.scheduleUpdate = () => {}
       linearWavy.type = 'linear'
       linearWavy.shape = 'wavy'
       linearWavy.connectedCallback()
+      connectedEls.push(linearWavy)
 
       const circularFlat = new Progress()
       circularFlat.scheduleUpdate = () => {}
       circularFlat.type = 'circular'
       circularFlat.shape = 'flat'
       circularFlat.connectedCallback()
+      connectedEls.push(circularFlat)
 
       assert.equal(ioInstances.length, 1, 'CSS-only Progress variants must create 0 IntersectionObservers')
       assert.equal(roInstances.length, 2, 'circular Progress creates 1 shared ResizeObserver')
       assert.equal(roInstances[1].targets.size, 1)
       assert.equal(roInstances[1].targets.has(circularFlat), true)
+
+      // Shared ResizeObserver dispatches _syncCircularMetrics for observed circular Progress
+      let progressResizeCalls = 0
+      circularFlat._syncCircularMetrics = () => {
+        progressResizeCalls++
+      }
+      roInstances[1].cb([{ target: circularFlat }, { target: linearFlat }])
+      assert.equal(progressResizeCalls, 1)
 
       // 3) Circular wavy Progress creates 1 shared v1 IntersectionObserver
       const wavy1 = new Progress()
@@ -872,6 +930,7 @@ describe('ESM network & runtime performance guards', () => {
       wavy1.shape = 'wavy'
       wavy1.indeterminate = true
       wavy1.connectedCallback()
+      connectedEls.push(wavy1)
 
       const wavy2 = new Progress()
       wavy2.scheduleUpdate = () => {}
@@ -879,6 +938,7 @@ describe('ESM network & runtime performance guards', () => {
       wavy2.shape = 'wavy'
       wavy2.value = 0.7
       wavy2.connectedCallback()
+      connectedEls.push(wavy2)
 
       assert.equal(ioInstances.length, 2, 'expected 2 total IntersectionObservers across Loading + Progress')
       assert.equal(ioInstances[1].options.trackVisibility, undefined)
@@ -907,13 +967,23 @@ describe('ESM network & runtime performance guards', () => {
       assert.equal(roInstances[1].targets.has(wavy2), false)
 
       // Disconnecting all elements disconnects shared observers cleanly
-      for (const el of [...loaders, linearFlat, linearWavy, circularFlat, wavy1, wavy2]) {
+      for (const el of connectedEls) {
         el.disconnectedCallback()
       }
       assert.equal(ioInstances[0].disconnected, true)
       assert.equal(roInstances[0].disconnected, true)
       assert.equal(roInstances[1].disconnected, true)
+
+      // Reconnecting lazily recreates fresh shared observers
+      loaders[1].connectedCallback()
+      assert.equal(ioInstances.length, 3)
+      assert.equal(roInstances.length, 3)
+      assert.equal(ioInstances[2].targets.has(loaders[1]), true)
+      assert.equal(roInstances[2].targets.has(loaders[1]), true)
     } finally {
+      for (const el of connectedEls) {
+        el.disconnectedCallback()
+      }
       globalThis.document = prevDoc
       globalThis.IntersectionObserver = prevIO
       globalThis.ResizeObserver = prevRO
