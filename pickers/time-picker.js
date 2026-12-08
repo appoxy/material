@@ -38,7 +38,7 @@ export class TimePicker extends LitElement {
     this._minuteInput = '00'
     this._hourError = false
     this._minuteError = false
-    this._suppressInputSync = null
+    this._suppressInputSync = false
   }
 
   get _is24Hour() {
@@ -46,27 +46,27 @@ export class TimePicker extends LitElement {
   }
 
   updated(changedProperties) {
-    const suppressField = this._suppressInputSync
-    this._suppressInputSync = null
-    if (changedProperties.has('value') || changedProperties.has('format')) {
-      this.syncFromValue(suppressField)
+    const suppressInputSync = this._suppressInputSync
+    this._suppressInputSync = false
+    if (changedProperties.has('format') || (changedProperties.has('value') && !suppressInputSync)) {
+      this.syncFromValue()
     }
     if (changedProperties.has('inputMode') && this.inputMode === 'input') {
       ensureTextFieldDep().catch(() => {})
-      this.syncFromValue(null)
+      this.syncFromValue()
     }
   }
 
   resetView(value = this.value) {
     this.view = 'hour'
-    this._suppressInputSync = null
+    this._suppressInputSync = false
     if (value !== undefined) {
       const normalized = value || '00:00'
       if (this.value !== normalized) {
         this.value = normalized
       }
     }
-    this.syncFromValue(null)
+    this.syncFromValue()
   }
 
   validateInputs() {
@@ -92,20 +92,16 @@ export class TimePicker extends LitElement {
     return true
   }
 
-  syncFromValue(preserveField = null) {
+  syncFromValue() {
     const { h, m } = this._parsedTime
     if (!this._is24Hour) {
       this.period = h >= 12 ? 'PM' : 'AM'
     }
     const displayHour = this._getDisplayHour(h)
-    if (preserveField !== 'hour') {
-      this._hourInput = String(displayHour).padStart(2, '0')
-      this._hourError = false
-    }
-    if (preserveField !== 'minute') {
-      this._minuteInput = String(m).padStart(2, '0')
-      this._minuteError = false
-    }
+    this._hourInput = String(displayHour).padStart(2, '0')
+    this._hourError = false
+    this._minuteInput = String(m).padStart(2, '0')
+    this._minuteError = false
   }
 
   _getDisplayHour(h) {
@@ -488,7 +484,7 @@ export class TimePicker extends LitElement {
     this._hourError = false
     const { h, m } = this._parsedTime
     if (h !== h24) {
-      this._suppressInputSync = 'hour'
+      this._suppressInputSync = true
       this.updateValue(h24, m)
     }
   }
@@ -505,6 +501,7 @@ export class TimePicker extends LitElement {
     this._hourInput = String(this._getDisplayHour(h24)).padStart(2, '0')
     const { h, m } = this._parsedTime
     if (h !== h24) {
+      this._suppressInputSync = true
       this.updateValue(h24, m)
     }
   }
@@ -535,7 +532,7 @@ export class TimePicker extends LitElement {
     this._minuteError = false
     const { h, m } = this._parsedTime
     if (m !== minute) {
-      this._suppressInputSync = 'minute'
+      this._suppressInputSync = true
       this.updateValue(h, minute)
     }
   }
@@ -552,6 +549,7 @@ export class TimePicker extends LitElement {
     this._minuteInput = String(minute).padStart(2, '0')
     const { h, m } = this._parsedTime
     if (m !== minute) {
+      this._suppressInputSync = true
       this.updateValue(h, minute)
     }
   }
@@ -657,6 +655,9 @@ export class TimePicker extends LitElement {
       h -= 12
     } else if (p === 'PM' && h < 12) {
       h += 12
+    }
+    if (this.inputMode === 'input') {
+      this._suppressInputSync = true
     }
     this.updateValue(h, m)
   }

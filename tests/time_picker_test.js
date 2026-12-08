@@ -353,4 +353,44 @@ describe('md-time-picker accessibility, dual-mode input, and 24-hour dial', () =
     assert.equal(picker._minuteError, false)
     assert.equal(picker.validateInputs(), true)
   })
+
+  it('preserves sibling draft text and error state when editing the other field or period in input mode', () => {
+    const picker = new TimePicker()
+    picker.value = '09:30'
+    picker.format = 12
+    picker.inputMode = 'input'
+    picker.updated(new Map([['value', '00:00']]))
+
+    // Invalid hour followed by valid minute edit + Lit updated() must preserve invalid hour draft and error
+    picker.handleHourInput({ target: { value: '99' } })
+    assert.equal(picker._hourInput, '99')
+    assert.equal(picker._hourError, true)
+
+    picker.handleMinuteInput({ target: { value: '15' } })
+    assert.equal(picker.value, '09:15')
+    picker.updated(new Map([['value', '09:30']]))
+    assert.equal(picker._hourInput, '99')
+    assert.equal(picker._hourError, true)
+    assert.equal(picker._minuteInput, '15')
+    assert.equal(picker.validateInputs(), false)
+
+    // Toggling AM/PM in input mode must also preserve invalid hour draft and error
+    picker.setPeriod('PM')
+    assert.equal(picker.value, '21:15')
+    picker.updated(new Map([['value', '09:15']]))
+    assert.equal(picker._hourInput, '99')
+    assert.equal(picker._hourError, true)
+
+    // Symmetric: invalid minute preserved across hour change commit
+    picker.resetView('09:15')
+    picker.handleMinuteInput({ target: { value: '75' } })
+    assert.equal(picker._minuteError, true)
+    picker.handleHourChange({ target: { value: '7' } })
+    assert.equal(picker.value, '07:15')
+    picker.updated(new Map([['value', '09:15']]))
+    assert.equal(picker._hourInput, '07')
+    assert.equal(picker._minuteInput, '75')
+    assert.equal(picker._minuteError, true)
+    assert.equal(picker.validateInputs(), false)
+  })
 })
