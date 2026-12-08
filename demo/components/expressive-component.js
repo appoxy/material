@@ -1,5 +1,6 @@
 import { html, css, LitElement } from 'lit'
 import '../../text/text-field.js'
+import '../../text/scroll-field.js'
 import '../../buttons/button.js'
 import '../../buttons/button-group.js'
 import '../../buttons/icon-button.js'
@@ -31,6 +32,7 @@ import '../../carousel/carousel-item.js'
 import { snack } from '../../snackbar/snackbar.js'
 import { styles as sharedStyles } from './styles.js'
 import { styles as typography } from '../../typography/md-typescale-styles.js'
+import { expressiveScrollFieldStyles, renderScrollFieldsSection } from './expressive-scroll-field.js'
 import { expressiveFabMenuStyles, renderFabMenuSection } from './expressive-fab-menu.js'
 import { expressiveToolbarStyles, renderToolbarsSection } from './expressive-toolbar.js'
 
@@ -38,6 +40,7 @@ class ExpressiveComponent extends LitElement {
   static styles = [
     sharedStyles,
     typography,
+    expressiveScrollFieldStyles,
     expressiveFabMenuStyles,
     expressiveToolbarStyles,
     css`
@@ -156,6 +159,12 @@ class ExpressiveComponent extends LitElement {
   static properties = {
     activeTab: { type: Number },
     secondaryTab: { type: Number },
+    scrollMinutes: { type: String },
+    scrollHeading: { type: String },
+    scrollYear: { type: String },
+    alarmHour: { type: String },
+    alarmMinute: { type: String },
+    alarmPeriod: { type: String },
     volumeValue: { type: Number },
     brightnessValue: { type: Number },
     priceStart: { type: Number },
@@ -166,6 +175,12 @@ class ExpressiveComponent extends LitElement {
     super()
     this.activeTab = 0
     this.secondaryTab = 0
+    this.scrollMinutes = '15'
+    this.scrollHeading = '180'
+    this.scrollYear = '2026'
+    this.alarmHour = '7'
+    this.alarmMinute = '30'
+    this.alarmPeriod = 'AM'
     this.volumeValue = 50
     this.brightnessValue = 20
     this.priceStart = 25
@@ -261,7 +276,7 @@ class ExpressiveComponent extends LitElement {
           </div>
         </section>
 
-        ${renderToolbarsSection()} ${renderFabMenuSection()}
+        ${renderScrollFieldsSection(this)} ${renderToolbarsSection()} ${renderFabMenuSection()}
 
         <!-- 3. Buttons & Actions Section -->
         <section class="demo-section">

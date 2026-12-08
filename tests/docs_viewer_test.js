@@ -45,14 +45,14 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     )
   })
 
-  it('points all 38 homepage documentation links in index.html to docs/ routes and removes raw README.md hrefs', () => {
+  it('points all 39 homepage documentation links in index.html to docs/ routes and removes raw README.md hrefs', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
 
     // Zero raw README.md links should remain in index.html
     assert.doesNotMatch(indexHtml, /href=["'][^"']*README\.md["']/)
 
     const docHrefs = [...indexHtml.matchAll(/href=["'](docs\/\?[^"']+)["']/g)].map((m) => m[1])
-    assert.equal(docHrefs.length, 38, `Expected 38 docs/ links in index.html, found ${docHrefs.length}`)
+    assert.equal(docHrefs.length, 39, `Expected 39 docs/ links in index.html, found ${docHrefs.length}`)
 
     const seenComponents = new Set()
     let hasGettingStarted = false
@@ -73,15 +73,15 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     assert.equal(hasGettingStarted, true, 'Getting Started guide must be linked from index.html')
   })
 
-  it('adds Copy and Open in CodePen launchers with CDN importmap setup to all 11 homepage showcase cards', () => {
+  it('adds Copy and Open in CodePen launchers with CDN importmap setup to all 12 homepage showcase cards', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
     const copyButtons = [...indexHtml.matchAll(/onclick=["']copyShowcaseSnippet\(this\)["']/g)]
     const codepenButtons = [...indexHtml.matchAll(/onclick=["']openShowcaseInCodePen\(this\)["']/g)]
     const snippets = [...indexHtml.matchAll(/<code class=["']showcase-snippet["']>/g)]
 
-    assert.equal(copyButtons.length, 11)
-    assert.equal(codepenButtons.length, 11)
-    assert.equal(snippets.length, 11)
+    assert.equal(copyButtons.length, 12)
+    assert.equal(codepenButtons.length, 12)
+    assert.equal(snippets.length, 12)
     assert.match(indexHtml, /https:\/\/codepen\.io\/pen\/define/)
     assert.match(indexHtml, /https:\/\/cdn\.jsdelivr\.net\/gh\/appoxy\/material@3\//)
   })
@@ -92,7 +92,7 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     assert.match(demoHtml, /href=["']\.\.\/docs\/\?component=buttons["']/)
   })
 
-  it('resolves all 38 homepage docs links to HTTP 200 text/html over static file serving', async () => {
+  it('resolves all 39 homepage docs links to HTTP 200 text/html over static file serving', async () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
     const docHrefs = [...indexHtml.matchAll(/href=["'](docs\/\?[^"']+)["']/g)].map((m) => m[1])
 
