@@ -176,6 +176,21 @@ describe('form-associated label resolution and MutationObserver syncing', () => 
       for (const obs of observers) {
         assert.equal(obs.disconnected, true)
       }
+
+      // Reconnecting an already-rendered control re-attaches observers and syncs stale labels
+      textNode.data = 'Reconnected label'
+      const beforeReconnect = updateRequests
+      sw.connectedCallback()
+      assert.equal(sw.getAssociatedLabelText(), 'Reconnected label')
+      assert.equal(updateRequests, beforeReconnect + 1)
+
+      const reconnectedObserver = observers.find((o) => !o.disconnected && o.targets.some((t) => t.target === labelEl))
+      assert.ok(reconnectedObserver, 'expected instance observer re-attached after reconnect')
+
+      sw.disconnectedCallback()
+      for (const obs of observers) {
+        assert.equal(obs.disconnected, true)
+      }
     } finally {
       if (prevMO === undefined) {
         delete globalThis.MutationObserver
@@ -214,19 +229,39 @@ describe('md-select and md-select-option accessibility', () => {
     assert.match(renderedFromAssociated, /aria-label=Fallback Label/)
   })
 
-  it('initializes aria-selected="false" on unselected md-select-option items on initial render', () => {
+  it('renders aria-selected on <li role="option"> without reflecting aria-selected onto host', () => {
     const unselected = new SelectOption()
-    unselected.selectOptionController.hostUpdate()
-    assert.equal(unselected.ariaSelected, 'false')
+    assert.equal(unselected.ariaSelected, undefined)
     const unselectedHtml = flattenTemplate(unselected.render())
     assert.match(unselectedHtml, /aria-selected=false/)
 
     const selected = new SelectOption()
     selected.selected = true
-    selected.selectOptionController.hostUpdate()
-    assert.equal(selected.ariaSelected, 'true')
+    assert.equal(selected.ariaSelected, undefined)
     const selectedHtml = flattenTemplate(selected.render())
     assert.match(selectedHtml, /aria-selected=true/)
+  })
+
+  it('focuses #field without opening and skips focus when disabled', () => {
+    const sel = new Select()
+    let focusCalls = 0
+    const mockField = {
+      focus() {
+        focusCalls++
+      },
+    }
+    sel.renderRoot = {
+      querySelector: (q) => (q === '.field' ? mockField : null),
+    }
+
+    sel.focus()
+    assert.equal(focusCalls, 1)
+    assert.equal(sel.open, false)
+
+    // Guard focus() when disabled
+    sel.hasAttribute = (attr) => attr === 'disabled'
+    sel.focus()
+    assert.equal(focusCalls, 1, 'disabled md-select must ignore programmatic focus()')
   })
 })
 
@@ -326,6 +361,20 @@ describe('md-slider and md-text-field label and description forwarding', () => {
     attachMockInternals(range, [{ textContent: 'Volume' }])
     assert.equal(range.renderAriaLabelStart, 'Volume start')
     assert.equal(range.renderAriaLabelEnd, 'Volume end')
+
+    // Explicit ariaLabelStart / ariaLabelEnd short-circuit without calling getAssociatedLabelText()
+    const explicitRange = new Slider()
+    explicitRange.range = true
+    explicitRange.ariaLabelStart = 'Min price'
+    explicitRange.ariaLabelEnd = 'Max price'
+    let labelReads = 0
+    explicitRange.getAssociatedLabelText = () => {
+      labelReads++
+      return 'Should not read'
+    }
+    assert.equal(explicitRange.renderAriaLabelStart, 'Min price')
+    assert.equal(explicitRange.renderAriaLabelEnd, 'Max price')
+    assert.equal(labelReads, 0)
 
     const renderedRange = flattenTemplate(range.render())
     assert.doesNotMatch(renderedRange, /tabIndex=/i)

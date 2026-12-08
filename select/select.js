@@ -755,6 +755,9 @@ export class Select extends selectBaseClass {
     this.value = state
   }
   focus(options) {
+    if (this.disabled) {
+      return
+    }
     this.field?.focus(options)
   }
   click() {

@@ -292,11 +292,6 @@ export class SelectOptionController {
     this.menuItemController = new MenuItemController(host, config)
     host.addController(this)
   }
-  hostUpdate() {
-    if (this.firstUpdate || this.lastSelected !== this.host.selected) {
-      this.host.ariaSelected = this.host.selected ? 'true' : 'false'
-    }
-  }
   hostUpdated() {
     // Do not dispatch event on first update / boot-up.
     if (this.lastSelected !== this.host.selected && !this.firstUpdate) {

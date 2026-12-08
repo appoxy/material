@@ -99,8 +99,11 @@ export class Slider extends sliderBaseClass {
   // Note: start aria-* properties are only applied when range=true, which is
   // why they do not need to handle both cases.
   get renderAriaLabelStart() {
+    if (this.ariaLabelStart) {
+      return this.ariaLabelStart
+    }
     const baseLabel = this.ariaLabel || this.getAssociatedLabelText()
-    return this.ariaLabelStart || (baseLabel ? `${baseLabel} start` : '')
+    return baseLabel ? `${baseLabel} start` : ''
   }
   get renderAriaValueTextStart() {
     return this.ariaValueTextStart || this.valueLabelStart || String(this.valueStart)
@@ -109,9 +112,12 @@ export class Slider extends sliderBaseClass {
   // is why it needs to handle `this.range` (while start aria-* properties do
   // not).
   get renderAriaLabelEnd() {
+    if (this.range && this.ariaLabelEnd) {
+      return this.ariaLabelEnd
+    }
     const baseLabel = this.ariaLabel || this.getAssociatedLabelText()
     if (this.range) {
-      return this.ariaLabelEnd || (baseLabel ? `${baseLabel} end` : '')
+      return baseLabel ? `${baseLabel} end` : ''
     }
     return baseLabel || ''
   }

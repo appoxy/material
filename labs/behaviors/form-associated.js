@@ -235,13 +235,18 @@ export function mixinFormAssociated(base) {
             }
             return text;
         }
+        connectedCallback() {
+            super.connectedCallback?.();
+            if (this[privateTrackAssociatedLabels]) {
+                this[privateRootEntry] = registerRootLabelObserver(this);
+                this[privateSyncLabelObserver](true);
+            }
+        }
         disconnectedCallback() {
             super.disconnectedCallback?.();
             this[privateLabelObserver]?.disconnect();
             this[privateLabelObserver] = null;
             this[privateObservedLabels] = null;
-            this[privateTrackAssociatedLabels] = false;
-            this[privateLastLabelText] = undefined;
             unregisterRootLabelObserver(this);
         }
         updated(changed) {
