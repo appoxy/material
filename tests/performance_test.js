@@ -32,24 +32,114 @@ const { Tabs } = await import('../tabs/tabs.js')
 
 const rootDir = path.resolve(import.meta.dirname, '..')
 
-function walkJs(dir, out = []) {
+function walkFiles(dir, ext, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (
-      entry.name.startsWith('.') ||
-      entry.name === 'node_modules' ||
-      entry.name === 'demo' ||
-      entry.name === 'tests'
-    ) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') {
       continue
     }
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      walkJs(full, out)
-    } else if (entry.name.endsWith('.js')) {
+      walkFiles(full, ext, out)
+    } else if (entry.name.endsWith(ext)) {
       out.push(full)
     }
   }
   return out
+}
+
+function walkJs(dir, out = []) {
+  return walkFiles(dir, '.js', out)
+}
+
+function stripJsComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+}
+
+function extractModuleSpecifiers(src, { stripComments = false } = {}) {
+  const text = stripComments ? stripJsComments(src) : src
+  const specs = []
+  const sideEffectRe = /(?:^|;)\s*import\s*['"]([^'"]+)['"]/gm
+  const fromRe = /(?:^|;)\s*(?:import|export)\s+[^'";]+?\bfrom\s*['"]([^'"]+)['"]/gm
+  const dynamicRe = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g
+  for (const match of text.matchAll(sideEffectRe)) specs.push(match[1])
+  for (const match of text.matchAll(fromRe)) specs.push(match[1])
+  for (const match of text.matchAll(dynamicRe)) specs.push(match[1])
+  return specs
+}
+
+function resolveRepoModule(fromFile, spec, jsSet) {
+  let candidate = null
+  if (spec.startsWith('.')) {
+    candidate = path.resolve(path.dirname(fromFile), spec)
+  } else if (spec.startsWith('material/')) {
+    candidate = path.join(rootDir, spec.slice('material/'.length))
+  }
+  return candidate && jsSet.has(candidate) ? candidate : null
+}
+
+function extractCatalogSpecifiers(docFile, src) {
+  const specs = extractModuleSpecifiers(src)
+  if (docFile.endsWith('.html')) {
+    for (const match of src.matchAll(/<script\b[^>]*\bsrc\s*=\s*['"]([^'"]+)['"]/gi)) {
+      specs.push(match[1])
+    }
+  } else {
+    for (const match of src.matchAll(/`import\s+(?:[^`'"\n]+?\bfrom\s*)?['"]([^'"]+)['"]`/g)) {
+      specs.push(match[1])
+    }
+  }
+  return specs
+}
+
+function findUnreachableJsModules() {
+  const jsFiles = walkJs(rootDir)
+  const jsSet = new Set(jsFiles)
+  const roots = new Set()
+
+  for (const entry of ['all.js', 'common.js']) {
+    const full = path.join(rootDir, entry)
+    if (jsSet.has(full)) {
+      roots.add(full)
+    }
+  }
+
+  for (const file of jsFiles) {
+    const rel = path.relative(rootDir, file).split(path.sep).join('/')
+    if (rel.startsWith('tests/') && (rel.endsWith('_test.js') || rel.endsWith('.test.js'))) {
+      roots.add(file)
+    }
+  }
+
+  const catalogFiles = [path.join(rootDir, 'llms.txt'), ...walkFiles(rootDir, '.html')]
+  for (const docFile of catalogFiles) {
+    if (!fs.existsSync(docFile)) continue
+    const src = fs.readFileSync(docFile, 'utf8')
+    for (const spec of extractCatalogSpecifiers(docFile, src)) {
+      const target = resolveRepoModule(docFile, spec, jsSet)
+      if (target) {
+        roots.add(target)
+      }
+    }
+  }
+
+  const visited = new Set(roots)
+  const queue = [...roots]
+  while (queue.length > 0) {
+    const current = queue.shift()
+    const src = fs.readFileSync(current, 'utf8')
+    for (const spec of extractModuleSpecifiers(src, { stripComments: true })) {
+      const target = resolveRepoModule(current, spec, jsSet)
+      if (target && !visited.has(target)) {
+        visited.add(target)
+        queue.push(target)
+      }
+    }
+  }
+
+  return jsFiles
+    .filter((file) => !visited.has(file))
+    .map((file) => path.relative(rootDir, file).split(path.sep).join('/'))
+    .sort()
 }
 
 describe('ESM network & runtime performance guards', () => {
@@ -80,7 +170,52 @@ describe('ESM network & runtime performance guards', () => {
         /(?:from\s+|import\s*\(\s*|import\s+)['"][^'"]*utils\/query\.js['"]/,
         `${rel} should not import utils/query.js`,
       )
+      assert.doesNotMatch(src, /\bqueryAsync\s*\(/, `${rel} should not call removed queryAsync helper`)
       assert.doesNotMatch(src, /\/\/#\s*sourceMappingURL=/, `${rel} should not contain broken sourceMappingURL`)
+    }
+  })
+
+  it('keeps every tracked JavaScript module reachable from entrypoints, llms.txt, demos, or active tests', () => {
+    const llmsPath = path.join(rootDir, 'llms.txt')
+    const llmsSpecs = new Set(extractCatalogSpecifiers(llmsPath, fs.readFileSync(llmsPath, 'utf8')))
+    assert.ok(llmsSpecs.has('material/buttons/split-button.js'))
+    assert.ok(llmsSpecs.has('material/nav/rail.js'))
+
+    const tooltipDemoPath = path.join(rootDir, 'demo/tooltip.html')
+    const tooltipSpecs = new Set(extractCatalogSpecifiers(tooltipDemoPath, fs.readFileSync(tooltipDemoPath, 'utf8')))
+    assert.ok(tooltipSpecs.has('../tooltip/tooltip.js'))
+
+    assert.deepEqual(findUnreachableJsModules(), [])
+  })
+
+  it('co-locates navigation item utility styles in NavigationItem.styles without external shared stylesheet', async () => {
+    const navItemPath = path.join(rootDir, 'nav/item.js')
+    const navItemSrc = fs.readFileSync(navItemPath, 'utf8')
+    assert.doesNotMatch(navItemSrc, /\.\.\/shared\//)
+    assert.doesNotMatch(navItemSrc, /\bsharedStyles\b/)
+    assert.equal(fs.existsSync(path.join(rootDir, 'shared')), false)
+
+    const navItemUrl = new URL('../nav/item.js', import.meta.url)
+    const { NavigationItem } = await import(navItemUrl)
+    assert.equal(globalThis.customElements.get('md-nav-item'), NavigationItem)
+    assert.equal(Array.isArray(NavigationItem.styles), false)
+
+    const cssText = NavigationItem.styles.cssText
+
+    const expectedOrder = ['.flex', '.col', '.row', '.aic', '.jcc', '.g8', '.g12', ':host']
+
+    let lastIndex = -1
+    for (const selector of expectedOrder) {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const match = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{`).exec(cssText)
+      assert.ok(match, `expected selector ${selector} in NavigationItem.styles`)
+      assert.ok(match.index > lastIndex, `expected ${selector} to appear in order after previous utility rule`)
+      lastIndex = match.index
+    }
+
+    for (const unused of ['.fw', '.g4', '.g16', '.g24', '.pl4', '.pl8', '.pl16', '.pr4', '.pr8', '.pr16']) {
+      const escaped = unused.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      assert.doesNotMatch(cssText, new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{`), `unexpected unused rule ${unused}`)
     }
   })
 
@@ -558,5 +693,457 @@ describe('ESM network & runtime performance guards', () => {
       globalThis.requestAnimationFrame = prevRaf
       globalThis.cancelAnimationFrame = prevCancel
     }
+  })
+
+  it('multiplexes active md-loading instances onto one rAF loop, isolates frame errors, and guards detached elements', () => {
+    const prevRaf = globalThis.requestAnimationFrame
+    const prevCancel = globalThis.cancelAnimationFrame
+    const prevConsoleError = console.error
+    let nextId = 1
+    let pendingCb = null
+    let rafScheduleCount = 0
+    let cancelCount = 0
+    const errors = []
+    const createdLoaders = []
+
+    globalThis.requestAnimationFrame = (cb) => {
+      rafScheduleCount++
+      pendingCb = cb
+      return nextId++
+    }
+    globalThis.cancelAnimationFrame = () => {
+      cancelCount++
+      pendingCb = null
+    }
+    console.error = (err) => errors.push(err)
+
+    const makeMockCtx = () => ({
+      clearRect() {},
+      save() {},
+      beginPath() {},
+      arc() {},
+      fill() {},
+      restore() {},
+      translate() {},
+      rotate() {},
+      moveTo() {},
+      lineTo() {},
+      closePath() {},
+    })
+
+    try {
+      const loaders = Array.from({ length: 4 }, () => {
+        const el = new Loading()
+        el.ctx = makeMockCtx()
+        el.renderRoot = {
+          querySelector(sel) {
+            return sel === '#canvas' ? {} : null
+          },
+        }
+        createdLoaders.push(el)
+        return el
+      })
+
+      // Detached element (isConnected === false) must not start or leak into the shared loop
+      const detached = new Loading()
+      detached.ctx = makeMockCtx()
+      detached.renderRoot = loaders[0].renderRoot
+      Object.defineProperty(detached, 'isConnected', { value: false, configurable: true })
+      createdLoaders.push(detached)
+      detached.startAnimation()
+      assert.equal(detached.rafId, 0)
+      assert.equal(rafScheduleCount, 0)
+
+      for (const el of loaders) {
+        el.startAnimation()
+      }
+
+      assert.equal(rafScheduleCount, 1, 'expected 4 loaders to share 1 initial requestAnimationFrame')
+      const sharedId = loaders[0].rafId
+      assert.ok(sharedId > 0)
+      for (const el of loaders) {
+        assert.equal(el.rafId, sharedId)
+      }
+
+      // Tick frame 1 -> all 4 advance on 1 callback and schedule 1 next frame
+      const cb1 = pendingCb
+      pendingCb = null
+      cb1(16)
+      assert.equal(rafScheduleCount, 2)
+      for (const el of loaders) {
+        assert.equal(el.frameCount, 1)
+        assert.ok(el.rafId > 0)
+      }
+
+      // Stopping one loader leaves the shared loop running for the others
+      loaders[1].stopAnimation()
+      assert.equal(loaders[1].rafId, 0)
+      assert.equal(cancelCount, 0)
+
+      // One throwing loader and one newly detached loader are evicted without breaking sibling loaders
+      loaders[2]._drawCurrentFrame = () => {
+        throw new Error('canvas draw failure')
+      }
+      Object.defineProperty(loaders[3], 'isConnected', { value: false, configurable: true })
+      const cb2 = pendingCb
+      pendingCb = null
+      cb2(32)
+      assert.equal(errors.length, 1)
+      assert.equal(loaders[2].rafId, 0)
+      assert.equal(loaders[3].rafId, 0)
+      assert.equal(loaders[3].frameCount, 1)
+      assert.equal(loaders[0].frameCount, 2)
+      assert.equal(rafScheduleCount, 3)
+
+      // Stopping remaining loaders cancels the shared loop
+      for (const el of loaders) {
+        el.stopAnimation()
+        assert.equal(el.rafId, 0)
+      }
+      assert.equal(cancelCount, 1)
+      assert.equal(pendingCb, null)
+    } finally {
+      for (const el of createdLoaders) {
+        el.stopAnimation()
+      }
+      globalThis.requestAnimationFrame = prevRaf
+      globalThis.cancelAnimationFrame = prevCancel
+      console.error = prevConsoleError
+    }
+  })
+
+  it('multiplexes active circular wavy md-progress instances onto one rAF loop, isolates frame errors, and guards detached elements', () => {
+    const prevRaf = globalThis.requestAnimationFrame
+    const prevCancel = globalThis.cancelAnimationFrame
+    const prevConsoleError = console.error
+    let nextId = 1
+    let pendingCb = null
+    let rafScheduleCount = 0
+    let cancelCount = 0
+    const errors = []
+    const createdItems = []
+
+    globalThis.requestAnimationFrame = (cb) => {
+      rafScheduleCount++
+      pendingCb = cb
+      return nextId++
+    }
+    globalThis.cancelAnimationFrame = () => {
+      cancelCount++
+      pendingCb = null
+    }
+    console.error = (err) => errors.push(err)
+
+    try {
+      const items = Array.from({ length: 3 }, (_, idx) => {
+        const el = new Progress()
+        el.type = 'circular'
+        el.shape = 'wavy'
+        el.indeterminate = idx % 2 === 0
+        el.value = 0.65
+        const attrs = new Map()
+        el._attrs = attrs
+        el.renderRoot = {
+          querySelector(sel) {
+            if (sel === '.active-track.wavy-circle' || sel === '.circular .track') {
+              return {
+                setAttribute(k, v) {
+                  attrs.set(`${sel}:${k}`, v)
+                },
+              }
+            }
+            return null
+          },
+        }
+        createdItems.push(el)
+        return el
+      })
+
+      // Detached element (isConnected === false) must not enter the shared wavy loop
+      const detached = new Progress()
+      detached.type = 'circular'
+      detached.shape = 'wavy'
+      detached.indeterminate = true
+      Object.defineProperty(detached, 'isConnected', { value: false, configurable: true })
+      createdItems.push(detached)
+      detached._updateWavyAnimationState()
+      assert.equal(detached._wavyAnimationActive, false)
+      assert.equal(rafScheduleCount, 0)
+
+      for (const el of items) {
+        el._updateWavyAnimationState()
+        assert.equal(el._wavyAnimationActive, true)
+      }
+
+      assert.equal(rafScheduleCount, 1, 'expected wavy Progress instances to share 1 rAF loop')
+      const cb1 = pendingCb
+      pendingCb = null
+      cb1(16)
+      assert.equal(rafScheduleCount, 2)
+      for (const el of items) {
+        assert.ok((el._attrs.get('.active-track.wavy-circle:d') ?? '').startsWith('M '))
+      }
+
+      // One throwing progress element and one newly detached element are evicted while siblings keep running
+      items[1]._renderWavyCircularFrame = () => {
+        throw new Error('svg render failure')
+      }
+      Object.defineProperty(items[2], 'isConnected', { value: false, configurable: true })
+      const cb2 = pendingCb
+      pendingCb = null
+      cb2(32)
+      assert.equal(errors.length, 1)
+      assert.equal(items[1]._wavyAnimationActive, false)
+      assert.equal(items[1]._wavyRafId, 0)
+      assert.equal(items[2]._wavyAnimationActive, false)
+      assert.equal(items[2]._wavyRafId, 0)
+      assert.equal(items[0]._wavyAnimationActive, true)
+      assert.equal(rafScheduleCount, 3)
+
+      items[0]._stopWavyAnimation()
+      assert.equal(cancelCount, 1)
+      assert.equal(pendingCb, null)
+    } finally {
+      for (const el of createdItems) {
+        el._stopWavyAnimation()
+      }
+      globalThis.requestAnimationFrame = prevRaf
+      globalThis.cancelAnimationFrame = prevCancel
+      console.error = prevConsoleError
+    }
+  })
+
+  it('shares lazy v1 IntersectionObservers and ResizeObservers and gates by variant and explicit size', () => {
+    const prevDoc = globalThis.document
+    const prevIO = globalThis.IntersectionObserver
+    const prevRO = globalThis.ResizeObserver
+    const prevRaf = globalThis.requestAnimationFrame
+    const prevCancel = globalThis.cancelAnimationFrame
+
+    const ioInstances = []
+    const roInstances = []
+    const connectedEls = []
+    let nextId = 1
+
+    globalThis.document = {}
+    globalThis.requestAnimationFrame = () => nextId++
+    globalThis.cancelAnimationFrame = () => {}
+
+    globalThis.IntersectionObserver = class MockIO {
+      constructor(cb, options) {
+        this.cb = cb
+        this.options = options
+        this.targets = new Set()
+        this.disconnected = false
+        ioInstances.push(this)
+      }
+      observe(target) {
+        this.targets.add(target)
+      }
+      unobserve(target) {
+        this.targets.delete(target)
+      }
+      disconnect() {
+        this.disconnected = true
+        this.targets.clear()
+      }
+    }
+
+    globalThis.ResizeObserver = class MockRO {
+      constructor(cb) {
+        this.cb = cb
+        this.targets = new Set()
+        this.disconnected = false
+        roInstances.push(this)
+      }
+      observe(target) {
+        this.targets.add(target)
+      }
+      unobserve(target) {
+        this.targets.delete(target)
+      }
+      disconnect() {
+        this.disconnected = true
+        this.targets.clear()
+      }
+    }
+
+    try {
+      // 1) Loading: 4 implicit-size + 1 explicit size="64" share 1 IO and 1 RO (4 RO targets)
+      const loaders = Array.from({ length: 5 }, (_, i) => {
+        const el = new Loading()
+        el.scheduleUpdate = () => {}
+        el.ctx = {}
+        el.renderRoot = {
+          querySelector(sel) {
+            return sel === '#canvas' ? {} : null
+          },
+        }
+        if (i === 4) el.size = 64
+        el.connectedCallback()
+        connectedEls.push(el)
+        return el
+      })
+
+      assert.equal(ioInstances.length, 1, 'expected 1 shared IntersectionObserver for Loading')
+      assert.equal(ioInstances[0].options.trackVisibility, undefined, 'must not enable expensive IOv2 trackVisibility')
+      assert.equal(ioInstances[0].options.delay, undefined, 'must not add IOv2 delay')
+      assert.equal(ioInstances[0].targets.size, 5)
+
+      assert.equal(roInstances.length, 1, 'expected 1 shared ResizeObserver for Loading')
+      assert.equal(roInstances[0].targets.size, 4, 'explicit size="64" Loading must attach 0 ResizeObserver targets')
+      assert.equal(roInstances[0].targets.has(loaders[4]), false)
+
+      // Shared ResizeObserver dispatches _syncCanvasSize only for observed implicit-size loaders
+      let loadingResizeCalls = 0
+      loaders[1]._syncCanvasSize = () => {
+        loadingResizeCalls++
+      }
+      let explicitResizeCalls = 0
+      loaders[4]._syncCanvasSize = () => {
+        explicitResizeCalls++
+      }
+      roInstances[0].cb([{ target: loaders[1] }, { target: loaders[4] }])
+      assert.equal(loadingResizeCalls, 1)
+      assert.equal(explicitResizeCalls, 0)
+
+      // Dynamic size toggle updates ResizeObserver membership immediately
+      loaders[0].size = 64
+      assert.equal(roInstances[0].targets.size, 3)
+      loaders[4].size = null
+      assert.equal(roInstances[0].targets.size, 4)
+
+      // IO callbacks pause and resume Loading
+      loaders[0].startAnimation()
+      assert.ok(loaders[0].rafId > 0)
+      ioInstances[0].cb([{ target: loaders[0], isIntersecting: false }])
+      assert.equal(loaders[0]._isOffscreen, true)
+      assert.equal(loaders[0].rafId, 0)
+      ioInstances[0].cb([{ target: loaders[0], isIntersecting: true }])
+      assert.equal(loaders[0]._isOffscreen, false)
+      assert.ok(loaders[0].rafId > 0)
+
+      // 2) CSS-only Progress variants create 0 IntersectionObservers
+      const linearFlat = new Progress()
+      linearFlat.scheduleUpdate = () => {}
+      linearFlat.type = 'linear'
+      linearFlat.shape = 'flat'
+      linearFlat.connectedCallback()
+      connectedEls.push(linearFlat)
+
+      const linearWavy = new Progress()
+      linearWavy.scheduleUpdate = () => {}
+      linearWavy.type = 'linear'
+      linearWavy.shape = 'wavy'
+      linearWavy.connectedCallback()
+      connectedEls.push(linearWavy)
+
+      const circularFlat = new Progress()
+      circularFlat.scheduleUpdate = () => {}
+      circularFlat.type = 'circular'
+      circularFlat.shape = 'flat'
+      circularFlat.connectedCallback()
+      connectedEls.push(circularFlat)
+
+      assert.equal(ioInstances.length, 1, 'CSS-only Progress variants must create 0 IntersectionObservers')
+      assert.equal(roInstances.length, 2, 'circular Progress creates 1 shared ResizeObserver')
+      assert.equal(roInstances[1].targets.size, 1)
+      assert.equal(roInstances[1].targets.has(circularFlat), true)
+
+      // Shared ResizeObserver dispatches _syncCircularMetrics for observed circular Progress
+      let progressResizeCalls = 0
+      circularFlat._syncCircularMetrics = () => {
+        progressResizeCalls++
+      }
+      roInstances[1].cb([{ target: circularFlat }, { target: linearFlat }])
+      assert.equal(progressResizeCalls, 1)
+
+      // 3) Circular wavy Progress creates 1 shared v1 IntersectionObserver
+      const wavy1 = new Progress()
+      wavy1.scheduleUpdate = () => {}
+      wavy1.type = 'circular'
+      wavy1.shape = 'wavy'
+      wavy1.indeterminate = true
+      wavy1.connectedCallback()
+      connectedEls.push(wavy1)
+
+      const wavy2 = new Progress()
+      wavy2.scheduleUpdate = () => {}
+      wavy2.type = 'circular'
+      wavy2.shape = 'wavy'
+      wavy2.value = 0.7
+      wavy2.connectedCallback()
+      connectedEls.push(wavy2)
+
+      assert.equal(ioInstances.length, 2, 'expected 2 total IntersectionObservers across Loading + Progress')
+      assert.equal(ioInstances[1].options.trackVisibility, undefined)
+      assert.equal(ioInstances[1].options.delay, undefined)
+      assert.equal(ioInstances[1].targets.size, 2)
+      assert.equal(roInstances[1].targets.size, 3)
+
+      // IO callback pauses and resumes wavy Progress
+      wavy1._updateWavyAnimationState()
+      assert.equal(wavy1._wavyAnimationActive, true)
+      ioInstances[1].cb([{ target: wavy1, isIntersecting: false }])
+      assert.equal(wavy1._wavyAnimationActive, false)
+      ioInstances[1].cb([{ target: wavy1, isIntersecting: true }])
+      assert.equal(wavy1._wavyAnimationActive, true)
+
+      // Variant changes detach cleanly
+      wavy1.shape = 'flat'
+      wavy1.updated(new Map([['shape', 'wavy']]))
+      assert.equal(ioInstances[1].targets.size, 1)
+      assert.equal(ioInstances[1].targets.has(wavy1), false)
+
+      wavy2.type = 'linear'
+      wavy2.updated(new Map([['type', 'circular']]))
+      assert.equal(ioInstances[1].targets.size, 0)
+      assert.equal(ioInstances[1].disconnected, true)
+      assert.equal(roInstances[1].targets.has(wavy2), false)
+
+      // Disconnecting all elements disconnects shared observers cleanly
+      for (const el of connectedEls) {
+        el.disconnectedCallback()
+      }
+      assert.equal(ioInstances[0].disconnected, true)
+      assert.equal(roInstances[0].disconnected, true)
+      assert.equal(roInstances[1].disconnected, true)
+
+      // Reconnecting lazily recreates fresh shared observers
+      loaders[1].connectedCallback()
+      assert.equal(ioInstances.length, 3)
+      assert.equal(roInstances.length, 3)
+      assert.equal(ioInstances[2].targets.has(loaders[1]), true)
+      assert.equal(roInstances[2].targets.has(loaders[1]), true)
+    } finally {
+      for (const el of connectedEls) {
+        el.disconnectedCallback()
+      }
+      globalThis.document = prevDoc
+      globalThis.IntersectionObserver = prevIO
+      globalThis.ResizeObserver = prevRO
+      globalThis.requestAnimationFrame = prevRaf
+      globalThis.cancelAnimationFrame = prevCancel
+    }
+  })
+
+  it('adds zero extra static or dynamic imports to indicators/loading.js and indicators/progress.js', () => {
+    const loadingSrc = fs.readFileSync(path.join(rootDir, 'indicators/loading.js'), 'utf8')
+    const loadingImports = [...loadingSrc.matchAll(/^\s*import\s+.*$/gm)].map((m) => m[0].trim())
+    assert.deepEqual(loadingImports, [
+      "import { html, css, LitElement } from 'lit'",
+      "import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'",
+    ])
+    assert.doesNotMatch(loadingSrc, /\bimport\s*\(/)
+
+    const progressSrc = fs.readFileSync(path.join(rootDir, 'indicators/progress.js'), 'utf8')
+    const progressImports = [...progressSrc.matchAll(/^\s*import\s+.*$/gm)].map((m) => m[0].trim())
+    assert.deepEqual(progressImports, [
+      "import { css, html, LitElement, nothing, svg } from 'lit'",
+      "import { classMap } from 'lit/directives/class-map.js'",
+      "import { styleMap } from 'lit/directives/style-map.js'",
+      "import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'",
+    ])
+    assert.doesNotMatch(progressSrc, /\bimport\s*\(/)
   })
 })

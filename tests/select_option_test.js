@@ -256,31 +256,31 @@ describe('md-select-option inheritance and controller behavior', () => {
     assert.equal(option.displayText, 'Explicit Display')
   })
 
-  it('updates ariaSelected, runs super.hostUpdate(), and dispatches selection events only after first update', () => {
+  it('keeps host ariaSelected unset, inherits hostUpdate(), and dispatches selection events only after first update', () => {
     const option = prepareNodeElement(new SelectOption())
     const fired = []
     option.addEventListener('request-selection', () => fired.push('select'))
     option.addEventListener('request-deselection', () => fired.push('deselect'))
 
-    // Boot-up with selected = true updates ariaSelected but does NOT dispatch request-selection
+    // Boot-up with selected = true does NOT reflect ariaSelected onto host or dispatch request-selection
     option.selected = true
     option.performUpdate()
-    assert.equal(option.ariaSelected, 'true')
+    assert.equal(option.ariaSelected, undefined)
     assert.deepEqual(fired, [])
 
     // Programmatic deselection after first update dispatches request-deselection
     option.selected = false
     option.performUpdate()
-    assert.equal(option.ariaSelected, 'false')
+    assert.equal(option.ariaSelected, undefined)
     assert.deepEqual(fired, ['deselect'])
 
     // Programmatic selection after first update dispatches request-selection
     option.selected = true
     option.performUpdate()
-    assert.equal(option.ariaSelected, 'true')
+    assert.equal(option.ariaSelected, undefined)
     assert.deepEqual(fired, ['deselect', 'select'])
 
-    // super.hostUpdate() from MenuItemController sets type = 'link' when href is provided
+    // Inherited hostUpdate() from MenuItemController sets type = 'link' when href is provided
     option.href = 'https://example.com'
     option.performUpdate()
     assert.equal(option.type, 'link')

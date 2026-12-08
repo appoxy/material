@@ -128,12 +128,6 @@ export class SelectOptionController extends MenuItemController {
     this.lastSelected = this.host.selected
     this.firstUpdate = true
   }
-  hostUpdate() {
-    super.hostUpdate()
-    if (this.lastSelected !== this.host.selected) {
-      this.host.ariaSelected = this.host.selected ? 'true' : 'false'
-    }
-  }
   hostUpdated() {
     // Do not dispatch event on first update / boot-up.
     if (this.lastSelected !== this.host.selected && !this.firstUpdate) {

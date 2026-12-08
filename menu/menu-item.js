@@ -504,13 +504,17 @@ export class MenuItem extends LitElement {
     const ariaChecked = this.menuItemController.isCheckable
       ? this.ariaChecked || (this.selected ? 'true' : 'false')
       : this.ariaChecked || nothing
+    const ariaSelected =
+      this.menuItemController.role === 'option'
+        ? this.ariaSelected || (this.selected ? 'true' : 'false')
+        : this.ariaSelected || nothing
     return staticHtml`
       <${tag}
         id="item"
         tabindex=${this.disabled && !isAnchor ? -1 : 0}
         role=${this.menuItemController.role}
         aria-label=${this.ariaLabel || nothing}
-        aria-selected=${this.ariaSelected || nothing}
+        aria-selected=${ariaSelected}
         aria-checked=${ariaChecked}
         aria-disabled=${this.disabled ? 'true' : nothing}
         aria-expanded=${this.ariaExpanded || nothing}
