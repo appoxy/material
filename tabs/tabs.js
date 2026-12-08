@@ -6,7 +6,6 @@
 import { html, isServer, LitElement, css } from 'lit'
 import '../divider/divider.js'
 import { ANIMATE_INDICATOR } from './tab.js'
-import { queryAssignedElements } from '../utils/query.js'
 /**
  * @fires change {Event} Fired when the selected tab changes. The target's `activeTabIndex`
  * or `activeTab` provide information about the selection change. The change event is fired
@@ -38,7 +37,8 @@ export class Tabs extends LitElement {
   }
 
   get tabs() {
-    return queryAssignedElements(this, { flatten: true, selector: '[md-tab]' })
+    const elements = this.renderRoot?.querySelector('slot:not([name])')?.assignedElements({ flatten: true }) ?? []
+    return elements.filter((node) => node.matches('[md-tab]'))
   }
 
   get slotElement() {
