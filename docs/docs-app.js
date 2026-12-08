@@ -300,53 +300,57 @@ function rewritePreviewImgSrc(src = '', forCodePen = false) {
   return mapped
 }
 
-/**
- * Sanitizes an HTML string by removing executable elements, inline event attributes,
- * and dangerous URL schemes. Works identically in Browser DOM and Node.js test environments.
- */
-export function sanitizeHtmlFragment(rawHtml = '', options = {}) {
-  const { isPreview = false, scopePrefix = '' } = options
-  let htmlStr = String(rawHtml)
+function sanitizeDomFragment(rawHtml, { isPreview = false, scopePrefix = '' }) {
+  const tpl = document.createElement('template')
+  tpl.innerHTML = String(rawHtml)
 
-  // Remove HTML comments
-  htmlStr = htmlStr.replace(/<!--[\s\S]*?-->/g, '')
-
-  // Remove forbidden paired tags and their entire contents
-  for (const tag of FORBIDDEN_TAGS) {
-    const pairedRe = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}\\s*>`, 'gi')
-    const selfRe = new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi')
-    htmlStr = htmlStr.replace(pairedRe, '')
-    htmlStr = htmlStr.replace(selfRe, '')
+  const stripUnsafeNodes = (parent) => {
+    for (const node of [...parent.childNodes]) {
+      if (node.nodeType === 8) {
+        node.remove()
+        continue
+      }
+      if (node.nodeType !== 1) continue
+      const lowerTag = node.tagName.toLowerCase()
+      if (lowerTag === 'form') {
+        if (isPreview && (node.getAttribute('method') || '').trim().toLowerCase() === 'dialog') {
+          stripUnsafeNodes(node)
+        } else if (isPreview) {
+          stripUnsafeNodes(node)
+          node.replaceWith(...node.childNodes)
+        } else {
+          node.remove()
+        }
+        continue
+      }
+      if (FORBIDDEN_TAGS.has(lowerTag)) {
+        node.remove()
+        continue
+      }
+      stripUnsafeNodes(node)
+    }
   }
+  stripUnsafeNodes(tpl.content)
 
-  // First pass in preview mode: collect element IDs so we can scope duplicate IDs per preview card
   const idSet = new Set()
   if (isPreview && scopePrefix) {
-    for (const m of htmlStr.matchAll(/\bid\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)) {
-      const idVal = m[1] || m[2]
+    for (const el of tpl.content.querySelectorAll('[id]')) {
+      const idVal = el.getAttribute('id')
       if (idVal) idSet.add(idVal)
     }
   }
   const mapScopedId = (idVal) => (isPreview && scopePrefix && idSet.has(idVal) ? `${scopePrefix}-${idVal}` : idVal)
 
-  // Sanitize opening and self-closing tags and strip dangerous attributes
-  htmlStr = htmlStr.replace(/<([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g, (full, tagName, attrPart = '', selfClose = '') => {
-    const lowerTag = tagName.toLowerCase()
-    if (FORBIDDEN_TAGS.has(lowerTag)) {
-      return ''
-    }
-
-    const safeAttrs = []
-    const attrRegex = /([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
-    let match
-    while ((match = attrRegex.exec(attrPart)) !== null) {
-      const rawName = match[1]
+  for (const el of tpl.content.querySelectorAll('*')) {
+    const lowerTag = el.tagName.toLowerCase()
+    for (const attr of [...el.attributes]) {
+      const rawName = attr.name
       const lowerName = rawName.toLowerCase()
-      const hasVal = match[2] !== undefined || match[3] !== undefined || match[4] !== undefined
-      let val = match[2] ?? match[3] ?? match[4] ?? ''
+      let val = attr.value
 
       // Strip Lit template event/property bindings (@change, .value) from live HTML DOM
       if (lowerName.startsWith('@') || lowerName.startsWith('.')) {
+        el.removeAttribute(rawName)
         continue
       }
 
@@ -356,32 +360,39 @@ export function sanitizeHtmlFragment(rawHtml = '', options = {}) {
           const normalized = val.replace(/\s+/g, ' ').trim()
           const showCloseMatch = normalized.match(SAFE_SHOW_CLOSE_RE)
           if (showCloseMatch) {
-            const targetId = mapScopedId(showCloseMatch[1])
-            const action = showCloseMatch[2]
-            const arg = showCloseMatch[3] || ''
-            safeAttrs.push(`data-docs-target="${escapeHtml(targetId)}"`)
-            safeAttrs.push(`data-docs-action="${escapeHtml(action)}"`)
-            if (arg) {
-              safeAttrs.push(`data-docs-arg="${escapeHtml(arg)}"`)
+            el.setAttribute('data-docs-target', mapScopedId(showCloseMatch[1]))
+            el.setAttribute('data-docs-action', showCloseMatch[2])
+            if (showCloseMatch[3]) {
+              el.setAttribute('data-docs-arg', showCloseMatch[3])
             }
           } else {
             const toggleMatch = normalized.match(SAFE_TOGGLE_OPEN_RE)
             if (toggleMatch) {
-              const targetId = mapScopedId(toggleMatch[2])
-              safeAttrs.push(`data-docs-target="${escapeHtml(targetId)}"`)
-              safeAttrs.push(`data-docs-action="toggle-open"`)
+              el.setAttribute('data-docs-target', mapScopedId(toggleMatch[2]))
+              el.setAttribute('data-docs-action', 'toggle-open')
             }
           }
         }
+        el.removeAttribute(rawName)
         continue
       }
 
-      if (lowerName === 'srcdoc') {
+      if (lowerName === 'srcdoc' || lowerName === 'formaction') {
+        el.removeAttribute(rawName)
+        continue
+      }
+
+      if (
+        lowerTag === 'form' &&
+        (lowerName === 'action' || lowerName === 'target' || lowerName === 'enctype')
+      ) {
+        el.removeAttribute(rawName)
         continue
       }
 
       if (URL_ATTRS.has(lowerName)) {
         if (!isSafeUrlValue(val)) {
+          el.removeAttribute(rawName)
           continue
         }
         if (lowerTag === 'img' && lowerName === 'src') {
@@ -392,32 +403,216 @@ export function sanitizeHtmlFragment(rawHtml = '', options = {}) {
           } else if (val.startsWith('docs/')) {
             val = './' + val.slice('docs/'.length)
           }
+          el.setAttribute(rawName, val)
         }
         if (isPreview && lowerName === 'href' && val === '#') {
-          // Prevent jumping to top when clicking demo FAB links
-          safeAttrs.push('data-docs-prevent-nav="true"')
+          el.setAttribute('data-docs-prevent-nav', 'true')
         }
       }
 
-      if (isPreview && scopePrefix && (lowerName === 'id' || lowerName === 'anchor' || lowerName === 'aria-controls')) {
-        val = mapScopedId(val)
+      if (
+        isPreview &&
+        scopePrefix &&
+        (lowerName === 'id' || lowerName === 'anchor' || lowerName === 'aria-controls' || lowerName === 'form')
+      ) {
+        const scoped = mapScopedId(val)
+        if (scoped !== val) {
+          el.setAttribute(rawName, scoped)
+        }
       }
 
       if (isPreview && lowerName === 'style') {
-        // Keep inline 100vh demo layouts contained inside their preview card
-        val = val.replace(/100s?vh/g, '340px')
-      }
-
-      if (!hasVal) {
-        safeAttrs.push(rawName)
-      } else {
-        safeAttrs.push(`${rawName}="${escapeHtml(val)}"`)
+        const nextStyle = val.replace(/100s?vh/g, '340px')
+        if (nextStyle !== val) {
+          el.setAttribute(rawName, nextStyle)
+        }
       }
     }
+  }
 
-    const attrOut = safeAttrs.length > 0 ? ' ' + safeAttrs.join(' ') : ''
-    return `<${tagName}${attrOut}${selfClose}>`
-  })
+  return tpl.innerHTML
+}
+
+/**
+ * Sanitizes an HTML string by removing executable elements, inline event attributes,
+ * and dangerous URL schemes. Uses the native browser HTML5 parser via `<template>` in DOM
+ * environments and a hardened fixed-point fallback parser in Node.js test environments.
+ */
+export function sanitizeHtmlFragment(rawHtml = '', options = {}) {
+  const { isPreview = false, scopePrefix = '' } = options
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    return sanitizeDomFragment(rawHtml, { isPreview, scopePrefix })
+  }
+
+  let htmlStr = String(rawHtml)
+
+  // Iteratively remove HTML comments and forbidden tags to a fixed point
+  let prev = ''
+  while (htmlStr !== prev) {
+    prev = htmlStr
+    htmlStr = htmlStr.replace(/<!--[\s\S]*?-->/g, '')
+    for (const tag of FORBIDDEN_TAGS) {
+      if (isPreview && tag === 'form') continue
+      const pairedRe = new RegExp(
+        `<${tag}(?=[\\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>[\\s\\S]*?<\\/${tag}\\s*>`,
+        'gi',
+      )
+      const selfRe = new RegExp(`<${tag}(?=[\\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>`, 'gi')
+      const closeRe = new RegExp(`<\\/${tag}\\s*>`, 'gi')
+      htmlStr = htmlStr.replace(pairedRe, '')
+      htmlStr = htmlStr.replace(selfRe, '')
+      htmlStr = htmlStr.replace(closeRe, '')
+    }
+  }
+
+  // First pass in preview mode: collect element IDs so we can scope duplicate IDs per preview card
+  const idSet = new Set()
+  if (isPreview && scopePrefix) {
+    for (const m of htmlStr.matchAll(/\bid\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s/"'=<>`]+))/gi)) {
+      const idVal = m[1] || m[2] || m[3]
+      if (idVal) idSet.add(idVal)
+    }
+  }
+  const mapScopedId = (idVal) => (isPreview && scopePrefix && idSet.has(idVal) ? `${scopePrefix}-${idVal}` : idVal)
+
+  // Sanitize opening, closing, and self-closing tags (handling HTML5 slash-separated attrs and quoted `>`)
+  const formStack = []
+  htmlStr = htmlStr.replace(
+    /<(\/?)([a-zA-Z][\w:-]*)((?:[\s/](?:[^<>"']|"[^"]*"|'[^']*')*)?)>/g,
+    (_full, closeSlash, tagName, attrPart = '') => {
+      const lowerTag = tagName.toLowerCase()
+      if (closeSlash) {
+        if (lowerTag === 'form' && isPreview) {
+          return formStack.pop() ? '</form>' : ''
+        }
+        if (FORBIDDEN_TAGS.has(lowerTag)) {
+          return ''
+        }
+        return `</${tagName}>`
+      }
+
+      if (FORBIDDEN_TAGS.has(lowerTag) && !(isPreview && lowerTag === 'form')) {
+        return ''
+      }
+
+      let selfClose = ''
+      let attrClean = attrPart
+      if (/\/\s*$/.test(attrClean)) {
+        selfClose = '/'
+        attrClean = attrClean.replace(/\/\s*$/, '')
+      }
+
+      const parsedAttrs = []
+      const attrRegex = /([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s/"'=<>`]+)))?/g
+      let match
+      while ((match = attrRegex.exec(attrClean)) !== null) {
+        const rawName = match[1]
+        const lowerName = rawName.toLowerCase()
+        const hasVal = match[2] !== undefined || match[3] !== undefined || match[4] !== undefined
+        const val = match[2] ?? match[3] ?? match[4] ?? ''
+        parsedAttrs.push({ rawName, lowerName, hasVal, val })
+      }
+
+      if (lowerTag === 'form' && isPreview) {
+        const isDialogForm = parsedAttrs.some(
+          (a) => a.lowerName === 'method' && a.val.trim().toLowerCase() === 'dialog',
+        )
+        if (!isDialogForm) {
+          if (!selfClose) formStack.push(false)
+          return ''
+        }
+        if (!selfClose) formStack.push(true)
+      }
+
+      const safeAttrs = []
+      for (const { rawName, lowerName, hasVal, val: initialVal } of parsedAttrs) {
+        let val = initialVal
+
+        // Strip Lit template event/property bindings (@change, .value) from live HTML DOM
+        if (lowerName.startsWith('@') || lowerName.startsWith('.')) {
+          continue
+        }
+
+        // Always strip inline on* event handlers; optionally convert safe modal/menu triggers in repo previews
+        if (lowerName.startsWith('on')) {
+          if (isPreview && lowerName === 'onclick') {
+            const normalized = val.replace(/\s+/g, ' ').trim()
+            const showCloseMatch = normalized.match(SAFE_SHOW_CLOSE_RE)
+            if (showCloseMatch) {
+              const targetId = mapScopedId(showCloseMatch[1])
+              const action = showCloseMatch[2]
+              const arg = showCloseMatch[3] || ''
+              safeAttrs.push(`data-docs-target="${escapeHtml(targetId)}"`)
+              safeAttrs.push(`data-docs-action="${escapeHtml(action)}"`)
+              if (arg) {
+                safeAttrs.push(`data-docs-arg="${escapeHtml(arg)}"`)
+              }
+            } else {
+              const toggleMatch = normalized.match(SAFE_TOGGLE_OPEN_RE)
+              if (toggleMatch) {
+                const targetId = mapScopedId(toggleMatch[2])
+                safeAttrs.push(`data-docs-target="${escapeHtml(targetId)}"`)
+                safeAttrs.push(`data-docs-action="toggle-open"`)
+              }
+            }
+          }
+          continue
+        }
+
+        if (lowerName === 'srcdoc' || lowerName === 'formaction') {
+          continue
+        }
+
+        if (
+          lowerTag === 'form' &&
+          (lowerName === 'action' || lowerName === 'target' || lowerName === 'enctype')
+        ) {
+          continue
+        }
+
+        if (URL_ATTRS.has(lowerName)) {
+          if (!isSafeUrlValue(val)) {
+            continue
+          }
+          if (lowerTag === 'img' && lowerName === 'src') {
+            if (isPreview) {
+              val = rewritePreviewImgSrc(val, false)
+            } else if (val.startsWith('./docs/')) {
+              val = './' + val.slice('./docs/'.length)
+            } else if (val.startsWith('docs/')) {
+              val = './' + val.slice('docs/'.length)
+            }
+          }
+          if (isPreview && lowerName === 'href' && val === '#') {
+            // Prevent jumping to top when clicking demo FAB links
+            safeAttrs.push('data-docs-prevent-nav="true"')
+          }
+        }
+
+        if (
+          isPreview &&
+          scopePrefix &&
+          (lowerName === 'id' || lowerName === 'anchor' || lowerName === 'aria-controls' || lowerName === 'form')
+        ) {
+          val = mapScopedId(val)
+        }
+
+        if (isPreview && lowerName === 'style') {
+          // Keep inline 100vh demo layouts contained inside their preview card
+          val = val.replace(/100s?vh/g, '340px')
+        }
+
+        if (!hasVal) {
+          safeAttrs.push(rawName)
+        } else {
+          safeAttrs.push(`${rawName}="${escapeHtml(val)}"`)
+        }
+      }
+
+      const attrOut = safeAttrs.length > 0 ? ' ' + safeAttrs.join(' ') : ''
+      return `<${tagName}${attrOut}${selfClose}>`
+    },
+  )
 
   return htmlStr
 }
@@ -574,8 +769,10 @@ export function highlightCode(code = '', lang = '') {
       return `\u0000TOK${idx}\u0000`
     }
     let work = escaped
-    work = work.replace(/(\/\/[^\n]*)/g, (_m, c) => stash('tok-comment', c))
-    work = work.replace(/(&#39;[^&\n]*?&#39;|&quot;[^&\n]*?&quot;|`[^`]*?`)/g, (_m, s) => stash('tok-str', s))
+    work = work.replace(
+      /(&#39;(?:(?!&#39;)[^\n])*?&#39;|&quot;(?:(?!&quot;)[^\n])*?&quot;|`[^`]*?`)|(\/\/[^\n]*)/g,
+      (_m, str, comment) => (str ? stash('tok-str', str) : stash('tok-comment', comment)),
+    )
     work = work.replace(
       /\b(import|from|export|const|let|var|class|extends|static|return|async|await|new|function|if|else)\b/g,
       '<span class="tok-kw">$1</span>',
@@ -700,8 +897,6 @@ export function parseMarkdown(markdown = '', options = {}) {
   const importsInMarkdown = []
   let title = ''
   let hasTables = false
-  let hasHtmlMdPreview = false
-  let skipNextImportHeadingFence = false
 
   const makeId = (raw) => {
     const base = slugifyHeading(raw)
@@ -752,13 +947,9 @@ export function parseMarkdown(markdown = '', options = {}) {
 
       const mdTags = [...code.matchAll(/<(md-[\w-]+)\b/gi)].map((m) => m[1].toLowerCase())
       const isHtmlPreview = lang === 'html' && mdTags.length > 0 && !/<script\s+type=["']importmap["']/i.test(code)
-      if (isHtmlPreview) {
-        hasHtmlMdPreview = true
-      }
 
       // Special case: divider/README.md puts `<md-divider></md-divider>` inside a ```js fence
       if (slug === 'divider' && !isHtmlPreview && mdTags.includes('md-divider')) {
-        hasHtmlMdPreview = true
         blocks.push({
           type: 'example',
           lang: 'html',
@@ -780,7 +971,6 @@ export function parseMarkdown(markdown = '', options = {}) {
           tags: [...new Set(mdTags)],
         })
       }
-      skipNextImportHeadingFence = false
       continue
     }
 
@@ -810,8 +1000,6 @@ export function parseMarkdown(markdown = '', options = {}) {
         html: renderInlineMarkdown(rawText),
         rawText,
       })
-      skipNextImportHeadingFence = /^import$/i.test(rawText)
-      void skipNextImportHeadingFence
       i++
       continue
     }
@@ -942,7 +1130,6 @@ export function parseMarkdown(markdown = '', options = {}) {
     blocks,
     headings,
     hasTables,
-    hasHtmlMdPreview,
     importsInMarkdown,
   }
 }
@@ -989,9 +1176,23 @@ function parsePropClause(clause = '', elementTag = '') {
   // Strip leading `Props:` prefix if present
   text = text.replace(/^Props:\s*/i, '').trim()
 
-  // Extract trailing ` — description` if present at top level
+  // Extract trailing ` — description` only when at top level (depth === 0 && !inTick)
   let explicitDesc = ''
-  const dashIdx = text.indexOf(' — ')
+  let dashIdx = -1
+  {
+    let dDepth = 0
+    let dInTick = false
+    for (let i = 0; i <= text.length - 3; i++) {
+      const ch = text[i]
+      if (ch === '`') dInTick = !dInTick
+      else if (!dInTick && ch === '(') dDepth++
+      else if (!dInTick && ch === ')') dDepth = Math.max(0, dDepth - 1)
+      else if (!dInTick && dDepth === 0 && text.slice(i, i + 3) === ' — ') {
+        dashIdx = i
+        break
+      }
+    }
+  }
   if (dashIdx !== -1) {
     explicitDesc = text.slice(dashIdx + 3).trim()
     text = text.slice(0, dashIdx).trim()
@@ -1063,8 +1264,17 @@ function parsePropClause(clause = '', elementTag = '') {
           itemDefault = cleanParen
         } else if (cleanParen.startsWith('alias ')) {
           itemDesc = itemDesc ? `${itemDesc} (${cleanParen})` : `Supported ${cleanParen}.`
-        } else if (!itemDesc && cleanParen !== propName) {
+        } else if (/^(?:boolean|string|number)$/i.test(cleanParen)) {
+          // Redundant inline type annotation already reflected by the clause RHS type
+        } else if (/^`?(?:boolean|string|number)`?\s*—\s*/i.test(paren)) {
+          const noteAfterDash = paren.replace(/^`?(?:boolean|string|number)`?\s*—\s*/i, '').trim()
+          if (noteAfterDash && !itemDesc) {
+            itemDesc = noteAfterDash
+          }
+        } else if (!itemDesc && cleanParen !== propName && /^[a-zA-Z_$][\w$]*$/.test(cleanParen)) {
           itemDesc = `JS property: \`${cleanParen}\`.`
+        } else if (!itemDesc && cleanParen !== propName) {
+          itemDesc = paren
         }
       }
 
@@ -1201,7 +1411,7 @@ export function parseLlmsTxt(llmsText = '') {
     if (!entry) continue
 
     const headerTags = [...headerLine.matchAll(/`(<md-[\w-]+>)`/g)].map((m) => m[1])
-    let currentTag = headerTags.length === 1 ? headerTags[0] : headerTags[0] || ''
+    let currentTag = headerTags[0] || ''
     let mode = ''
     let inFence = false
 
@@ -1286,13 +1496,19 @@ export function parseLlmsTxt(llmsText = '') {
         } else if (/Props|Attributes/i.test(label)) {
           mode = 'props'
           if (rest) {
-            // Check if rest also has inline `Slots:` or `Fires` / `; fires`
+            // Check if rest also has inline `Slots:`, `. Fires ...`, or `. Form-associated`
             let propsSegment = rest
             const slotsSplit = propsSegment.split(/\.\s*Slots:\s*/i)
             if (slotsSplit.length > 1) {
               propsSegment = slotsSplit[0]
               addSlotItems(slotsSplit[1], currentTag)
             }
+            const firesMatch = propsSegment.match(/\.\s*Fires\s+(.+)$/i)
+            if (firesMatch) {
+              propsSegment = propsSegment.slice(0, firesMatch.index)
+              addEventItems(firesMatch[1], currentTag)
+            }
+            propsSegment = propsSegment.replace(/\.\s*Form-associated\b\.?/gi, '').trim()
             for (const clause of splitTopLevel(propsSegment, ';')) {
               if (/^fires\s+/i.test(clause)) {
                 addEventItems(clause, currentTag)
@@ -2446,6 +2662,7 @@ export class DocsApp extends LitElement {
     this.copiedKey = ''
     this._lastSearch = typeof window !== 'undefined' ? window.location.search : ''
     this._routeToken = 0
+    this._scrollSpyRaf = 0
 
     this._onPopState = this._handlePopState.bind(this)
     this._onDocClick = this._handleDocumentClick.bind(this)
@@ -2478,6 +2695,10 @@ export class DocsApp extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback()
     if (typeof window === 'undefined') return
+    if (this._scrollSpyRaf) {
+      window.cancelAnimationFrame(this._scrollSpyRaf)
+      this._scrollSpyRaf = 0
+    }
     window.removeEventListener('popstate', this._onPopState)
     window.removeEventListener('scroll', this._onScroll)
     document.removeEventListener('click', this._onDocClick)
@@ -2485,18 +2706,34 @@ export class DocsApp extends LitElement {
     this._mediaQuery?.removeEventListener('change', this._onMediaChange)
   }
 
-  async _initData() {
+  async _fetchLlmsTxt() {
     try {
       const llmsUrl = new URL('../llms.txt', import.meta.url).href
       const resp = await fetch(llmsUrl)
       if (resp.ok) {
         const txt = await resp.text()
         this.llmsMap = parseLlmsTxt(txt)
+        if (this.route.type === 'component') {
+          const llmsInfo = this.llmsMap.get(this.route.slug)
+          if (llmsInfo?.imports?.length) {
+            const tags = Object.entries(TAG_TO_MODULE)
+              .filter(([, mod]) => llmsInfo.imports.some((stmt) => stmt.includes(mod)))
+              .map(([tag]) => tag)
+            ensureCustomElementsLoaded(tags)
+          }
+        }
+        if (this.docData && typeof window !== 'undefined' && window.location.hash) {
+          await this.updateComplete
+          this._scrollToCurrentHash('auto')
+        }
       }
     } catch (err) {
       console.warn('Could not load llms.txt reference:', err)
     }
-    await this._loadCurrentRoute()
+  }
+
+  async _initData() {
+    await Promise.all([this._fetchLlmsTxt(), this._loadCurrentRoute()])
   }
 
   async _loadCurrentRoute() {
@@ -2545,12 +2782,20 @@ export class DocsApp extends LitElement {
         }
       }
 
-      ensureCustomElementsLoaded([...activeTags])
+      const elementsReady = ensureCustomElementsLoaded([...activeTags])
 
       this.docData = parsed
       this.loading = false
       const outline = this._getOutlineItems(currentRoute, parsed)
       this.activeHeadingId = outline[0]?.id || ''
+      await this.updateComplete
+      if (token !== this._routeToken) return
+      if (typeof window !== 'undefined' && window.location.hash) {
+        this._scrollToCurrentHash('auto')
+        await elementsReady
+        if (token !== this._routeToken) return
+        this._scrollToCurrentHash('auto')
+      }
     } catch (err) {
       if (token !== this._routeToken) return
       this.loading = false
@@ -2581,6 +2826,7 @@ export class DocsApp extends LitElement {
     if (typeof window === 'undefined') return
     if (window.location.search === this._lastSearch) {
       // Hash-only navigation (`#heading`) within the active page
+      this._scrollToCurrentHash('smooth')
       return
     }
     this._lastSearch = window.location.search
@@ -2605,15 +2851,31 @@ export class DocsApp extends LitElement {
     }
   }
 
-  _scrollToSection(id) {
+  _scrollToCurrentHash(behavior = 'auto') {
+    if (typeof window === 'undefined' || !window.location.hash) return
+    let id = window.location.hash.slice(1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      // Keep raw hash fragment if percent-decoding fails
+    }
+    if (id) {
+      this._scrollToSection(id, { updateHash: false, behavior })
+    }
+  }
+
+  _scrollToSection(id, { updateHash = true, behavior = 'smooth' } = {}) {
+    if (!id) return false
     const el = this.renderRoot?.getElementById?.(id) || this.renderRoot?.querySelector?.(`[id="${CSS.escape(id)}"]`)
     if (el) {
       this.activeHeadingId = id
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      if (typeof window !== 'undefined') {
+      el.scrollIntoView({ behavior, block: 'start' })
+      if (updateHash && typeof window !== 'undefined') {
         window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}#${id}`)
       }
+      return true
     }
+    return false
   }
 
   _handlePreviewClick(e) {
@@ -2642,6 +2904,15 @@ export class DocsApp extends LitElement {
   }
 
   _handleScrollSpy() {
+    if (typeof window === 'undefined' || window.innerWidth <= 1200 || !this.docData) return
+    if (this._scrollSpyRaf) return
+    this._scrollSpyRaf = window.requestAnimationFrame(() => {
+      this._scrollSpyRaf = 0
+      this._updateScrollSpy()
+    })
+  }
+
+  _updateScrollSpy() {
     if (!this.docData) return
     const outline = this._getOutlineItems(this.route, this.docData)
     if (outline.length === 0) return
@@ -2808,7 +3079,7 @@ export class DocsApp extends LitElement {
             <a class="brand-link" href="../">
               <img class="brand-logo" src="../demo/images/material.jpeg" alt="Material ESM Logo" />
               <span class="brand-name">Material ESM</span>
-              <span class="version-badge">v3.3.2</span>
+              <span class="version-badge">v3.7.7</span>
             </a>
           </div>
 

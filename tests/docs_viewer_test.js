@@ -24,6 +24,7 @@ const {
   COMPONENT_BY_SLUG,
   resolveRoute,
   sanitizeHtmlFragment,
+  highlightCode,
   parseMarkdown,
   parseLlmsTxt,
   buildRunnableSnippet,
@@ -155,6 +156,51 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
       assert.equal(hasApiTable, true, `Expected structured API table for ${comp.slug}`)
       assert.ok(llmsEntry.properties.length > 0, `Expected parsed llms.txt properties for ${comp.slug}`)
     }
+
+    // Verify concrete property names, clean types, defaults, and events for generated-table components
+    const sw = llmsMap.get('switch')
+    assert.deepEqual(
+      sw.properties.map((p) => p.name),
+      ['selected', 'icons', 'show-only-selected-icon', 'disabled', 'required', 'name', 'value'],
+    )
+    const swSelected = sw.properties.find((p) => p.name === 'selected')
+    assert.equal(swSelected.type, 'boolean')
+    assert.equal(swSelected.defaultVal, 'false')
+    assert.doesNotMatch(swSelected.description, /show-only-selected-icon/)
+    assert.deepEqual(
+      sw.events.map((e) => e.name),
+      ['change', 'input'],
+    )
+
+    const radio = llmsMap.get('radio')
+    assert.deepEqual(
+      radio.properties.map((p) => p.name),
+      ['name', 'value', 'checked', 'disabled', 'required'],
+    )
+    for (const prop of radio.properties) {
+      assert.doesNotMatch(prop.type, /Form-associated|Fires/i)
+    }
+    assert.equal(radio.properties.find((p) => p.name === 'checked').type, 'boolean')
+    assert.equal(radio.properties.find((p) => p.name === 'checked').defaultVal, 'false')
+    assert.deepEqual(
+      radio.events.map((e) => e.name),
+      ['change', 'input'],
+    )
+
+    const checkbox = llmsMap.get('checkbox')
+    assert.deepEqual(
+      checkbox.properties.map((p) => p.name),
+      ['checked', 'indeterminate', 'disabled', 'required', 'name', 'value'],
+    )
+    for (const prop of checkbox.properties) {
+      assert.doesNotMatch(prop.type, /Form-associated/i)
+    }
+    assert.equal(checkbox.properties.find((p) => p.name === 'name').type, 'string')
+    assert.equal(checkbox.properties.find((p) => p.name === 'value').type, 'string')
+    assert.deepEqual(
+      checkbox.events.map((e) => e.name),
+      ['change', 'input'],
+    )
   })
 
   it('rejects untrusted query routes and sanitizes unsafe HTML tags, event attributes, and URLs', () => {
@@ -165,8 +211,13 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
 
     const dirty = `
       <script>window.__pwned = true</script>
+      <scr<script>ipt>window.__nested = true</script>
       <iframe src="https://evil.example"></iframe>
       <img src="photo1.jpg" onerror="alert('xss')" onload="evil()" />
+      <img/src=x/onerror=alert(1)>
+      <svg/onload=alert(1)>
+      <details/open/ontoggle=alert(1)>
+      <a title=">" onclick="alert(1)">Quoted GT</a>
       <a href="javascript:alert(1)">Bad Link</a>
       <md-button color="filled" onclick="alert('xss')">Click</md-button>
       <md-dialog id="dlg"></md-dialog>
@@ -177,11 +228,52 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     assert.doesNotMatch(clean, /<iframe/i)
     assert.doesNotMatch(clean, /\bonerror=/i)
     assert.doesNotMatch(clean, /\bonload=/i)
+    assert.doesNotMatch(clean, /\bontoggle=/i)
     assert.doesNotMatch(clean, /\bonclick=/i)
     assert.doesNotMatch(clean, /javascript:/i)
     assert.match(clean, /src="\.\.\/demo\/images\/img1\.jpg"/)
     assert.match(clean, /data-docs-target="p0-dlg"/)
     assert.match(clean, /data-docs-action="show"/)
+  })
+
+  it('preserves dialog method="dialog" form content in live previews while stripping action/formaction and unwrapping non-dialog forms', () => {
+    const dialogForm = `
+      <md-dialog id="form-dialog">
+        <div slot="headline">Reset settings?</div>
+        <form slot="content" id="reset-form" method="dialog" action="https://evil.example">
+          <p>All customized preferences will be restored to their initial defaults.</p>
+        </form>
+        <div slot="actions">
+          <md-button form="reset-form" formaction="https://evil.example" value="reset" color="filled">Reset</md-button>
+        </div>
+      </md-dialog>
+    `
+    const cleanPreview = sanitizeHtmlFragment(dialogForm, { isPreview: true, scopePrefix: 'p1' })
+    assert.match(cleanPreview, /<form[^>]*id="p1-reset-form"[^>]*method="dialog"/)
+    assert.match(cleanPreview, /All customized preferences will be restored/)
+    assert.match(cleanPreview, /form="p1-reset-form"/)
+    assert.doesNotMatch(cleanPreview, /\baction=/i)
+    assert.doesNotMatch(cleanPreview, /\bformaction=/i)
+
+    const nonDialogForm = '<form action="https://evil.example" method="post"><p>Safe inner text</p></form>'
+    const unwrapped = sanitizeHtmlFragment(nonDialogForm, { isPreview: true })
+    assert.doesNotMatch(unwrapped, /<form/i)
+    assert.match(unwrapped, /<p>Safe inner text<\/p>/)
+
+    const strippedNonPreview = sanitizeHtmlFragment(nonDialogForm, { isPreview: false })
+    assert.doesNotMatch(strippedNonPreview, /<form/i)
+  })
+
+  it('highlights JS strings containing URLs without splitting on // comments', () => {
+    const highlighted = highlightCode(
+      "const cdn = 'https://cdn.jsdelivr.net/gh/appoxy/material@3/' // trailing comment",
+      'js',
+    )
+    assert.match(
+      highlighted,
+      /<span class="tok-str">&#39;https:\/\/cdn\.jsdelivr\.net\/gh\/appoxy\/material@3\/&#39;<\/span>/,
+    )
+    assert.match(highlighted, /<span class="tok-comment">\/\/ trailing comment<\/span>/)
   })
 
   it('builds runnable copy snippets and CodePen payloads with material/... imports and CDN importmap', () => {
