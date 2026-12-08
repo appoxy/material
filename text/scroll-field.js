@@ -11,6 +11,7 @@ import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
 import {
   clampIndex,
   computeRangeSpec,
+  computeWheelSteps,
   computeWindowBounds,
   formatNumericValue,
   normalizeOptionsList,
@@ -21,6 +22,7 @@ import {
   setScrollTopInstant,
   WINDOW_RADIUS,
   WINDOW_THRESHOLD,
+  wrapDragScrollTop,
   wrapIndex,
 } from './scroll-field-helpers.js'
 import { scrollFieldStyles } from './scroll-field-styles.js'
@@ -659,8 +661,8 @@ export class ScrollField extends LitElement {
     const updateFromScroll = () => {
       this._scrollRafId = 0
       if (this._programmaticScroll || this._isRecentering || this._editing) return
-      if (!this._dragging) this._recenterLoopIfNeeded()
       this._applySlotFromUserScroll(this._closestSlot(), false)
+      if (!this._dragging) this._recenterLoopIfNeeded()
     }
     if (typeof requestAnimationFrame === 'function') {
       if (!this._scrollRafId) this._scrollRafId = requestAnimationFrame(updateFromScroll)
@@ -669,7 +671,10 @@ export class ScrollField extends LitElement {
     }
     if (!this._dragging) {
       clearTimeout(this._scrollSettleTimer)
-      this._scrollSettleTimer = setTimeout(() => this._applySlotFromUserScroll(this._closestSlot(), true), 120)
+      this._scrollSettleTimer = setTimeout(() => {
+        if (this._programmaticScroll || this._isRecentering || this._editing) return
+        this._applySlotFromUserScroll(this._closestSlot(), true)
+      }, 120)
     }
   }
 
@@ -693,21 +698,10 @@ export class ScrollField extends LitElement {
 
   _onScrollerWheel(event) {
     if (this.isDisabled || this.readOnly || this._editing || this.itemCount <= 0) return
-    const itemHeight = this._getItemHeight()
-    const deltaPx = event.deltaY * (event.deltaMode === 1 ? itemHeight : event.deltaMode === 2 ? itemHeight * 3 : 1)
+    const { steps, accumulator, deltaPx } = computeWheelSteps(event, this._getItemHeight(), this._wheelAccumulator)
     if (deltaPx === 0) return
     if (event.cancelable) event.preventDefault()
-
-    let steps = 0
-    if (event.isTrusted === false) {
-      steps = Math.sign(deltaPx) * Math.max(1, Math.round(Math.abs(deltaPx) / itemHeight))
-    } else {
-      this._wheelAccumulator += deltaPx
-      if (Math.abs(this._wheelAccumulator) >= 28) {
-        steps = Math.trunc(this._wheelAccumulator / 28)
-        this._wheelAccumulator -= steps * 28
-      }
-    }
+    this._wheelAccumulator = accumulator
 
     if (steps !== 0 && this.stepBy(steps, { emitEvents: true, commitChange: false, animate: true })) {
       clearTimeout(this._wheelChangeTimer)
@@ -741,21 +735,22 @@ export class ScrollField extends LitElement {
       this._dragging = true
       this._gestureStartValue = this.value
       if (this._programmaticScroll) this._finishProgrammaticScroll(false)
-      scroller.setPointerCapture?.(event.pointerId)
+      try {
+        scroller.setPointerCapture?.(event.pointerId)
+      } catch {}
     }
     if (!this._dragging) return
 
     let nextTop = this._dragStartScrollTop - dy
     if (this.isLoopActive) {
-      const cyclePx = this.itemCount * this._getItemHeight()
-      const repeats = this.totalSlots / this.itemCount
-      if (nextTop < cyclePx * 0.5) {
-        nextTop += cyclePx
-        this._dragStartScrollTop += cyclePx
-      } else if (nextTop >= cyclePx * (repeats - 0.5)) {
-        nextTop -= cyclePx
-        this._dragStartScrollTop -= cyclePx
-      }
+      const wrapped = wrapDragScrollTop(
+        nextTop,
+        this._dragStartScrollTop,
+        this.itemCount * this._getItemHeight(),
+        this.totalSlots / this.itemCount,
+      )
+      nextTop = wrapped.nextTop
+      this._dragStartScrollTop = wrapped.dragStartScrollTop
     }
     scroller.scrollTop = Math.max(0, nextTop)
     this._applySlotFromUserScroll(this._closestSlot(), false)
@@ -765,13 +760,17 @@ export class ScrollField extends LitElement {
     if (this._dragPointerId === null || event.pointerId !== this._dragPointerId) return
     const scroller = this.scrollerElement
     const wasDragging = this._dragging
-    if (scroller && wasDragging) scroller.releasePointerCapture?.(event.pointerId)
+    if (scroller && wasDragging) {
+      try {
+        scroller.releasePointerCapture?.(event.pointerId)
+      } catch {}
+    }
     this._dragPointerId = null
     this._dragging = false
     if (wasDragging) {
       const slot = this._closestSlot()
       this._applySlotFromUserScroll(slot, true)
-      this._syncScrollToSlot(this._closestSlot(), true)
+      this._syncScrollToSlot(this.canonicalSlot, true)
       setTimeout(() => (this._dragMoved = false), 0)
     }
   }

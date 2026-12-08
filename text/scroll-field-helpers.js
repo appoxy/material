@@ -101,6 +101,46 @@ export function setScrollTopInstant(scroller, top) {
   scroller.style.scrollBehavior = prevBehavior
 }
 
+export function computeWheelSteps(event, itemHeight, accumulator) {
+  const deltaPx = event.deltaY * (event.deltaMode === 1 ? itemHeight : event.deltaMode === 2 ? itemHeight * 3 : 1)
+  if (deltaPx === 0) return { steps: 0, accumulator, deltaPx: 0 }
+
+  if (event.isTrusted === false) {
+    return {
+      steps: Math.sign(deltaPx) * Math.max(1, Math.round(Math.abs(deltaPx) / itemHeight)),
+      accumulator,
+      deltaPx,
+    }
+  }
+  if (event.deltaMode !== 0 || Math.abs(deltaPx) >= itemHeight * 2) {
+    return { steps: Math.sign(deltaPx), accumulator: 0, deltaPx }
+  }
+  let nextAcc = accumulator !== 0 && Math.sign(deltaPx) !== Math.sign(accumulator) ? 0 : accumulator
+  nextAcc += deltaPx
+  let steps = 0
+  if (Math.abs(nextAcc) >= itemHeight) {
+    steps = Math.trunc(nextAcc / itemHeight)
+    nextAcc -= steps * itemHeight
+  }
+  return { steps, accumulator: nextAcc, deltaPx }
+}
+
+export function wrapDragScrollTop(nextTop, dragStartScrollTop, cyclePx, repeats) {
+  let top = nextTop
+  let start = dragStartScrollTop
+  if (cyclePx > 0) {
+    while (top < cyclePx * 0.5) {
+      top += cyclePx
+      start += cyclePx
+    }
+    while (top >= cyclePx * (repeats - 0.5)) {
+      top -= cyclePx
+      start -= cyclePx
+    }
+  }
+  return { nextTop: top, dragStartScrollTop: start }
+}
+
 export function prefersReducedMotion() {
   return (
     !isServer &&
