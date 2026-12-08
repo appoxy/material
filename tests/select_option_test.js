@@ -99,6 +99,7 @@ describe('md-select-option inheritance and controller behavior', () => {
     assert.equal(option.type, 'option')
     assert.equal(option.isMenuItem, true)
     assert.equal(option.value, '')
+    assert.equal(SelectOption.getPropertyOptions('value').type, String)
     assert.equal(option.disabled, false)
     assert.equal(option.selected, false)
     assert.equal(option.selectOptionController.role, 'option')
@@ -109,7 +110,21 @@ describe('md-select-option inheritance and controller behavior', () => {
     assert.equal(menuControllers.length, 1)
     assert.equal(menuControllers[0], option.selectOptionController)
 
-    // Clicking dispatches close-menu once (not twice from duplicate controllers)
+    // Behavioral lifecycle check: hostConnected() toggles md-menu-item once
+    const connectedOption = prepareNodeElement(new SelectOption())
+    const toggleCalls = []
+    const origToggleAttribute = connectedOption.toggleAttribute.bind(connectedOption)
+    connectedOption.toggleAttribute = (name, force) => {
+      toggleCalls.push([name, force])
+      return origToggleAttribute(name, force)
+    }
+    connectedOption.connectedCallback()
+    assert.deepEqual(
+      toggleCalls.filter(([name]) => name === 'md-menu-item'),
+      [['md-menu-item', true]],
+    )
+
+    // Verifies menuItemController.onClick() delegation dispatches close-menu
     const closeEvents = []
     option.addEventListener('close-menu', (e) => closeEvents.push(e))
     option.menuItemController.onClick()

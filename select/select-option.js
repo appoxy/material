@@ -46,36 +46,21 @@ export class SelectOption extends MenuItem {
   static properties = {
     isMenuItem: { type: Boolean, attribute: 'md-menu-item', reflect: true },
     selected: { type: Boolean, reflect: false },
-    value: { type: String },
     displayText: { attribute: 'display-text' },
   }
 
   constructor() {
     super(...arguments)
-    this.removeController(this.menuItemController)
     /**
      * READONLY: self-identifies as a menu item and sets its identifying attribute
      */
     this.isMenuItem = true
-    /**
-     * Form value of the option.
-     */
-    this.value = ''
     this.type = 'option'
+    this.selectOptionController = this.menuItemController
+  }
 
-    this.selectOptionController = new SelectOptionController(this, {
-      getHeadlineElements: () => {
-        return this.headlineElements
-      },
-      getSupportingTextElements: () => {
-        return this.supportingTextElements
-      },
-      getDefaultElements: () => {
-        return this.defaultElements
-      },
-      getInteractiveElement: () => this.listItemRoot,
-    })
-    this.menuItemController = this.selectOptionController
+  createMenuItemController(config) {
+    return new SelectOptionController(this, config)
   }
   /**
    * The text that is displayed in the select field when selected. If not set,

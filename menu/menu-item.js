@@ -360,7 +360,7 @@ export class MenuItem extends LitElement {
     this._hasStartContent = false
     this._hasEndContent = false
     this._hasSelectionControl = false
-    this.menuItemController = new MenuItemController(this, {
+    this.menuItemController = this.createMenuItemController({
       getHeadlineElements: () => {
         return this.headlineElements
       },
@@ -372,6 +372,14 @@ export class MenuItem extends LitElement {
       },
       getInteractiveElement: () => this.listItemRoot,
     })
+  }
+  /**
+   * Creates the MenuItemController instance for this item. Subclasses can
+   * override this hook to supply a specialized controller without creating
+   * and removing a throwaway base controller.
+   */
+  createMenuItemController(config) {
+    return new MenuItemController(this, config)
   }
   /**
    * The text that is selectable via typeahead. If not set, defaults to the
