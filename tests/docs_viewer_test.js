@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { describe, it } from 'node:test'
+import vm from 'node:vm'
 
 globalThis.customElements ??= {
   registry: new Map(),
@@ -31,6 +32,7 @@ const {
   getPendingLlmsApiData,
   buildRunnableSnippet,
   buildCodePenPayload,
+  DocsApp,
 } = await import('../docs/docs-app.js')
 
 const rootDir = path.resolve(import.meta.dirname, '..')
@@ -357,5 +359,247 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     assert.match(payload.html, /<script type="importmap">/)
     assert.match(payload.html, /https:\/\/cdn\.jsdelivr\.net\/gh\/appoxy\/material@3\//)
     assert.match(payload.html, /import 'material\/buttons\/button\.js'/)
+  })
+
+  it('preloads jsDelivr, core lit/marked-down modules, and only allowlisted route Markdown in docs/index.html', async () => {
+    const docsIndexHtml = fs.readFileSync(path.join(rootDir, 'docs/index.html'), 'utf8')
+
+    // Preconnect and modulepreload hints
+    assert.match(docsIndexHtml, /<link\s+rel="preconnect"\s+href="https:\/\/cdn\.jsdelivr\.net"/)
+    assert.match(docsIndexHtml, /<link\s+rel="modulepreload"\s+href="\.\/docs-app\.js"/)
+    assert.match(
+      docsIndexHtml,
+      /<link\s+rel="modulepreload"\s+href="https:\/\/cdn\.jsdelivr\.net\/npm\/lit@3\/index\.js"/,
+    )
+    assert.match(
+      docsIndexHtml,
+      /<link\s+rel="modulepreload"\s+href="https:\/\/cdn\.jsdelivr\.net\/npm\/lit@3\/directives\/unsafe-html\.js"/,
+    )
+    assert.match(
+      docsIndexHtml,
+      /<link\s+rel="modulepreload"\s+href="https:\/\/cdn\.jsdelivr\.net\/gh\/treeder\/marked-down@2\.1\.1\/marked-down\.js"/,
+    )
+
+    // Extract inline bootstrap preload script
+    const inlineScripts = [...docsIndexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
+    const preloadScript = inlineScripts.find((src) => src.includes('__DOCS_PRELOAD__'))
+    assert.ok(preloadScript, 'Expected inline __DOCS_PRELOAD__ bootstrap script in docs/index.html')
+
+    const runPreloadForSearch = (search) => {
+      const fetchedUrls = []
+      const win = {
+        location: {
+          href: `http://127.0.0.1:8080/docs/${search}`,
+          search,
+        },
+      }
+      const context = vm.createContext({
+        window: win,
+        URL,
+        URLSearchParams,
+        fetch: async (url) => {
+          fetchedUrls.push(url)
+          return { ok: true, status: 200, text: async () => `# Mock for ${url}` }
+        },
+      })
+      vm.runInContext(preloadScript, context)
+      return { fetchedUrls, preload: win.__DOCS_PRELOAD__ }
+    }
+
+    // Valid component route
+    const validButtons = runPreloadForSearch('?component=buttons')
+    assert.deepEqual(validButtons.fetchedUrls, [
+      'http://127.0.0.1:8080/llms.txt',
+      'http://127.0.0.1:8080/buttons/README.md',
+    ])
+    assert.equal(validButtons.preload.mdPath, 'buttons/README.md')
+    assert.ok(validButtons.preload.mdPromise)
+
+    // Default root route
+    const rootRoute = runPreloadForSearch('')
+    assert.deepEqual(rootRoute.fetchedUrls, ['http://127.0.0.1:8080/llms.txt', 'http://127.0.0.1:8080/README.md'])
+    assert.equal(rootRoute.preload.mdPath, 'README.md')
+
+    // Untrusted / invalid routes must NEVER trigger a Markdown preload fetch
+    for (const badSearch of ['?component=../../package.json', '?guide=unknown', '?component=evil']) {
+      const invalid = runPreloadForSearch(badSearch)
+      assert.deepEqual(invalid.fetchedUrls, ['http://127.0.0.1:8080/llms.txt'])
+      assert.equal(invalid.preload.mdPath, null)
+      assert.equal(invalid.preload.mdPromise, null)
+    }
+  })
+
+  it('consumes __DOCS_PRELOAD__ and starts preview element imports without waiting for marked-down', async () => {
+    const prevWindow = globalThis.window
+    const prevFetch = globalThis.fetch
+    const prevDocument = globalThis.document
+
+    const buttonsMdUrl = new URL('../buttons/README.md', new URL('../docs/docs-app.js', import.meta.url)).href
+    const llmsUrl = new URL('../llms.txt', new URL('../docs/docs-app.js', import.meta.url)).href
+    const sampleButtonsMd = '# Buttons\n\n```html\n<md-button color="filled">Click</md-button>\n```\n'
+    const sampleLlms = fs.readFileSync(path.join(rootDir, 'llms.txt'), 'utf8')
+
+    let fetchCalls = 0
+    let resolveMarkedDown
+    const deferredMarkedDown = new Promise((resolve) => {
+      resolveMarkedDown = resolve
+    })
+    const loadedElementBatches = []
+
+    try {
+      globalThis.document = { title: '' }
+      globalThis.window = {
+        location: { search: '?component=buttons', pathname: '/docs/', hash: '' },
+        __DOCS_PRELOAD__: {
+          llmsUrl,
+          llmsPromise: Promise.resolve({ ok: true, status: 200, text: sampleLlms }),
+          mdPath: 'buttons/README.md',
+          mdUrl: buttonsMdUrl,
+          mdPromise: Promise.resolve({ ok: true, status: 200, text: sampleButtonsMd }),
+        },
+      }
+      globalThis.fetch = async () => {
+        fetchCalls++
+        throw new Error('Unexpected duplicate fetch when __DOCS_PRELOAD__ is present')
+      }
+
+      const app = new DocsApp()
+      app.performUpdate = () => {}
+      app.requestUpdate = () => {}
+      Object.defineProperty(app, 'updateComplete', { value: Promise.resolve(true), configurable: true })
+      app._ensureMarkedDownLoaded = () => deferredMarkedDown
+      app._ensureCustomElementsLoaded = async (tags) => {
+        loadedElementBatches.push([...tags])
+      }
+
+      // Start route load and llms.txt load while marked-down is still pending
+      const loadPromise = app._loadCurrentRoute()
+      await app._fetchLlmsTxt()
+
+      // Allow microtasks for preload consumption and parseMarkdown() to settle
+      await new Promise((resolve) => setImmediate(resolve))
+
+      // Regression guard: parseMarkdown() and preview element imports MUST run before marked-down resolves
+      assert.equal(fetchCalls, 0, 'Expected zero duplicate fetch() calls when preload promises are available')
+      assert.ok(app.docData, 'Expected docData to be parsed before marked-down finishes loading')
+      assert.equal(app.loading, false, 'Expected loading to clear before marked-down finishes loading')
+      assert.ok(
+        loadedElementBatches.some((batch) => batch.includes('md-button')),
+        'Expected preview element imports to start before marked-down resolves',
+      )
+
+      // Now finish marked-down and verify _loadCurrentRoute() completes cleanly
+      resolveMarkedDown({})
+      await loadPromise
+    } finally {
+      globalThis.window = prevWindow
+      globalThis.fetch = prevFetch
+      globalThis.document = prevDocument
+    }
+  })
+
+  it('caches parsed routes, deduplicates concurrent fetches, and serves sidebar/popstate revisits synchronously without loading flicker', async () => {
+    const prevWindow = globalThis.window
+    const prevFetch = globalThis.fetch
+    const prevDocument = globalThis.document
+
+    const mdFixtures = {
+      'buttons/README.md': '# Buttons\n\n```html\n<md-button>Save</md-button>\n```\n',
+      'pickers/README.md': '# Pickers\n\n```html\n<md-date-picker></md-date-picker>\n```\n',
+    }
+    const fetchedPaths = []
+    let releaseFirstButtonsFetch
+
+    try {
+      const loc = { search: '?component=buttons', pathname: '/docs/', hash: '' }
+      globalThis.document = { title: '' }
+      globalThis.window = {
+        location: loc,
+        history: {
+          pushState(_state, _title, url) {
+            const qIdx = url.indexOf('?')
+            loc.search = qIdx >= 0 ? url.slice(qIdx) : ''
+            loc.hash = ''
+          },
+        },
+        scrollTo() {},
+      }
+      globalThis.fetch = async (url) => {
+        const match = Object.keys(mdFixtures).find((k) => url.endsWith(`/${k}`))
+        assert.ok(match, `Unexpected fetch URL: ${url}`)
+        fetchedPaths.push(match)
+        if (match === 'buttons/README.md' && !releaseFirstButtonsFetch) {
+          await new Promise((resolve) => {
+            releaseFirstButtonsFetch = resolve
+          })
+        }
+        return { ok: true, status: 200, text: async () => mdFixtures[match] }
+      }
+
+      const app = new DocsApp()
+      app.performUpdate = () => {}
+      app.requestUpdate = () => {}
+      Object.defineProperty(app, 'updateComplete', { value: Promise.resolve(true), configurable: true })
+      app._ensureMarkedDownLoaded = async () => ({})
+      app._ensureCustomElementsLoaded = async () => {}
+
+      // Track every transition of `loading`
+      const loadingTransitions = []
+      let loadingVal = app.loading
+      Object.defineProperty(app, 'loading', {
+        get: () => loadingVal,
+        set: (v) => {
+          loadingVal = v
+          loadingTransitions.push(v)
+        },
+        configurable: true,
+      })
+
+      // 1. Concurrent fetches for the same route deduplicate to a single network request
+      const p1 = app._loadCurrentRoute()
+      const p2 = app._loadCurrentRoute()
+      assert.equal(fetchedPaths.length, 1, 'Expected concurrent loads of the same route to share one fetch')
+      releaseFirstButtonsFetch()
+      await Promise.all([p1, p2])
+      assert.equal(fetchedPaths.filter((p) => p === 'buttons/README.md').length, 1)
+
+      // 2. Navigate to Pickers (cache miss -> 1 fetch)
+      app._navigateToSearch('?component=pickers')
+      await new Promise((resolve) => setImmediate(resolve))
+      assert.equal(fetchedPaths.filter((p) => p === 'pickers/README.md').length, 1)
+      assert.equal(app.route.slug, 'pickers')
+
+      // 3. Revisit Buttons via sidebar click -> synchronous cache hit, zero fetches, never sets loading = true
+      loadingTransitions.length = 0
+      const fetchCountBeforeSidebarRevisit = fetchedPaths.length
+      app._navigateToSearch('?component=buttons')
+      assert.equal(app.route.slug, 'buttons')
+      assert.equal(app.loading, false)
+      assert.ok(app.docData?.bodyMarkdown.includes('<md-button>Save</md-button>'))
+      assert.equal(
+        loadingTransitions.includes(true),
+        false,
+        'Expected cached sidebar revisit not to set loading = true',
+      )
+      assert.equal(fetchedPaths.length, fetchCountBeforeSidebarRevisit, 'Expected zero fetches on sidebar revisit')
+
+      // 4. Browser back (popstate) to Pickers -> synchronous cache hit, zero fetches, never sets loading = true
+      loadingTransitions.length = 0
+      loc.search = '?component=pickers'
+      app._handlePopState()
+      assert.equal(app.route.slug, 'pickers')
+      assert.equal(app.loading, false)
+      assert.ok(app.docData?.bodyMarkdown.includes('<md-date-picker></md-date-picker>'))
+      assert.equal(
+        loadingTransitions.includes(true),
+        false,
+        'Expected cached popstate revisit not to set loading = true',
+      )
+      assert.equal(fetchedPaths.length, fetchCountBeforeSidebarRevisit, 'Expected zero fetches on popstate revisit')
+    } finally {
+      globalThis.window = prevWindow
+      globalThis.fetch = prevFetch
+      globalThis.document = prevDocument
+    }
   })
 })

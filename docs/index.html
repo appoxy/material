@@ -9,9 +9,10 @@
       content="Interactive Material Design 3 Web Components documentation with live ESM previews, copyable snippets, CodePen launchers, and API reference tables." />
     <link rel="icon" href="../demo/images/material.jpeg" />
 
-    <!-- Google Fonts -->
+    <!-- Google Fonts & jsDelivr CDN -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" />
@@ -236,6 +237,82 @@
           "material/": "../"
         }
       }
+    </script>
+
+    <link rel="modulepreload" href="./docs-app.js" />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/lit@3/index.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/lit@3/directives/unsafe-html.js" crossorigin />
+    <link
+      rel="modulepreload"
+      href="https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/reactive-element.js"
+      crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/lit-element@4/lit-element.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/lit-html@3/lit-html.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/lit-html@3/directives/unsafe-html.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/gh/treeder/marked-down@2.1.1/marked-down.js" crossorigin />
+
+    <script>
+      ;(function () {
+        if (typeof fetch !== 'function') return
+        const ALLOWED_COMPONENTS = new Set([
+          'app',
+          'badge',
+          'buttons',
+          'card',
+          'carousel',
+          'checkbox',
+          'chips',
+          'dialog',
+          'divider',
+          'icon',
+          'indicators',
+          'list',
+          'menu',
+          'nav',
+          'pickers',
+          'radio',
+          'search',
+          'select',
+          'sheet',
+          'slider',
+          'snackbar',
+          'switch',
+          'tabs',
+          'text',
+          'toolbar',
+          'tooltip',
+        ])
+        const params = new URLSearchParams(window.location.search || '')
+        let mdPath = null
+        if (params.has('component')) {
+          const raw = (params.get('component') || '').trim().toLowerCase()
+          if (ALLOWED_COMPONENTS.has(raw)) {
+            mdPath = `${raw}/README.md`
+          }
+        } else if (params.has('guide')) {
+          const raw = (params.get('guide') || '').trim().toLowerCase()
+          if (raw === 'getting-started') {
+            mdPath = 'README.md'
+          }
+        } else {
+          mdPath = 'README.md'
+        }
+
+        const startTextFetch = (url) =>
+          fetch(url)
+            .then(async (resp) => ({ ok: resp.ok, status: resp.status, text: resp.ok ? await resp.text() : '' }))
+            .catch((error) => ({ ok: false, status: 0, error }))
+
+        const llmsUrl = new URL('../llms.txt', window.location.href).href
+        const mdUrl = mdPath ? new URL(`../${mdPath}`, window.location.href).href : null
+        window.__DOCS_PRELOAD__ = {
+          llmsUrl,
+          llmsPromise: startTextFetch(llmsUrl),
+          mdPath,
+          mdUrl,
+          mdPromise: mdUrl ? startTextFetch(mdUrl) : null,
+        }
+      })()
     </script>
 
     <script type="module" src="./docs-app.js"></script>
