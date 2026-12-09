@@ -45,7 +45,7 @@ function createMockMenu(items, opts = {}) {
   if (opts.noCheckmark) menu.noCheckmark = opts.noCheckmark
   menu.renderRoot = {
     querySelector(sel) {
-      if (sel === 'slot') {
+      if (sel === 'slot' || sel === 'slot:not([name])') {
         return { assignedElements: () => items }
       }
       return null
@@ -324,7 +324,7 @@ describe('md-menu single- and multi-select', () => {
     let slotted = []
     menu.renderRoot = {
       querySelector(sel) {
-        if (sel === 'slot') return { assignedElements: () => slotted }
+        if (sel === 'slot' || sel === 'slot:not([name])') return { assignedElements: () => slotted }
         return null
       },
     }

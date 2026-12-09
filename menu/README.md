@@ -14,9 +14,35 @@ import 'material/menu/sub-menu.js'
 
 ## Basic Usage
 
+Place any button or control inside `<md-menu>` with `slot="trigger"` for declarative, accessible menus with zero JavaScript, zero IDs, and zero wrapper elements. `<md-menu>` automatically anchors to the trigger (including across shadow roots), toggles on click, manages `aria-haspopup="menu"` and `aria-expanded`, and supports `ArrowDown`, `ArrowUp`, and `Escape` keyboard interactions.
+
+```html
+<md-menu>
+  <md-button slot="trigger">Open Menu</md-button>
+
+  <md-menu-item href="/profile">
+    <div slot="headline">Profile</div>
+    <md-icon slot="start">person</md-icon>
+  </md-menu-item>
+  <md-menu-item href="/orgs" selected>
+    <div slot="headline">My Organizations</div>
+    <md-icon slot="start">storefront</md-icon>
+  </md-menu-item>
+  <md-divider></md-divider>
+  <md-menu-item disabled>
+    <div slot="headline">Sign out</div>
+    <md-icon slot="start">logout</md-icon>
+  </md-menu-item>
+</md-menu>
+```
+
+### External Anchor (`anchor` / `.anchorElement`)
+
+When the trigger lives outside `<md-menu>`, link them by ID with `anchor` (in the same root node) or set `.anchorElement` programmatically:
+
 ```html
 <div style="position: relative;">
-  <md-button id="anchor" onclick="document.getElementById('menu').show()"> Open Menu </md-button>
+  <md-button id="anchor" onclick="document.getElementById('menu').show()">Open Menu</md-button>
 
   <md-menu id="menu" anchor="anchor">
     <md-menu-item href="/profile">
@@ -26,11 +52,6 @@ import 'material/menu/sub-menu.js'
     <md-menu-item href="/orgs" selected>
       <div slot="headline">My Organizations</div>
       <md-icon slot="start">storefront</md-icon>
-    </md-menu-item>
-    <md-divider></md-divider>
-    <md-menu-item disabled>
-      <div slot="headline">Sign out</div>
-      <md-icon slot="start">logout</md-icon>
     </md-menu-item>
   </md-menu>
 </div>
@@ -62,7 +83,8 @@ The modern Material 3 Expressive vertical menu is enabled by default:
 
 ```html
 <!-- Standard style (surface-container-low, default) -->
-<md-menu anchor="anchor-id">
+<md-menu>
+  <md-button slot="trigger">Standard Menu</md-button>
   <md-menu-item>
     <div slot="headline">Dashboard</div>
     <md-icon slot="start">dashboard</md-icon>
@@ -74,7 +96,8 @@ The modern Material 3 Expressive vertical menu is enabled by default:
 </md-menu>
 
 <!-- Vibrant style (tertiary-container with tertiary highlight) -->
-<md-menu anchor="anchor-id" color-style="vibrant">
+<md-menu color-style="vibrant">
+  <md-button slot="trigger">Vibrant Menu</md-button>
   <md-menu-item selected>
     <div slot="headline">Favorites</div>
     <md-icon slot="start">favorite</md-icon>
@@ -182,43 +205,50 @@ Menus support built-in single-select (`selection="single"`) and multi-select (`s
 
 ### `<md-menu>`
 
-| Property            | Attribute            | Type      | Default         | Description                                                                   |
-| :------------------ | :------------------- | :-------- | :-------------- | :---------------------------------------------------------------------------- |
-| `anchor`            | `anchor`             | `string`  | `''`            | ID of the element in the same root node to align to.                          |
-| `open`              | `open`               | `boolean` | `false`         | Whether the menu is currently visible.                                        |
-| `quick`             | `quick`              | `boolean` | `false`         | Skips open and close transitions when `true`.                                 |
-| `hasOverflow`       | `has-overflow`       | `boolean` | `false`         | Allows submenu content to overflow the menu container.                        |
-| `positioning`       | `positioning`        | `string`  | `'absolute'`    | Positioning strategy (`'absolute'`, `'fixed'`, `'document'`, `'popover'`).    |
-| `variant`           | `variant`            | `string`  | `'vertical'`    | Design variant: `'vertical'` (default, Expressive) or `'baseline'`.           |
-| `vertical`          | `vertical`           | `boolean` | `false`         | Shorthand boolean attribute for `variant="vertical"`.                         |
-| `baseline`          | `baseline`           | `boolean` | `false`         | Shorthand boolean attribute for `variant="baseline"`.                         |
-| `colorStyle`        | `color-style`        | `string`  | `'standard'`    | Vertical color mapping: `'standard'` or `'vibrant'`.                          |
-| `vibrant`           | `vibrant`            | `boolean` | `false`         | Shorthand boolean attribute for `color-style="vibrant"`.                      |
-| `selection`         | `selection`          | `string`  | `''`            | Selection mode: `''` (action menu), `'single'`, or `'multi'` (`'multiple'`).  |
-| `multiselect`       | `multiselect`        | `boolean` | `false`         | Shorthand boolean attribute for `selection="multi"`.                          |
-| `selectionRequired` | `selection-required` | `boolean` | `false`         | Prevents deselecting the last remaining selected item in multi-select mode.   |
-| `noCheckmark`       | `no-checkmark`       | `boolean` | `false`         | Suppresses automatic checkmark indicators on selectable items.                |
-| `anchorCorner`      | `anchor-corner`      | `string`  | `'end-start'`   | Corner of the anchor element to align to.                                     |
-| `menuCorner`        | `menu-corner`        | `string`  | `'start-start'` | Corner of the menu surface to align with anchor corner.                       |
-| `xOffset`           | `x-offset`           | `number`  | `0`             | Horizontal pixel offset from anchor corner.                                   |
-| `yOffset`           | `y-offset`           | `number`  | `0`             | Vertical pixel offset from anchor corner.                                     |
+| Property            | Attribute            | Type      | Default         | Description                                                                                |
+| :------------------ | :------------------- | :-------- | :-------------- | :----------------------------------------------------------------------------------------- |
+| `anchor`            | `anchor`             | `string`  | `''`            | ID of the element in the same root node to align to. Optional when using `slot="trigger"`. |
+| `open`              | `open`               | `boolean` | `false`         | Whether the menu is currently visible.                                                     |
+| `quick`             | `quick`              | `boolean` | `false`         | Skips open and close transitions when `true`.                                              |
+| `hasOverflow`       | `has-overflow`       | `boolean` | `false`         | Allows submenu content to overflow the menu container.                                     |
+| `positioning`       | `positioning`        | `string`  | `'popover'`     | Positioning strategy (`'popover'`, `'absolute'`, `'fixed'`, `'document'`).                 |
+| `variant`           | `variant`            | `string`  | `'vertical'`    | Design variant: `'vertical'` (default, Expressive) or `'baseline'`.                        |
+| `vertical`          | `vertical`           | `boolean` | `false`         | Shorthand boolean attribute for `variant="vertical"`.                                      |
+| `baseline`          | `baseline`           | `boolean` | `false`         | Shorthand boolean attribute for `variant="baseline"`.                                      |
+| `colorStyle`        | `color-style`        | `string`  | `'standard'`    | Vertical color mapping: `'standard'` or `'vibrant'`.                                       |
+| `vibrant`           | `vibrant`            | `boolean` | `false`         | Shorthand boolean attribute for `color-style="vibrant"`.                                   |
+| `selection`         | `selection`          | `string`  | `''`            | Selection mode: `''` (action menu), `'single'`, or `'multi'` (`'multiple'`).               |
+| `multiselect`       | `multiselect`        | `boolean` | `false`         | Shorthand boolean attribute for `selection="multi"`.                                       |
+| `selectionRequired` | `selection-required` | `boolean` | `false`         | Prevents deselecting the last remaining selected item in multi-select mode.                |
+| `noCheckmark`       | `no-checkmark`       | `boolean` | `false`         | Suppresses automatic checkmark indicators on selectable items.                             |
+| `anchorCorner`      | `anchor-corner`      | `string`  | `'end-start'`   | Corner of the anchor element to align to.                                                  |
+| `menuCorner`        | `menu-corner`        | `string`  | `'start-start'` | Corner of the menu surface to align with anchor corner.                                    |
+| `xOffset`           | `x-offset`           | `number`  | `0`             | Horizontal pixel offset from anchor corner.                                                |
+| `yOffset`           | `y-offset`           | `number`  | `0`             | Vertical pixel offset from anchor corner.                                                  |
 
 ### `<md-menu-item>`
 
-| Property      | Attribute      | Type      | Default      | Description                                                                                             |
-| :------------ | :------------- | :-------- | :----------- | :------------------------------------------------------------------------------------------------------ |
-| `disabled`    | `disabled`     | `boolean` | `false`      | Disables interaction and dims opacity.                                                                  |
-| `selected`    | `selected`     | `boolean` | `false`      | Highlights the item as active/selected.                                                                 |
-| `value`       | `value`        | `string`  | `''`         | Machine value used by `<md-menu>` `.value` getter/setter.                                               |
-| `href`        | `href`         | `string`  | `''`         | URL link when acting as an anchor.                                                                      |
-| `target`      | `target`       | `string`  | `''`         | Target window/frame for anchor navigation.                                                              |
-| `keepOpen`    | `keep-open`    | `boolean` | `false`      | Prevents closing the parent menu on item selection.                                                     |
-| `noCheckmark` | `no-checkmark` | `boolean` | `false`      | Suppresses the automatic checkmark indicator when checkable.                                            |
+| Property      | Attribute      | Type      | Default      | Description                                                                                            |
+| :------------ | :------------- | :-------- | :----------- | :----------------------------------------------------------------------------------------------------- |
+| `disabled`    | `disabled`     | `boolean` | `false`      | Disables interaction and dims opacity.                                                                 |
+| `selected`    | `selected`     | `boolean` | `false`      | Highlights the item as active/selected.                                                                |
+| `value`       | `value`        | `string`  | `''`         | Machine value used by `<md-menu>` `.value` getter/setter.                                              |
+| `href`        | `href`         | `string`  | `''`         | URL link when acting as an anchor.                                                                     |
+| `target`      | `target`       | `string`  | `''`         | Target window/frame for anchor navigation.                                                             |
+| `keepOpen`    | `keep-open`    | `boolean` | `false`      | Prevents closing the parent menu on item selection.                                                    |
+| `noCheckmark` | `no-checkmark` | `boolean` | `false`      | Suppresses the automatic checkmark indicator when checkable.                                           |
 | `type`        | `type`         | `string`  | `'menuitem'` | ARIA role: `'menuitem'`, `'menuitemcheckbox'`, `'menuitemradio'`, `'option'`, `'button'`, or `'link'`. |
 
 ---
 
 ## Slots
+
+### `<md-menu>`
+
+| Slot        | Description                                                                                                       |
+| :---------- | :---------------------------------------------------------------------------------------------------------------- |
+| `trigger`   | Trigger control (e.g. `<md-button>` or `<md-icon-button>`) that anchors and toggles the menu with automatic ARIA. |
+| `(default)` | Menu items (`<md-menu-item>`), submenus (`<md-sub-menu>`), and dividers (`<md-divider>`).                         |
 
 ### `<md-menu-item>`
 

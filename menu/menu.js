@@ -523,6 +523,11 @@ export class Menu extends LitElement {
   #managedSelectionItems = new WeakMap()
   #hasPendingValue = false
   #pendingValue = undefined
+  #hasTrigger = false
+  #managedTrigger = null
+  #managedTriggerHasPopup = false
+  #hasPendingDefaultFocusRestore = false
+  #pendingDefaultFocusRestore = undefined
   /**
    * Normalized selection mode: '', 'single', or 'multi'.
    */
@@ -647,17 +652,24 @@ export class Menu extends LitElement {
   /**
    * The element which the menu should align to. If `anchor` is set to a
    * non-empty idref string, then `anchorEl` will resolve to the element with
-   * the given id in the same root node. Otherwise, `null`.
+   * the given id in the same root node. Otherwise, returns `currentAnchorElement`
+   * if set, or falls back to the first element assigned to `slot="trigger"`.
    */
   get anchorElement() {
     if (this.anchor) {
       return this.getRootNode().querySelector(`#${this.anchor}`)
     }
-    return this.currentAnchorElement
+    return this.currentAnchorElement ?? this.triggerElement
   }
   set anchorElement(element) {
     this.currentAnchorElement = element
     this.requestUpdate('anchorElement')
+  }
+  /**
+   * The first element assigned to the named `trigger` slot, if any.
+   */
+  get triggerElement() {
+    return this.triggerSlotEl?.assignedElements?.({ flatten: true })?.[0] ?? null
   }
   /**
    * Whether the menu is rendered in the Material 3 Expressive vertical menu variant (default).
@@ -958,6 +970,7 @@ export class Menu extends LitElement {
     }
     this.handleFocusout = async (event) => {
       const anchorEl = this.anchorElement
+      const menuContainer = this.triggerElement && this.surfaceEl ? this.surfaceEl : this
       // Do not close if we focused out by clicking on the anchor element. We
       // can't assume anchor buttons can be the related target because of iOS does
       // not focus buttons.
@@ -970,12 +983,12 @@ export class Menu extends LitElement {
         // if length of pointerPath is 0 because that means something was at least
         // clicked (shift+tab case).
         if (
-          isElementInSubtree(event.relatedTarget, this) ||
+          isElementInSubtree(event.relatedTarget, menuContainer) ||
           (this.pointerPath.length !== 0 && isElementInSubtree(event.relatedTarget, anchorEl))
         ) {
           return
         }
-      } else if (this.pointerPath.includes(this)) {
+      } else if (this.pointerPath.includes(menuContainer)) {
         // If menu tabindex == -1 and the user clicks on the menu or a divider, we
         // want to keep the menu open.
         return
@@ -1001,38 +1014,42 @@ export class Menu extends LitElement {
         activeItemRecord.item.tabIndex = -1
       }
       let animationAborted = !this.quick
-      if (this.quick) {
-        this.dispatchEvent(new Event('opening'))
-      } else {
-        animationAborted = !!(await this.animateOpen())
-      }
-      // This must come after the opening animation or else it may focus one of
-      // the items before the animation has begun and causes the list to slide
-      // (block-padding-of-the-menu)px at the end of the animation
-      switch (this.defaultFocus) {
-        case FocusState.FIRST_ITEM:
-          const first = getFirstActivatableItem(items)
-          if (first) {
-            first.tabIndex = 0
-            first.focus()
-            await first.updateComplete
-          }
-          break
-        case FocusState.LAST_ITEM:
-          const last = getLastActivatableItem(items)
-          if (last) {
-            last.tabIndex = 0
-            last.focus()
-            await last.updateComplete
-          }
-          break
-        case FocusState.LIST_ROOT:
-          this.focus()
-          break
-        default:
-        case FocusState.NONE:
-          // Do nothing.
-          break
+      try {
+        if (this.quick) {
+          this.dispatchEvent(new Event('opening'))
+        } else {
+          animationAborted = !!(await this.animateOpen())
+        }
+        // This must come after the opening animation or else it may focus one of
+        // the items before the animation has begun and causes the list to slide
+        // (block-padding-of-the-menu)px at the end of the animation
+        switch (this.defaultFocus) {
+          case FocusState.FIRST_ITEM:
+            const first = getFirstActivatableItem(items)
+            if (first) {
+              first.tabIndex = 0
+              first.focus()
+              await first.updateComplete
+            }
+            break
+          case FocusState.LAST_ITEM:
+            const last = getLastActivatableItem(items)
+            if (last) {
+              last.tabIndex = 0
+              last.focus()
+              await last.updateComplete
+            }
+            break
+          case FocusState.LIST_ROOT:
+            this.focus()
+            break
+          default:
+          case FocusState.NONE:
+            // Do nothing.
+            break
+        }
+      } finally {
+        this.#restorePendingDefaultFocus()
       }
       if (!animationAborted) {
         this.dispatchEvent(new Event('opened'))
@@ -1042,9 +1059,14 @@ export class Menu extends LitElement {
      * Animates closed.
      */
     this.beforeClose = async () => {
+      this.#restorePendingDefaultFocus()
       this.open = false
       if (!this.skipRestoreFocus) {
-        this.lastFocusedElement?.focus?.()
+        const restoreTarget =
+          this.lastFocusedElement && this.lastFocusedElement !== document.body
+            ? this.lastFocusedElement
+            : this.triggerElement
+        restoreTarget?.focus?.()
       }
       if (!this.quick) {
         await this.animateClose()
@@ -1156,7 +1178,8 @@ export class Menu extends LitElement {
     if (!changed.has('open')) {
       return
     }
-    if (this.open) {
+    const hasTrigger = this.#hasTrigger || Boolean(this.triggerElement)
+    if (hasTrigger || this.open) {
       this.removeAttribute('aria-hidden')
       return
     }
@@ -1192,17 +1215,30 @@ export class Menu extends LitElement {
     this.cleanUpGlobalEventListeners()
   }
   render() {
-    return this.renderSurface()
+    return html`${this.renderTrigger()}${this.renderSurface()}`
+  }
+  /**
+   * Renders the declarative trigger slot outside the menu popover surface.
+   */
+  renderTrigger() {
+    return html`<slot
+      name="trigger"
+      @click=${this.handleTriggerClick}
+      @keydown=${this.handleTriggerKeydown}
+      @slotchange=${this.handleTriggerSlotChange}></slot>`
   }
   /**
    * Renders the positionable surface element and its contents.
    */
   renderSurface() {
+    const hasTrigger = this.#hasTrigger
     return html`
       <div
         class="menu ${classMap(this.getSurfaceClasses())}"
         style=${styleMap(this.menuPositionController.surfaceStyles)}
-        popover=${this.positioning === 'popover' ? 'manual' : nothing}>
+        popover=${this.positioning === 'popover' ? 'manual' : nothing}
+        role=${hasTrigger ? 'menu' : nothing}
+        aria-hidden=${hasTrigger && !this.open ? 'true' : nothing}>
         ${this.renderElevation()}
         <div class="items">
           <div class="item-padding">${this.renderMenuItems()}</div>
@@ -1212,12 +1248,16 @@ export class Menu extends LitElement {
   }
   firstUpdated(changedProperties) {
     super.firstUpdated?.(changedProperties)
+    this.#syncTriggerState()
     this.updateItemPositions()
     this.syncSelectionItems()
     this.#applyPendingValue()
   }
   updated(changedProperties) {
     super.updated?.(changedProperties)
+    if (changedProperties.has('open')) {
+      this.#syncTriggerState()
+    }
     if (
       changedProperties.has('variant') ||
       changedProperties.has('vertical') ||
@@ -1233,6 +1273,122 @@ export class Menu extends LitElement {
       changedProperties.has('noCheckmark')
     ) {
       this.syncSelectionItems()
+    }
+  }
+  handleTriggerSlotChange() {
+    this.#syncTriggerState()
+    this.requestUpdate('anchorElement')
+  }
+  #syncTriggerState() {
+    const trigger = this.triggerElement
+    const hasTrigger = Boolean(trigger)
+    const prevHasTrigger = this.#hasTrigger
+    this.#hasTrigger = hasTrigger
+
+    if (this.#managedTrigger && this.#managedTrigger !== trigger) {
+      this.#managedTrigger.removeAttribute?.('aria-expanded')
+      if (this.#managedTriggerHasPopup) {
+        this.#managedTrigger.removeAttribute?.('aria-haspopup')
+      }
+      this.#managedTrigger = null
+      this.#managedTriggerHasPopup = false
+    }
+
+    if (hasTrigger) {
+      this.setAttribute?.('data-has-trigger', '')
+      if (!isServer && this.internals) {
+        this.internals.role = null
+      }
+      this.removeAttribute?.('aria-hidden')
+
+      if (this.#managedTrigger !== trigger) {
+        const hasAuthorHasPopup = Boolean(trigger.hasAttribute?.('aria-haspopup') || trigger.ariaHasPopup)
+        if (!hasAuthorHasPopup) {
+          trigger.setAttribute?.('aria-haspopup', 'menu')
+        }
+        this.#managedTrigger = trigger
+        this.#managedTriggerHasPopup = !hasAuthorHasPopup
+      }
+      trigger.setAttribute?.('aria-expanded', this.open ? 'true' : 'false')
+    } else {
+      this.removeAttribute?.('data-has-trigger')
+      if (!isServer && this.internals) {
+        this.internals.role = 'menu'
+      }
+      if (this.open) {
+        this.removeAttribute?.('aria-hidden')
+      } else {
+        this.setAttribute?.('aria-hidden', 'true')
+      }
+    }
+
+    if (prevHasTrigger !== hasTrigger) {
+      this.requestUpdate()
+    }
+  }
+  #isTriggerDisabled(trigger) {
+    if (!trigger) return false
+    return Boolean(
+      trigger.disabled || trigger.hasAttribute?.('disabled') || trigger.getAttribute?.('aria-disabled') === 'true',
+    )
+  }
+  #isEventFromTrigger(event) {
+    const trigger = this.triggerElement
+    if (!trigger) return false
+    const path = event?.composedPath?.()
+    if (path && path.length > 0) {
+      return path.includes(trigger)
+    }
+    return event?.target === trigger || Boolean(trigger.contains?.(event?.target))
+  }
+  #restorePendingDefaultFocus() {
+    if (this.#hasPendingDefaultFocusRestore) {
+      this.defaultFocus = this.#pendingDefaultFocusRestore
+      this.#pendingDefaultFocusRestore = undefined
+      this.#hasPendingDefaultFocusRestore = false
+    }
+  }
+  handleTriggerClick(event) {
+    if (event?.defaultPrevented) {
+      return
+    }
+    const trigger = this.triggerElement
+    if (!trigger || this.#isTriggerDisabled(trigger)) {
+      return
+    }
+    this.open = !this.open
+  }
+  handleTriggerKeydown(event) {
+    if (event?.defaultPrevented) {
+      return
+    }
+    const trigger = this.triggerElement
+    if (!trigger || this.#isTriggerDisabled(trigger)) {
+      return
+    }
+    if (event.key === 'Escape' && this.open) {
+      event.preventDefault()
+      this.close()
+      return
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (this.open) {
+        const item = event.key === 'ArrowUp' ? getLastActivatableItem(this.items) : getFirstActivatableItem(this.items)
+        if (item) {
+          this.listController.onDeactivateItems()
+          item.tabIndex = 0
+          item.focus?.()
+        }
+        return
+      }
+      const targetFocus = event.key === 'ArrowUp' ? FocusState.LAST_ITEM : FocusState.FIRST_ITEM
+      if (!this.#hasPendingDefaultFocusRestore) {
+        this.#pendingDefaultFocusRestore = this.defaultFocus
+        this.#hasPendingDefaultFocusRestore = true
+      }
+      this.defaultFocus = targetFocus
+      this.show()
     }
   }
   handleSlotChange(event) {
@@ -1395,6 +1551,9 @@ export class Menu extends LitElement {
     }
   }
   captureKeydown(event) {
+    if (this.#isEventFromTrigger(event)) {
+      return
+    }
     if (event.target === this && !event.defaultPrevented && isClosableKey(event.code)) {
       event.preventDefault()
       this.close()
@@ -1584,6 +1743,9 @@ export class Menu extends LitElement {
     // cached pointerpath. This handles the case where the user clicks on the
     // anchor, and then hits shift+tab
     this.pointerPath = []
+    if (this.#isEventFromTrigger(event)) {
+      return
+    }
     this.listController.handleKeydown(event)
   }
   setUpGlobalEventListeners() {
@@ -1672,7 +1834,7 @@ export class Menu extends LitElement {
   }
 
   get slotItems() {
-    let slots = this.renderRoot?.querySelector('slot')
+    let slots = this.renderRoot?.querySelector('slot:not([name])')
     return slots?.assignedElements({ flatten: true }) ?? []
   }
 
@@ -1680,7 +1842,10 @@ export class Menu extends LitElement {
     return this.renderRoot.querySelector('.menu')
   }
   get slotEl() {
-    return this.renderRoot.querySelector('slot')
+    return this.renderRoot.querySelector('slot:not([name])')
+  }
+  get triggerSlotEl() {
+    return this.renderRoot?.querySelector('slot[name="trigger"]') ?? null
   }
 
   static styles = [
@@ -1703,6 +1868,16 @@ export class Menu extends LitElement {
         max-width: var(--md-menu-container-max-width, 280px);
         color: unset;
         display: contents;
+      }
+      :host([data-has-trigger]) {
+        display: inline-block;
+        position: relative;
+        min-width: auto;
+        max-width: none;
+      }
+      :host([data-has-trigger]) .menu {
+        min-width: 112px;
+        max-width: var(--md-menu-container-max-width, 280px);
       }
       md-focus-ring {
         --md-focus-ring-shape: var(--md-menu-container-shape, var(--md-sys-shape-corner-large, 16px));
@@ -1761,7 +1936,7 @@ export class Menu extends LitElement {
       .animating ::slotted(.md-menu-hidden) {
         opacity: 0;
       }
-      slot {
+      slot:not([name]) {
         display: block;
         height: inherit;
         max-height: inherit;
@@ -1803,8 +1978,8 @@ export class Menu extends LitElement {
         margin: 0;
         border-radius: 0 !important;
       }
-      :host([variant='baseline']) ::slotted([selected]),
-      :host([baseline]) ::slotted([selected]) {
+      :host([variant='baseline']) ::slotted([selected]:not([slot='trigger'])),
+      :host([baseline]) ::slotted([selected]:not([slot='trigger'])) {
         border-radius: 0 !important;
       }
       :host([variant='baseline']) ::slotted(:is(md-divider, [role='separator'])),
@@ -1945,10 +2120,10 @@ export class Menu extends LitElement {
       }
 
       /* Selected state pill in vertical menu */
-      :host(:not([variant='baseline']):not([baseline])) ::slotted([selected]),
-      :host([variant='vertical']) ::slotted([selected]),
-      :host([variant='expressive']) ::slotted([selected]),
-      :host([vertical]) ::slotted([selected]) {
+      :host(:not([variant='baseline']):not([baseline])) ::slotted([selected]:not([slot='trigger'])),
+      :host([variant='vertical']) ::slotted([selected]:not([slot='trigger'])),
+      :host([variant='expressive']) ::slotted([selected]:not([slot='trigger'])),
+      :host([vertical]) ::slotted([selected]:not([slot='trigger'])) {
         border-radius: var(--md-sys-shape-corner-medium, 12px) !important;
       }
 
