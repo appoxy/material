@@ -525,6 +525,52 @@ describe('form error recovery and Enter submission (unit)', () => {
     candidates = [mdIconSubmit]
     await field.handleKeydown(makeKeyEvent())
     assert.deepEqual(clicks, [nativeSubmit, mdSubmit, mdIconSubmit])
+
+    // 7. Shadowed form.id (e.g. <input name="id">) uses getAttribute('id') instead of form.id
+    let rootQueryCount = 0
+    let shadowedFormAttrId = null
+    const externalSubmit = {
+      localName: 'button',
+      type: 'submit',
+      disabled: false,
+      getAttribute(name) {
+        return name === 'form' ? 'profile-form' : null
+      },
+      click() {
+        clicks.push(externalSubmit)
+      },
+    }
+    const shadowedForm = {
+      id: { localName: 'input', name: 'id' }, // simulates HTMLFormElement named-property shadowing
+      isConnected: true,
+      getAttribute(name) {
+        return name === 'id' ? shadowedFormAttrId : null
+      },
+      getRootNode() {
+        return {
+          querySelectorAll() {
+            rootQueryCount++
+            return [externalSubmit]
+          },
+        }
+      },
+      querySelectorAll() {
+        return [{ localName: 'md-text-field', type: 'text', form: shadowedForm }]
+      },
+      requestSubmit(submitter) {
+        calls.push({ arg: submitter })
+      },
+    }
+    const shadowedField = new TextField()
+    attachMockInternals(shadowedField, { valid: true, form: shadowedForm })
+    await shadowedField.handleKeydown(makeKeyEvent())
+    assert.equal(rootQueryCount, 0, 'form without id attribute must not scan root when form.id is shadowed')
+    assert.equal(calls.length, 2)
+
+    shadowedFormAttrId = 'profile-form'
+    await shadowedField.handleKeydown(makeKeyEvent())
+    assert.equal(rootQueryCount, 1, 'form with id attribute should scan root and match form="id" via getAttribute')
+    assert.deepEqual(clicks, [nativeSubmit, mdSubmit, mdIconSubmit, externalSubmit])
   })
 
   it('skips Enter submission for IME composition, modifiers, canceled events, excluded types, and disabled submitters', async () => {

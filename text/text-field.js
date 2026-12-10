@@ -206,13 +206,20 @@ function isImplicitSubmissionBlocker(element) {
   const type = (element.type || element.getAttribute?.('type') || 'text').toLowerCase()
   return IMPLICIT_SUBMISSION_BLOCKING_TYPES.has(type)
 }
+function getFormId(form) {
+  if (typeof form.getAttribute === 'function') {
+    return form.getAttribute('id') ?? ''
+  }
+  return typeof form.id === 'string' ? form.id : ''
+}
 function isOwnedByForm(element, form) {
   if ('form' in element && element.form !== undefined) {
     return element.form === form
   }
   const formAttr = element.getAttribute?.('form')
   if (formAttr !== null && formAttr !== undefined) {
-    return Boolean(form.id && formAttr === form.id)
+    const formId = getFormId(form)
+    return Boolean(formId && formAttr === formId)
   }
   return typeof form.contains === 'function' ? form.contains(element) && element.closest?.('form') === form : true
 }
@@ -220,7 +227,8 @@ function isSubmitterDisabled(submitter) {
   return Boolean(submitter.disabled || submitter.hasAttribute?.('disabled') || submitter.matches?.(':disabled'))
 }
 function getFormQueryCandidates(form, selector) {
-  const root = form.id ? form.getRootNode?.() : null
+  const formId = getFormId(form)
+  const root = formId ? form.getRootNode?.() : null
   const queryRoot = typeof root?.querySelectorAll === 'function' ? root : form
   return typeof queryRoot.querySelectorAll === 'function'
     ? queryRoot.querySelectorAll(selector)
