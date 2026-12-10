@@ -571,6 +571,26 @@ describe('form error recovery and Enter submission (unit)', () => {
     await shadowedField.handleKeydown(makeKeyEvent())
     assert.equal(rootQueryCount, 1, 'form with id attribute should scan root and match form="id" via getAttribute')
     assert.deepEqual(clicks, [nativeSubmit, mdSubmit, mdIconSubmit, externalSubmit])
+
+    // 8. Cleared non-reflected JS properties (href='' / type='') override stale HTML attributes on md-button
+    const clearedPropsBtn = {
+      localName: 'md-button',
+      href: '',
+      type: '',
+      disabled: false,
+      form: mockForm,
+      getAttribute(name) {
+        if (name === 'href') return '/stale-link'
+        if (name === 'type') return 'button'
+        return null
+      },
+      click() {
+        clicks.push(clearedPropsBtn)
+      },
+    }
+    candidates = [clearedPropsBtn]
+    await field.handleKeydown(makeKeyEvent())
+    assert.deepEqual(clicks, [nativeSubmit, mdSubmit, mdIconSubmit, externalSubmit, clearedPropsBtn])
   })
 
   it('skips Enter submission for IME composition, modifiers, canceled events, excluded types, and disabled submitters', async () => {

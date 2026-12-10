@@ -182,18 +182,18 @@ const IMPLICIT_SUBMISSION_BLOCKING_TYPES = new Set([
 function isFormSubmitter(element) {
   const tag = element.localName ?? element.tagName?.toLowerCase?.() ?? ''
   if (tag === 'button') {
-    const type = (element.type || element.getAttribute?.('type') || 'submit').toLowerCase()
+    const type = ((element.type ?? element.getAttribute?.('type')) || 'submit').toLowerCase()
     return type !== 'button' && type !== 'reset'
   }
   if (tag === 'input') {
-    const type = (element.type || element.getAttribute?.('type') || 'text').toLowerCase()
+    const type = ((element.type ?? element.getAttribute?.('type')) || 'text').toLowerCase()
     return type === 'submit' || type === 'image'
   }
   if (tag === 'md-button' || tag === 'md-icon-button') {
-    if (element.href || element.getAttribute?.('href')) {
+    if (element.href ?? element.getAttribute?.('href')) {
       return false
     }
-    const type = (element.type || element.getAttribute?.('type') || 'submit').toLowerCase()
+    const type = ((element.type ?? element.getAttribute?.('type')) || 'submit').toLowerCase()
     return type !== 'button' && type !== 'reset'
   }
   return false
@@ -203,7 +203,7 @@ function isImplicitSubmissionBlocker(element) {
   if (tag !== 'input' && tag !== 'md-text-field') {
     return false
   }
-  const type = (element.type || element.getAttribute?.('type') || 'text').toLowerCase()
+  const type = ((element.type ?? element.getAttribute?.('type')) || 'text').toLowerCase()
   return IMPLICIT_SUBMISSION_BLOCKING_TYPES.has(type)
 }
 function getFormId(form) {
