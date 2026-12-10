@@ -13,7 +13,7 @@ import {
   getValidityAnchor,
   mixinConstraintValidation,
 } from '../labs/behaviors/constraint-validation.js'
-import { internals, mixinElementInternals } from '../labs/behaviors/element-internals.js'
+import { mixinElementInternals } from '../labs/behaviors/element-internals.js'
 import { getFormValue, mixinFormAssociated } from '../labs/behaviors/form-associated.js'
 import { mixinOnReportValidity, onReportValidity, resetReportedValidity } from '../labs/behaviors/on-report-validity.js'
 import { Validator } from '../labs/behaviors/validators/validator.js'
@@ -165,24 +165,52 @@ export class TextFieldValidator extends Validator {
 function isInputState(state) {
     return state.type !== 'textarea';
 }
+const IMPLICIT_SUBMISSION_BLOCKING_TYPES = new Set([
+  'text',
+  'search',
+  'url',
+  'tel',
+  'email',
+  'password',
+  'date',
+  'month',
+  'week',
+  'time',
+  'datetime-local',
+  'number',
+])
 function isFormSubmitter(element) {
   const tag = element.localName ?? element.tagName?.toLowerCase?.() ?? ''
   if (tag === 'button') {
-    const type = (element.type ?? element.getAttribute?.('type') ?? 'submit').toLowerCase()
-    return type !== 'button' && type !== 'reset' && type !== 'menu'
+    const type = ((element.type ?? element.getAttribute?.('type')) || 'submit').toLowerCase()
+    return type !== 'button' && type !== 'reset'
   }
   if (tag === 'input') {
-    const type = (element.type ?? element.getAttribute?.('type') ?? 'text').toLowerCase()
+    const type = ((element.type ?? element.getAttribute?.('type')) || 'text').toLowerCase()
     return type === 'submit' || type === 'image'
   }
   if (tag === 'md-button' || tag === 'md-icon-button') {
-    if (element.href || element.getAttribute?.('href')) {
+    if (element.href ?? element.getAttribute?.('href')) {
       return false
     }
-    const type = (element.type ?? element.getAttribute?.('type') ?? 'submit').toLowerCase()
+    const type = ((element.type ?? element.getAttribute?.('type')) || 'submit').toLowerCase()
     return type !== 'button' && type !== 'reset'
   }
   return false
+}
+function isImplicitSubmissionBlocker(element) {
+  const tag = element.localName ?? element.tagName?.toLowerCase?.() ?? ''
+  if (tag !== 'input' && tag !== 'md-text-field') {
+    return false
+  }
+  const type = ((element.type ?? element.getAttribute?.('type')) || 'text').toLowerCase()
+  return IMPLICIT_SUBMISSION_BLOCKING_TYPES.has(type)
+}
+function getFormId(form) {
+  if (typeof form.getAttribute === 'function') {
+    return form.getAttribute('id') ?? ''
+  }
+  return typeof form.id === 'string' ? form.id : ''
 }
 function isOwnedByForm(element, form) {
   if ('form' in element && element.form !== undefined) {
@@ -190,54 +218,52 @@ function isOwnedByForm(element, form) {
   }
   const formAttr = element.getAttribute?.('form')
   if (formAttr !== null && formAttr !== undefined) {
-    return Boolean(form.id && formAttr === form.id)
+    const formId = getFormId(form)
+    return Boolean(formId && formAttr === formId)
   }
   return typeof form.contains === 'function' ? form.contains(element) && element.closest?.('form') === form : true
 }
 function isSubmitterDisabled(submitter) {
   return Boolean(submitter.disabled || submitter.hasAttribute?.('disabled') || submitter.matches?.(':disabled'))
 }
-function getDefaultFormSubmitter(form) {
-  const root = form.id ? form.getRootNode?.() : null
+function getFormQueryCandidates(form, selector) {
+  const formId = getFormId(form)
+  const root = formId ? form.getRootNode?.() : null
   const queryRoot = typeof root?.querySelectorAll === 'function' ? root : form
-  const candidates =
-    typeof queryRoot.querySelectorAll === 'function'
-      ? queryRoot.querySelectorAll('button, input, md-button, md-icon-button')
-      : (form.elements ?? [])
-  for (const candidate of candidates) {
+  return typeof queryRoot.querySelectorAll === 'function'
+    ? queryRoot.querySelectorAll(selector)
+    : (form.elements ?? [])
+}
+function getDefaultFormSubmitter(form) {
+  for (const candidate of getFormQueryCandidates(form, 'button, input, md-button, md-icon-button')) {
     if (isOwnedByForm(candidate, form) && isFormSubmitter(candidate)) {
       return candidate
     }
   }
   return null
 }
-function submitFormWithSubmitter(form, submitter) {
+function hasMultipleImplicitSubmissionBlockers(form) {
+  let count = 0
+  for (const candidate of getFormQueryCandidates(form, 'input, md-text-field')) {
+    if (isOwnedByForm(candidate, form) && isImplicitSubmissionBlocker(candidate)) {
+      count++
+      if (count > 1) {
+        return true
+      }
+    }
+  }
+  return false
+}
+function submitFormImplicitly(form, submitter) {
   if (!submitter) {
+    if (hasMultipleImplicitSubmissionBlockers(form)) {
+      return
+    }
     form.requestSubmit()
     return
   }
-  const tag = submitter.localName ?? submitter.tagName?.toLowerCase?.() ?? ''
-  if (tag === 'md-button' || tag === 'md-icon-button') {
-    const elementInternals = submitter[internals]
-    const submitListener = (submitEvent) => {
-      Object.defineProperty(submitEvent, 'submitter', {
-        configurable: true,
-        enumerable: true,
-        get: () => submitter,
-      })
-    }
-    form.addEventListener?.('submit', submitListener, { capture: true, once: true })
-    if (submitter.name && elementInternals) {
-      elementInternals.setFormValue(submitter.value)
-    }
-    try {
-      form.requestSubmit()
-    } finally {
-      if (submitter.name && elementInternals) {
-        elementInternals.setFormValue(null)
-      }
-      form.removeEventListener?.('submit', submitListener, { capture: true })
-    }
+  if (typeof submitter.click === 'function') {
+    submitter.click()
     return
   }
   form.requestSubmit(submitter)
@@ -979,6 +1005,7 @@ export class TextField extends textFieldBaseClass {
     }
   }
   async handleKeydown(event) {
+    const type = (this.type || 'text').toLowerCase()
     if (
       event.key !== 'Enter' ||
       event.defaultPrevented ||
@@ -989,26 +1016,29 @@ export class TextField extends textFieldBaseClass {
       event.altKey ||
       event.shiftKey ||
       this.disabled ||
-      this.type === 'textarea' ||
-      this.type === 'color'
+      !IMPLICIT_SUBMISSION_BLOCKING_TYPES.has(type)
     ) {
       return
     }
     // Wait a full task so bubble-phase keydown listeners on <md-text-field>
     // or <form> can call event.preventDefault() before implicit submission.
     await new Promise((resolve) => setTimeout(resolve))
-    if (event.defaultPrevented || this.disabled || this.type === 'textarea' || this.type === 'color') {
+    if (
+      event.defaultPrevented ||
+      this.disabled ||
+      !IMPLICIT_SUBMISSION_BLOCKING_TYPES.has((this.type || 'text').toLowerCase())
+    ) {
       return
     }
     const form = this.form
-    if (!form) {
+    if (!form || form.isConnected === false) {
       return
     }
     const submitter = getDefaultFormSubmitter(form)
     if (submitter && isSubmitterDisabled(submitter)) {
       return
     }
-    submitFormWithSubmitter(form, submitter)
+    submitFormImplicitly(form, submitter)
   }
   redispatchEvent(event) {
     redispatchEvent(this, event)

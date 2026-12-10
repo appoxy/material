@@ -393,7 +393,7 @@ describe('form error recovery and Enter submission (unit)', () => {
     assert.equal(selectReportCallsAfterReset, 0, 'Select.reset() should clear reported-invalid tracking')
   })
 
-  it('binds @keydown on <input> only and submits form on unmodified Enter with native and md-button submitters', async () => {
+  it('binds @keydown on <input> only and follows HTML implicit submission rules for submitters and blocking fields', async () => {
     const textFieldSrc = fs.readFileSync(path.join(rootDir, 'text/text-field.js'), 'utf8')
     const textareaBlock = textFieldSrc.match(/<textarea[\s\S]*?<\/textarea>/)?.[0] ?? ''
     const inputBlock = textFieldSrc.match(/<input[\s\S]*?\/>/)?.[0] ?? ''
@@ -403,49 +403,96 @@ describe('form error recovery and Enter submission (unit)', () => {
     assert.ok(inputBlock.includes('@keydown=${this.handleKeydown}'), '<input> must bind @keydown=${this.handleKeydown}')
 
     const calls = []
+    const clicks = []
     let candidates = []
-    const submitListeners = new Set()
     const mockForm = {
       id: '',
+      isConnected: true,
       querySelectorAll() {
         return candidates
       },
-      addEventListener(type, fn) {
-        if (type === 'submit') submitListeners.add(fn)
-      },
-      removeEventListener(type, fn) {
-        if (type === 'submit') submitListeners.delete(fn)
-      },
       requestSubmit(submitter) {
-        const submitEvent = { type: 'submit', submitter: submitter ?? null }
-        for (const fn of [...submitListeners]) {
-          fn(submitEvent)
-          submitListeners.delete(fn)
-        }
-        calls.push({ arg: submitter, eventSubmitter: submitEvent.submitter })
+        calls.push({ arg: submitter })
       },
     }
 
     const field = new TextField()
     attachMockInternals(field, { valid: true, form: mockForm })
 
-    // 1. Form with no submitter -> form.requestSubmit()
+    // 1. Form with no submitter and 1 blocking field (+ non-blocking fields) -> form.requestSubmit()
+    candidates = [
+      { localName: 'md-text-field', type: 'text', form: mockForm },
+      { localName: 'md-text-field', type: 'textarea', form: mockForm },
+      { localName: 'md-text-field', type: 'color', form: mockForm },
+      { localName: 'input', type: 'hidden', form: mockForm },
+      { localName: 'input', type: 'checkbox', form: mockForm },
+    ]
     await field.handleKeydown(makeKeyEvent())
     assert.equal(calls.length, 1)
     assert.equal(calls[0].arg, undefined)
-    assert.equal(calls[0].eventSubmitter, null)
 
-    // 2. Native <button type="button"> ignored; native <button type="submit"> passed to requestSubmit(submitter)
-    const cancelBtn = { localName: 'button', type: 'button', disabled: false, form: mockForm }
-    const nativeSubmit = { localName: 'button', type: 'submit', disabled: false, form: mockForm }
-    candidates = [cancelBtn, nativeSubmit]
+    // 2. Form with no submitter and >1 blocking fields -> must NOT implicitly submit
+    candidates = [
+      { localName: 'md-text-field', type: 'text', form: mockForm },
+      { localName: 'md-text-field', type: 'email', form: mockForm },
+    ]
     await field.handleKeydown(makeKeyEvent())
-    assert.equal(calls.length, 2)
-    assert.equal(calls[1].arg, nativeSubmit)
-    assert.equal(calls[1].eventSubmitter, nativeSubmit)
+    assert.equal(calls.length, 1)
 
-    // 3. Enabled <md-button> patches submitEvent.submitter and syncs name/value form data
-    const mdBtnFormValues = []
+    candidates = [
+      { localName: 'md-text-field', type: 'text', form: mockForm },
+      { localName: 'input', type: 'password', form: mockForm },
+    ]
+    await field.handleKeydown(makeKeyEvent())
+    assert.equal(calls.length, 1)
+
+    // 3. Disconnected form -> must NOT submit
+    mockForm.isConnected = false
+    candidates = [{ localName: 'md-text-field', type: 'text', form: mockForm }]
+    await field.handleKeydown(makeKeyEvent())
+    assert.equal(calls.length, 1)
+    mockForm.isConnected = true
+
+    // 4. Native <button type="button"> ignored; native <button type="submit"> receives click()
+    const cancelBtn = {
+      localName: 'button',
+      type: 'button',
+      disabled: false,
+      form: mockForm,
+      click() {
+        clicks.push(cancelBtn)
+      },
+    }
+    const nativeSubmit = {
+      localName: 'button',
+      type: 'submit',
+      disabled: false,
+      form: mockForm,
+      click() {
+        clicks.push(nativeSubmit)
+      },
+    }
+    candidates = [
+      { localName: 'md-text-field', type: 'text', form: mockForm },
+      { localName: 'md-text-field', type: 'password', form: mockForm },
+      cancelBtn,
+      nativeSubmit,
+    ]
+    await field.handleKeydown(makeKeyEvent())
+    assert.deepEqual(clicks, [nativeSubmit])
+    assert.equal(calls.length, 1)
+
+    // 5. Enabled <md-button> (skipping link md-button) receives click()
+    const linkMdBtn = {
+      localName: 'md-button',
+      type: 'submit',
+      disabled: false,
+      href: '/docs',
+      form: mockForm,
+      click() {
+        clicks.push(linkMdBtn)
+      },
+    }
     const mdSubmit = {
       localName: 'md-button',
       type: 'submit',
@@ -454,21 +501,15 @@ describe('form error recovery and Enter submission (unit)', () => {
       name: 'action',
       value: 'confirm',
       form: mockForm,
-      [internals]: {
-        setFormValue(val) {
-          mdBtnFormValues.push(val)
-        },
+      click() {
+        clicks.push(mdSubmit)
       },
     }
-    const linkMdBtn = { localName: 'md-button', type: 'submit', disabled: false, href: '/docs', form: mockForm }
     candidates = [linkMdBtn, mdSubmit]
     await field.handleKeydown(makeKeyEvent())
-    assert.equal(calls.length, 3)
-    assert.equal(calls[2].arg, undefined)
-    assert.equal(calls[2].eventSubmitter, mdSubmit)
-    assert.deepEqual(mdBtnFormValues, ['confirm', null])
+    assert.deepEqual(clicks, [nativeSubmit, mdSubmit])
 
-    // 4. Enabled <md-icon-button> patches submitEvent.submitter
+    // 6. Enabled <md-icon-button> receives click()
     const mdIconSubmit = {
       localName: 'md-icon-button',
       type: 'submit',
@@ -477,11 +518,79 @@ describe('form error recovery and Enter submission (unit)', () => {
       name: '',
       value: '',
       form: mockForm,
+      click() {
+        clicks.push(mdIconSubmit)
+      },
     }
     candidates = [mdIconSubmit]
     await field.handleKeydown(makeKeyEvent())
-    assert.equal(calls.length, 4)
-    assert.equal(calls[3].eventSubmitter, mdIconSubmit)
+    assert.deepEqual(clicks, [nativeSubmit, mdSubmit, mdIconSubmit])
+
+    // 7. Shadowed form.id (e.g. <input name="id">) uses getAttribute('id') instead of form.id
+    let rootQueryCount = 0
+    let shadowedFormAttrId = null
+    const externalSubmit = {
+      localName: 'button',
+      type: 'submit',
+      disabled: false,
+      getAttribute(name) {
+        return name === 'form' ? 'profile-form' : null
+      },
+      click() {
+        clicks.push(externalSubmit)
+      },
+    }
+    const shadowedForm = {
+      id: { localName: 'input', name: 'id' }, // simulates HTMLFormElement named-property shadowing
+      isConnected: true,
+      getAttribute(name) {
+        return name === 'id' ? shadowedFormAttrId : null
+      },
+      getRootNode() {
+        return {
+          querySelectorAll() {
+            rootQueryCount++
+            return [externalSubmit]
+          },
+        }
+      },
+      querySelectorAll() {
+        return [{ localName: 'md-text-field', type: 'text', form: shadowedForm }]
+      },
+      requestSubmit(submitter) {
+        calls.push({ arg: submitter })
+      },
+    }
+    const shadowedField = new TextField()
+    attachMockInternals(shadowedField, { valid: true, form: shadowedForm })
+    await shadowedField.handleKeydown(makeKeyEvent())
+    assert.equal(rootQueryCount, 0, 'form without id attribute must not scan root when form.id is shadowed')
+    assert.equal(calls.length, 2)
+
+    shadowedFormAttrId = 'profile-form'
+    await shadowedField.handleKeydown(makeKeyEvent())
+    assert.equal(rootQueryCount, 1, 'form with id attribute should scan root and match form="id" via getAttribute')
+    assert.deepEqual(clicks, [nativeSubmit, mdSubmit, mdIconSubmit, externalSubmit])
+
+    // 8. Cleared non-reflected JS properties (href='' / type='') override stale HTML attributes on md-button
+    const clearedPropsBtn = {
+      localName: 'md-button',
+      href: '',
+      type: '',
+      disabled: false,
+      form: mockForm,
+      getAttribute(name) {
+        if (name === 'href') return '/stale-link'
+        if (name === 'type') return 'button'
+        return null
+      },
+      click() {
+        clicks.push(clearedPropsBtn)
+      },
+    }
+    candidates = [clearedPropsBtn]
+    await field.handleKeydown(makeKeyEvent())
+    assert.deepEqual(clicks, [nativeSubmit, mdSubmit, mdIconSubmit, externalSubmit, clearedPropsBtn])
   })
 
   it('skips Enter submission for IME composition, modifiers, canceled events, excluded types, and disabled submitters', async () => {
@@ -913,6 +1022,23 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
 
             submitBtn.disabled = false
             await submitBtn.updateComplete
+
+            // Canceling click on the default md-button submitter suppresses implicit submission
+            window.__submitBtnClicks = 0
+            const onBtnClick = () => {
+              window.__submitBtnClicks++
+            }
+            submitBtn.addEventListener('click', onBtnClick)
+            const cancelBtnClick = (e) => e.preventDefault()
+            submitBtn.addEventListener('click', cancelBtnClick)
+            input.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
+            )
+            await new Promise((r) => setTimeout(r, 40))
+            const clicksWhenCanceled = window.__submitBtnClicks
+            const submitsWhenClickCanceled = window.__submissions.length
+            submitBtn.removeEventListener('click', cancelBtnClick)
+
             username.focus()
 
             return {
@@ -922,11 +1048,13 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
               reReportedSelectError,
               clearedHeadlineSelectError,
               submitsAfterGuards,
+              clicksWhenCanceled,
+              submitsWhenClickCanceled,
             }
           })()
         `)
 
-        // 7. Press real Enter key with enabled md-button submitter -> submits form
+        // 7. Press real Enter key with enabled md-button submitter -> clicks default button and submits form
         await sendCdp('Input.dispatchKeyEvent', {
           type: 'keyDown',
           key: 'Enter',
@@ -942,10 +1070,96 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
           nativeVirtualKeyCode: 13,
         })
 
-        const submissions = await evaluate(`
+        const specFollowup = await evaluate(`
           (async () => {
-            await new Promise((r) => setTimeout(r, 20))
-            return window.__submissions
+            await new Promise((r) => setTimeout(r, 40))
+            const submissions = window.__submissions
+            const submitBtnClicks = window.__submitBtnClicks
+
+            // 8. Native <button type="submit"> receives click and honors click preventDefault()
+            const nativeForm = document.createElement('form')
+            const nativeField = document.createElement('md-text-field')
+            nativeField.name = 'q'
+            nativeField.value = 'hello'
+            const nativeBtn = document.createElement('button')
+            nativeBtn.id = 'native-submit'
+            nativeBtn.type = 'submit'
+            nativeBtn.textContent = 'Go'
+            nativeForm.append(nativeField, nativeBtn)
+            document.body.append(nativeForm)
+            await nativeField.updateComplete
+
+            let nativeBtnClicks = 0
+            let nativeSubmits = 0
+            let nativeSubmitterId = null
+            nativeBtn.addEventListener('click', () => {
+              nativeBtnClicks++
+            })
+            nativeForm.addEventListener('submit', (e) => {
+              e.preventDefault()
+              nativeSubmits++
+              nativeSubmitterId = e.submitter?.id ?? null
+            })
+            const cancelNativeClick = (e) => e.preventDefault()
+            nativeBtn.addEventListener('click', cancelNativeClick)
+            nativeField.shadowRoot.querySelector('input').dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
+            )
+            await new Promise((r) => setTimeout(r, 30))
+            const nativeSubmitsAfterCanceledClick = nativeSubmits
+            nativeBtn.removeEventListener('click', cancelNativeClick)
+            nativeField.shadowRoot.querySelector('input').dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
+            )
+            await new Promise((r) => setTimeout(r, 30))
+
+            // 9. No-submitter form: 1 blocking field (+ non-blocking fields) submits; 2 blocking fields does NOT submit
+            const noBtnForm = document.createElement('form')
+            const soloField = document.createElement('md-text-field')
+            soloField.name = 'search'
+            soloField.value = 'cats'
+            const hiddenInput = document.createElement('input')
+            hiddenInput.type = 'hidden'
+            hiddenInput.name = 'token'
+            hiddenInput.value = 'xyz'
+            const notesField = document.createElement('md-text-field')
+            notesField.type = 'textarea'
+            notesField.name = 'notes'
+            noBtnForm.append(soloField, hiddenInput, notesField)
+            document.body.append(noBtnForm)
+            await Promise.all([soloField.updateComplete, notesField.updateComplete])
+
+            let noBtnSubmits = 0
+            noBtnForm.addEventListener('submit', (e) => {
+              e.preventDefault()
+              noBtnSubmits++
+            })
+            soloField.shadowRoot.querySelector('input').dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
+            )
+            await new Promise((r) => setTimeout(r, 30))
+            const singleFieldNoBtnSubmits = noBtnSubmits
+
+            const secondField = document.createElement('md-text-field')
+            secondField.name = 'extra'
+            noBtnForm.append(secondField)
+            await secondField.updateComplete
+            soloField.shadowRoot.querySelector('input').dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
+            )
+            await new Promise((r) => setTimeout(r, 30))
+            const multiFieldNoBtnSubmits = noBtnSubmits
+
+            return {
+              submissions,
+              submitBtnClicks,
+              nativeBtnClicks,
+              nativeSubmitsAfterCanceledClick,
+              nativeSubmits,
+              nativeSubmitterId,
+              singleFieldNoBtnSubmits,
+              multiFieldNoBtnSubmits,
+            }
           })()
         `)
 
@@ -962,7 +1176,7 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
           clearedTextFieldMsg: afterValidInput.textFieldMsg,
           siblingStillInvalid: afterValidInput.siblingStillInvalid,
           ...selectAndGuards,
-          submissions,
+          ...specFollowup,
         }
       })
 
@@ -988,6 +1202,9 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
       assert.equal(results.clearedHeadlineSelectError, false)
 
       assert.equal(results.submitsAfterGuards, 0)
+      assert.equal(results.clicksWhenCanceled, 1)
+      assert.equal(results.submitsWhenClickCanceled, 0)
+      assert.equal(results.submitBtnClicks, 2)
       assert.equal(results.submissions.length, 1)
       assert.equal(results.submissions[0].submitterId, 'submit-btn')
       assert.deepEqual(results.submissions[0].entries, {
@@ -995,6 +1212,13 @@ describe('form error recovery and Enter submission (Chromium)', { skip: !hasChro
         plan: 'pro',
         intent: 'save',
       })
+
+      assert.equal(results.nativeBtnClicks, 2)
+      assert.equal(results.nativeSubmitsAfterCanceledClick, 0)
+      assert.equal(results.nativeSubmits, 1)
+      assert.equal(results.nativeSubmitterId, 'native-submit')
+      assert.equal(results.singleFieldNoBtnSubmits, 1)
+      assert.equal(results.multiFieldNoBtnSubmits, 1)
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }
