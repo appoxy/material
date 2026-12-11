@@ -45,6 +45,16 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
     )
   })
 
+  it('points desktop and mobile top-nav Documentation links in index.html to ./docs/', () => {
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
+    assert.match(indexHtml, /<ul class="nav-links">[\s\S]*?<li><a href="\.\/docs\/">Documentation<\/a><\/li>/)
+    assert.match(
+      indexHtml,
+      /<nav id="mobileNavDrawer"[\s\S]*?<a href="\.\/docs\/" onclick="closeMobileMenu\(\)">Documentation<\/a>/,
+    )
+    assert.doesNotMatch(indexHtml, /href=["']#docs["']/)
+  })
+
   it('points all 39 homepage documentation links in index.html to docs/ routes and removes raw README.md hrefs', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
 
