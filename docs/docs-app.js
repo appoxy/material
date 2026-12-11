@@ -2807,10 +2807,16 @@ export class DocsApp extends LitElement {
   }
 
   async _finalizeRouteRender(token, markedDownReady, elementsReady) {
+    const hadHljs = Boolean(markedDownMod?.hljs)
     await this.updateComplete
     if (token !== this._routeToken) return
-    await markedDownReady
+    const markedDown = await markedDownReady
     if (token !== this._routeToken) return
+    if (!hadHljs && this.route.type === 'component' && (markedDown?.hljs || markedDownMod?.hljs)) {
+      this.requestUpdate()
+      await this.updateComplete
+      if (token !== this._routeToken) return
+    }
     const mdEl = this.renderRoot?.querySelector?.('marked-down')
     if (mdEl) {
       if (typeof customElements !== 'undefined' && typeof customElements.upgrade === 'function') {
@@ -2843,22 +2849,13 @@ export class DocsApp extends LitElement {
 
     const markedDownReady = this._ensureMarkedDownLoaded()
     const cached = this._routeCache.get(currentRoute.mdPath)
-    if (cached) {
-      this.error = ''
-      const elementsReady = this._ensureRouteElements(currentRoute, cached)
-      this.docData = cached
-      this.loading = false
-      const outline = this._getOutlineItems(currentRoute, cached)
-      this.activeHeadingId = outline[0]?.id || ''
-      await this._finalizeRouteRender(token, markedDownReady, elementsReady)
-      return
+    if (!cached) {
+      this.loading = true
     }
-
-    this.loading = true
     this.error = ''
 
     try {
-      const parsed = await this._fetchAndParseRoute(currentRoute)
+      const parsed = cached || (await this._fetchAndParseRoute(currentRoute))
       if (token !== this._routeToken) return
 
       const elementsReady = this._ensureRouteElements(currentRoute, parsed)

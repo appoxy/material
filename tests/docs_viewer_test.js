@@ -406,19 +406,24 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
       return { fetchedUrls, preload: win.__DOCS_PRELOAD__ }
     }
 
-    // Valid component route
-    const validButtons = runPreloadForSearch('?component=buttons')
-    assert.deepEqual(validButtons.fetchedUrls, [
-      'http://127.0.0.1:8080/llms.txt',
-      'http://127.0.0.1:8080/buttons/README.md',
-    ])
-    assert.equal(validButtons.preload.mdPath, 'buttons/README.md')
-    assert.ok(validButtons.preload.mdPromise)
+    // Every canonical component route in COMPONENTS must stay in sync with ALLOWED_COMPONENTS
+    for (const comp of COMPONENTS) {
+      const validComp = runPreloadForSearch(`?component=${comp.slug}`)
+      assert.deepEqual(validComp.fetchedUrls, [
+        'http://127.0.0.1:8080/llms.txt',
+        `http://127.0.0.1:8080/${comp.slug}/README.md`,
+      ])
+      assert.equal(validComp.preload.mdPath, `${comp.slug}/README.md`)
+      assert.ok(validComp.preload.mdPromise)
+    }
 
-    // Default root route
-    const rootRoute = runPreloadForSearch('')
-    assert.deepEqual(rootRoute.fetchedUrls, ['http://127.0.0.1:8080/llms.txt', 'http://127.0.0.1:8080/README.md'])
-    assert.equal(rootRoute.preload.mdPath, 'README.md')
+    // Default root route and explicit getting-started guide route
+    for (const guideSearch of ['', '?guide=getting-started']) {
+      const guideRoute = runPreloadForSearch(guideSearch)
+      assert.deepEqual(guideRoute.fetchedUrls, ['http://127.0.0.1:8080/llms.txt', 'http://127.0.0.1:8080/README.md'])
+      assert.equal(guideRoute.preload.mdPath, 'README.md')
+      assert.ok(guideRoute.preload.mdPromise)
+    }
 
     // Untrusted / invalid routes must NEVER trigger a Markdown preload fetch
     for (const badSearch of ['?component=../../package.json', '?guide=unknown', '?component=evil']) {
@@ -464,8 +469,11 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
       }
 
       const app = new DocsApp()
+      let requestUpdateCalls = 0
       app.performUpdate = () => {}
-      app.requestUpdate = () => {}
+      app.requestUpdate = () => {
+        requestUpdateCalls++
+      }
       Object.defineProperty(app, 'updateComplete', { value: Promise.resolve(true), configurable: true })
       app._ensureMarkedDownLoaded = () => deferredMarkedDown
       app._ensureCustomElementsLoaded = async (tags) => {
@@ -488,9 +496,15 @@ describe('Native ESM docs viewer & homepage documentation links', () => {
         'Expected preview element imports to start before marked-down resolves',
       )
 
-      // Now finish marked-down and verify _loadCurrentRoute() completes cleanly
-      resolveMarkedDown({})
+      // Now finish marked-down with hljs and verify _finalizeRouteRender() requests a re-render to highlight the install bar
+      const requestUpdateCallsBeforeHljs = requestUpdateCalls
+      resolveMarkedDown({ hljs: { highlight: (code) => ({ value: code }) } })
       await loadPromise
+      assert.equal(
+        requestUpdateCalls,
+        requestUpdateCallsBeforeHljs + 1,
+        'Expected requestUpdate() to re-render component install bar once hljs resolves',
+      )
     } finally {
       globalThis.window = prevWindow
       globalThis.fetch = prevFetch
