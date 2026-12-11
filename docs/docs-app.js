@@ -2649,6 +2649,8 @@ export class DocsApp extends LitElement {
     this._lastSearch = typeof window !== 'undefined' ? window.location.search : ''
     this._routeToken = 0
     this._scrollSpyRaf = 0
+    this._routeCache = new Map()
+    this._inFlightRoutes = new Map()
 
     this._onPopState = this._handlePopState.bind(this)
     this._onDocClick = this._handleDocumentClick.bind(this)
@@ -2679,9 +2681,17 @@ export class DocsApp extends LitElement {
 
     this._applyTheme(this.theme, false)
     // Lazy-load `<md-search>` for the sidebar and `<marked-down>` for Markdown rendering
-    ensureCustomElementsLoaded(['md-search'])
-    ensureMarkedDownLoaded()
+    this._ensureCustomElementsLoaded(['md-search'])
+    this._ensureMarkedDownLoaded()
     this._initData()
+  }
+
+  _ensureMarkedDownLoaded() {
+    return ensureMarkedDownLoaded()
+  }
+
+  _ensureCustomElementsLoaded(tags = []) {
+    return ensureCustomElementsLoaded(tags)
   }
 
   disconnectedCallback() {
@@ -2701,9 +2711,22 @@ export class DocsApp extends LitElement {
   async _fetchLlmsTxt() {
     try {
       const llmsUrl = new URL('../llms.txt', import.meta.url).href
-      const resp = await fetch(llmsUrl)
-      if (resp.ok) {
-        const txt = await resp.text()
+      let txt = null
+      const preload = typeof window !== 'undefined' ? window.__DOCS_PRELOAD__ : null
+      if (preload?.llmsPromise && preload.llmsUrl === llmsUrl) {
+        const promise = preload.llmsPromise
+        preload.llmsPromise = null
+        const result = await promise
+        if (result?.ok) {
+          txt = result.text
+        }
+      } else {
+        const resp = await fetch(llmsUrl)
+        if (resp.ok) {
+          txt = await resp.text()
+        }
+      }
+      if (txt !== null) {
         this.llmsMap = parseLlmsTxt(txt)
         if (this.route.type === 'component') {
           const impList = getComponentImports(this.route.slug, this.llmsMap.get(this.route.slug), this.docData)
@@ -2711,7 +2734,7 @@ export class DocsApp extends LitElement {
             const tags = Object.entries(TAG_TO_MODULE)
               .filter(([, mod]) => impList.some((stmt) => stmt.includes(mod)))
               .map(([tag]) => tag)
-            ensureCustomElementsLoaded(tags)
+            this._ensureCustomElementsLoaded(tags)
           }
         }
         if (this.docData && typeof window !== 'undefined' && window.location.hash) {
@@ -2728,6 +2751,90 @@ export class DocsApp extends LitElement {
     await Promise.all([this._fetchLlmsTxt(), this._loadCurrentRoute()])
   }
 
+  async _fetchMarkdownText(mdPath, mdUrl) {
+    const preload = typeof window !== 'undefined' ? window.__DOCS_PRELOAD__ : null
+    if (preload?.mdPromise && preload.mdPath === mdPath && preload.mdUrl === mdUrl) {
+      const promise = preload.mdPromise
+      preload.mdPromise = null
+      const result = await promise
+      if (!result?.ok) {
+        throw result?.error || new Error(`HTTP ${result?.status || 0} while loading ${mdPath}`)
+      }
+      return result.text
+    }
+    const resp = await fetch(mdUrl)
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status} while loading ${mdPath}`)
+    }
+    return resp.text()
+  }
+
+  _fetchAndParseRoute(route) {
+    const { mdPath, slug } = route
+    if (this._routeCache.has(mdPath)) {
+      return Promise.resolve(this._routeCache.get(mdPath))
+    }
+    let inFlight = this._inFlightRoutes.get(mdPath)
+    if (!inFlight) {
+      const mdUrl = new URL(`../${mdPath}`, import.meta.url).href
+      inFlight = this._fetchMarkdownText(mdPath, mdUrl)
+        .then((markdown) => {
+          const parsed = parseMarkdown(markdown, { slug })
+          this._routeCache.set(mdPath, parsed)
+          return parsed
+        })
+        .finally(() => {
+          this._inFlightRoutes.delete(mdPath)
+        })
+      this._inFlightRoutes.set(mdPath, inFlight)
+    }
+    return inFlight
+  }
+
+  _ensureRouteElements(route, parsed) {
+    // Collect all `<md-*>` tags used in live previews on this route and lazy-load only those modules
+    const activeTags = new Set(parsed.exampleTags || [])
+    if (route.type === 'component') {
+      // Also ensure the component's primary custom elements are registered
+      const impList = getComponentImports(route.slug, this.llmsMap.get(route.slug), parsed)
+      for (const [tag, mod] of Object.entries(TAG_TO_MODULE)) {
+        if (impList.some((stmt) => stmt.includes(mod))) {
+          activeTags.add(tag)
+        }
+      }
+    }
+    return this._ensureCustomElementsLoaded([...activeTags])
+  }
+
+  async _finalizeRouteRender(token, markedDownReady, elementsReady) {
+    const hadHljs = Boolean(markedDownMod?.hljs)
+    await this.updateComplete
+    if (token !== this._routeToken) return
+    const markedDown = await markedDownReady
+    if (token !== this._routeToken) return
+    if (!hadHljs && this.route.type === 'component' && (markedDown?.hljs || markedDownMod?.hljs)) {
+      this.requestUpdate()
+      await this.updateComplete
+      if (token !== this._routeToken) return
+    }
+    const mdEl = this.renderRoot?.querySelector?.('marked-down')
+    if (mdEl) {
+      if (typeof customElements !== 'undefined' && typeof customElements.upgrade === 'function') {
+        customElements.upgrade(mdEl)
+      }
+      if (mdEl.updateComplete) {
+        await mdEl.updateComplete
+      }
+    }
+    if (token !== this._routeToken) return
+    if (typeof window !== 'undefined' && window.location.hash) {
+      this._scrollToCurrentHash('auto')
+      await elementsReady
+      if (token !== this._routeToken) return
+      this._scrollToCurrentHash('auto')
+    }
+  }
+
   async _loadCurrentRoute() {
     const token = ++this._routeToken
     const currentRoute = this.route
@@ -2740,51 +2847,24 @@ export class DocsApp extends LitElement {
       return
     }
 
-    this.loading = true
+    const markedDownReady = this._ensureMarkedDownLoaded()
+    const cached = this._routeCache.get(currentRoute.mdPath)
+    if (!cached) {
+      this.loading = true
+    }
     this.error = ''
 
     try {
-      const mdUrl = new URL(`../${currentRoute.mdPath}`, import.meta.url).href
-      const [resp] = await Promise.all([fetch(mdUrl), ensureMarkedDownLoaded()])
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status} while loading ${currentRoute.mdPath}`)
-      }
-      const markdown = await resp.text()
+      const parsed = cached || (await this._fetchAndParseRoute(currentRoute))
       if (token !== this._routeToken) return
 
-      const parsed = parseMarkdown(markdown, { slug: currentRoute.slug })
-
-      // Collect all `<md-*>` tags used in live previews on this route and lazy-load only those modules
-      const activeTags = new Set(parsed.exampleTags || [])
-      if (currentRoute.type === 'component') {
-        // Also ensure the component's primary custom elements are registered
-        const impList = getComponentImports(currentRoute.slug, this.llmsMap.get(currentRoute.slug), parsed)
-        for (const [tag, mod] of Object.entries(TAG_TO_MODULE)) {
-          if (impList.some((stmt) => stmt.includes(mod))) {
-            activeTags.add(tag)
-          }
-        }
-      }
-
-      const elementsReady = ensureCustomElementsLoaded([...activeTags])
+      const elementsReady = this._ensureRouteElements(currentRoute, parsed)
 
       this.docData = parsed
       this.loading = false
       const outline = this._getOutlineItems(currentRoute, parsed)
       this.activeHeadingId = outline[0]?.id || ''
-      await this.updateComplete
-      if (token !== this._routeToken) return
-      const mdEl = this.renderRoot?.querySelector?.('marked-down')
-      if (mdEl?.updateComplete) {
-        await mdEl.updateComplete
-      }
-      if (token !== this._routeToken) return
-      if (typeof window !== 'undefined' && window.location.hash) {
-        this._scrollToCurrentHash('auto')
-        await elementsReady
-        if (token !== this._routeToken) return
-        this._scrollToCurrentHash('auto')
-      }
+      await this._finalizeRouteRender(token, markedDownReady, elementsReady)
     } catch (err) {
       if (token !== this._routeToken) return
       this.loading = false
