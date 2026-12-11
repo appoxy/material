@@ -17,6 +17,12 @@ const stringValueConverter = {
 
 /**
  * Material Design 3 Badge (`<md-badge>`).
+ *
+ * @cssprop --md-badge-color - Background color of the small badge dot.
+ * @cssprop --md-badge-large-color - Background color of the large badge with value.
+ * @cssprop --md-badge-large-label-text-color - Label text color for the large badge.
+ * @cssprop --md-badge-size - Size of the small badge dot.
+ * @cssprop --md-badge-large-size - Height of the large badge.
  */
 export class Badge extends LitElement {
   static properties = {

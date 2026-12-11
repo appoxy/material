@@ -852,12 +852,23 @@ function collectTabbablesFromNode(node, out, seen) {
  * - **Side sheets** (`position="end" | "start" | "right" | "left"`) anchor supplementary content to the vertical edge of the screen.
  * - Supports **modal** sheets (with a backdrop scrim) and **standard** sheets (`modal="false"`, coplanar with primary content).
  *
+ * @slot - Default slot for sheet body content.
+ * @slot drag-handle - Custom drag handle override for bottom sheets.
+ * @slot back-button - Custom back button in the sheet header.
+ * @slot headline - Sheet header title.
+ * @slot close-button - Custom close button in the sheet header.
+ * @slot actions - Footer action buttons.
  * @fires open {Event} Cancelable event dispatched when the sheet begins opening before animations.
  * @fires opened {Event} Dispatched when the sheet has finished opening.
  * @fires close {CustomEvent<{returnValue: string}>} Cancelable event dispatched when the sheet begins closing.
  * @fires closed {CustomEvent<{returnValue: string}>} Dispatched when the sheet has finished closing.
  * @fires cancel {Event} Cancelable event dispatched when dismissed via scrim click, swipe gesture, or Escape.
  * @fires back {CustomEvent} Dispatched when the optional header back button is clicked.
+ * @cssprop --md-sheet-container-color - Container background color.
+ * @cssprop --md-sheet-container-shape - Border radius of the sheet container.
+ * @cssprop --md-sheet-scrim-color - Backdrop scrim color for modal sheets.
+ * @cssprop --md-sheet-scrim-opacity - Backdrop scrim opacity.
+ * @cssprop --md-sheet-z-index - Z-index of the sheet overlay.
  */
 export class Sheet extends LitElement {
   static styles = [styles]
@@ -951,7 +962,9 @@ export class Sheet extends LitElement {
     this.isOpen = false
     this.isOpening = false
     this.isClosing = false
+    /** @type {'bottom' | 'end' | 'start' | 'side' | 'right' | 'left'} */
     this.position = 'bottom'
+    /** @type {'' | 'modal' | 'standard'} */
     this.type = ''
     this.modal = true
     this.inline = false

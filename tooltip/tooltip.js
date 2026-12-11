@@ -1,6 +1,18 @@
 import { html, LitElement, css } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 
+/**
+ * @typedef {'plain' | 'rich'} TooltipType
+ */
+
+/**
+ * Material Design 3 Tooltip component (`<md-tooltip>`).
+ *
+ * @slot - Trigger element that shows the tooltip on hover or focus.
+ * @slot headline - Optional headline for `type="rich"` tooltips.
+ * @slot text - Supporting tooltip body text.
+ * @slot actions - Optional action buttons for `type="rich"` tooltips.
+ */
 export class Tooltip extends LitElement {
   static properties = {
     type: { type: String }, // 'plain' or 'rich'
@@ -13,6 +25,7 @@ export class Tooltip extends LitElement {
     super()
     this.headline = ''
     this.text = ''
+    /** @type {TooltipType} */
     this.type = 'plain'
     this.open = false
     this.showTimeout = null

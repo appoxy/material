@@ -3,6 +3,13 @@ import { classMap } from 'lit/directives/class-map.js'
 import { EASING } from '../motion/animation.js'
 /**
  * A field component.
+ *
+ * @slot - Default slot for the input control.
+ * @slot start - Leading content slot.
+ * @slot end - Trailing content slot.
+ * @slot aria-describedby - Hidden slot for screen-reader supporting text.
+ * @cssprop --md-outlined-field-container-shape - Corner radius of the outlined field.
+ * @cssprop --md-filled-field-container-color - Container color of the filled field.
  */
 export class Field extends LitElement {
   static properties = {
@@ -26,6 +33,7 @@ export class Field extends LitElement {
   }
   constructor() {
     super(...arguments)
+    /** @type {'outlined' | 'filled'} */
     this.color = 'outlined'
     this.disabled = false
     this.error = false

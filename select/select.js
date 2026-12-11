@@ -109,9 +109,14 @@ export function getSelectedItems(items) {
  * @fires opening {Event} Fired when the select's menu is about to open.
  * @fires opened {Event} Fired when the select's menu has finished animations
  * and opened.
+ * @slot - Default slot for `<md-select-option>` items.
+ * @slot leading-icon - Optional leading icon inside the select field.
+ * @slot trailing-icon - Optional trailing icon override inside the select field.
  * @fires closing {Event} Fired when the select's menu is about to close.
  * @fires closed {Event} Fired when the select's menu has finished animations
  * and closed.
+ * @cssprop --md-outlined-select-text-field-container-shape - Border radius for outlined select.
+ * @cssprop --md-filled-select-text-field-container-color - Container color for filled select.
  */
 export class Select extends selectBaseClass {
   static properties = {
@@ -195,6 +200,7 @@ export class Select extends selectBaseClass {
     super()
     /**
      * outlined or filled
+     * @type {'outlined' | 'filled'}
      */
     this.color = 'outlined'
     /**
@@ -237,6 +243,7 @@ export class Select extends selectBaseClass {
      *
      * position:fixed is useful for cases where select is inside of another
      * element with stacking context and hidden overflows such as `md-dialog`.
+     * @type {'absolute' | 'fixed' | 'popover'}
      */
     this.menuPositioning = 'popover'
     /**

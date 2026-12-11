@@ -21,36 +21,21 @@ const privateIsSelfReportingValidity = Symbol('privateIsSelfReportingValidity');
 const privateCallOnReportValidity = Symbol('privateCallOnReportValidity');
 const privateHasReportedInvalid = Symbol('privateHasReportedInvalid');
 /**
+ * @typedef {Object} OnReportValidity
+ * @property {(invalidEvent: Event | null) => void} [onReportValidity] Called when validity should be styled and reported to the user.
+ * @property {() => void} [resetReportedValidity] Clears tracked reported-invalid state.
+ */
+
+/**
  * Mixes in a callback for constraint validation when validity should be
  * styled and reported to the user.
  *
  * This is commonly used in text-field-like controls that display error styles
  * and error messages.
  *
- * @example
- * ```ts
- * const baseClass = mixinOnReportValidity(
- *   mixinConstraintValidation(
- *     mixinFormAssociated(mixinElementInternals(LitElement)),
- *   ),
- * );
- *
- * class MyField extends baseClass {
- *   \@property({type: Boolean}) error = false;
- *   \@property() errorMessage = '';
- *
- *   [onReportValidity](invalidEvent: Event | null) {
- *     this.error = !!invalidEvent;
- *     this.errorMessage = this.validationMessage;
- *
- *     // Optionally prevent platform popup from displaying
- *     invalidEvent?.preventDefault();
- *   }
- * }
- * ```
- *
- * @param base The class to mix functionality into.
- * @return The provided class with `OnReportValidity` mixed in.
+ * @template {import('./element-internals.js').MixinConstructor<import('lit').LitElement & import('./element-internals.js').WithElementInternals & import('./constraint-validation.js').ConstraintValidation>} T
+ * @param {T} base The class to mix functionality into.
+ * @returns {import('./element-internals.js').MixinConstructor<OnReportValidity> & T} The provided class with `OnReportValidity` mixed in.
  */
 export function mixinOnReportValidity(base) {
     var _a, _b, _c, _d;

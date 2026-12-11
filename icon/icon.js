@@ -5,6 +5,13 @@
  */
 import { html, LitElement, css } from 'lit'
 
+/**
+ * A Material Symbols icon component.
+ *
+ * @slot - Default slot for Material Symbols ligature text or an inline SVG icon.
+ * @cssprop [--md-icon-size=24px] - Icon width, height, and font-size.
+ * @cssprop [--md-icon-font=Material Symbols Outlined] - Font family used for icon ligatures.
+ */
 export class Icon extends LitElement {
   render() {
     return html`<slot></slot>`

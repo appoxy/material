@@ -4,6 +4,12 @@ import '../buttons/icon-button.js'
 import '../menu/menu.js'
 import '../menu/menu-item.js'
 
+/**
+ * Material 3 Split Button component combining a primary action button and a menu trigger button.
+ *
+ * @slot - Label and optional icon for the leading primary action button.
+ * @slot menu - `<md-menu-item>` items rendered in the dropdown menu.
+ */
 export class SplitButton extends LitElement {
   static styles = css`
     :host {
@@ -102,8 +108,11 @@ export class SplitButton extends LitElement {
 
   constructor() {
     super()
+    /** @type {'filled' | 'outlined' | 'elevated' | 'tonal'} */
     this.separatorType = 'filled'
+    /** @type {'outlined' | 'filled' | 'elevated' | 'tonal' | 'text'} */
     this.color = 'filled'
+    /** @type {'extra-small' | 'small' | 'medium' | 'large' | 'extra-large'} */
     this.size = 'small'
     this.disabled = false
     this.handleEvent = this.handleEvent.bind(this)

@@ -60,6 +60,19 @@
 
 import { css, LitElement, html } from 'lit'
 
+/**
+ * An item layout component that can be used inside list items to give them
+ * their customizable structure.
+ *
+ * @slot - The headline, or custom content.
+ * @slot overline - Overline text above the headline.
+ * @slot headline - The first line.
+ * @slot supporting-text - Supporting text lines underneath the headline.
+ * @slot trailing-supporting-text - A small text snippet at the end of the item.
+ * @slot start - Leading content such as icons, avatars, or checkboxes.
+ * @slot end - Trailing content such as icons and buttons.
+ * @slot container - Background container content such as ripples or focus rings.
+ */
 export class MdItem extends LitElement {
   static properties = {
     multiline: { type: Boolean, reflect: true },

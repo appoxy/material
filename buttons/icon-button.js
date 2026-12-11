@@ -842,11 +842,25 @@ const MINIMUM_PRESS_MS = 150
 const iconButtonBaseClass = mixinElementInternals(LitElement)
 
 /**
+ * @typedef {'standard' | 'filled' | 'tonal' | 'outlined'} IconButtonColor
+ * @typedef {'extra-small' | 'small' | 'medium' | 'large' | 'extra-large'} IconButtonSize
+ * @typedef {'round' | 'square'} IconButtonShape
+ * @typedef {'button' | 'reset' | 'submit'} IconButtonType
+ */
+
+/**
  * A button for rendering icons.
  *
- * @fires input {InputEvent} Dispatched when a toggle button toggles --bubbles
- * --composed
+ * @slot - Default slot for the icon.
+ * @slot selected - Icon displayed when `toggle` and `selected` are true.
+ * @slot badge - Optional `<md-badge>` displayed on the icon button.
+ * @fires input {InputEvent} Dispatched when a toggle button toggles --bubbles --composed
  * @fires change {Event} Dispatched when a toggle button toggles --bubbles
+ * @cssprop --md-icon-button-container-height - Height of the icon button container.
+ * @cssprop --md-icon-button-container-width - Width of the icon button container.
+ * @cssprop --md-icon-button-container-shape - Border radius of the icon button container.
+ * @cssprop --md-icon-button-icon-size - Icon width and height.
+ * @cssprop --md-icon-button-icon-color - Icon color.
  */
 export class IconButton extends iconButtonBaseClass {
   static properties = {
@@ -899,11 +913,13 @@ export class IconButton extends iconButtonBaseClass {
     this.pressed = false
     /**
      * Accepted values are 'round' (default), 'square'.
+     * @type {IconButtonShape}
      */
     this.shape = 'round'
     /**
-     * The default behavior of the button. May be "text", "reset", or "submit"
+     * The default behavior of the button. May be "button", "reset", or "submit"
      * (default).
+     * @type {IconButtonType}
      */
     this.type = 'submit'
     /**
@@ -914,6 +930,7 @@ export class IconButton extends iconButtonBaseClass {
     this.flipIcon = isRtl(this, this.flipIconInRtl)
     /**
      * filled, tonal, outlined, standard
+     * @type {IconButtonColor}
      */
     this.color = 'standard'
 
@@ -965,10 +982,14 @@ export class IconButton extends iconButtonBaseClass {
 
   /**
    * extra-small, small, medium, large, extra-large
+   * @returns {IconButtonSize}
    */
   get size() {
-    return this.getAttribute('size') || 'small'
+    return /** @type {IconButtonSize} */ (this.getAttribute('size') || 'small')
   }
+  /**
+   * @param {IconButtonSize | ''} size
+   */
   set size(size) {
     const next = size || ''
     const prevAttr = this.getAttribute('size') ?? ''

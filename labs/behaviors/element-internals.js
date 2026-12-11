@@ -21,13 +21,23 @@ export const internals = Symbol('internals');
 // Private symbols
 const privateInternals = Symbol('privateInternals');
 /**
+ * @template [T=object]
+ * @typedef {new (...args: any[]) => T} MixinConstructor
+ */
+
+/**
+ * @typedef {{ readonly [internals]: ElementInternals }} WithElementInternals
+ */
+
+/**
  * Mixes in an attached `ElementInternals` instance.
  *
  * This mixin is only needed when other shared code needs access to a
  * component's `ElementInternals`, such as form-associated mixins.
  *
- * @param base The class to mix functionality into.
- * @return The provided class with `WithElementInternals` mixed in.
+ * @template {MixinConstructor<HTMLElement>} T
+ * @param {T} base The class to mix functionality into.
+ * @returns {MixinConstructor<WithElementInternals> & T} The provided class with `WithElementInternals` mixed in.
  */
 export function mixinElementInternals(base) {
     class WithElementInternalsElement extends base {
@@ -41,5 +51,5 @@ export function mixinElementInternals(base) {
             return this[privateInternals];
         }
     }
-    return WithElementInternalsElement;
+    return /** @type {any} */ (WithElementInternalsElement);
 }

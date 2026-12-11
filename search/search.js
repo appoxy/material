@@ -26,12 +26,29 @@ const searchBaseClass = mixinFormAssociated(mixinElementInternals(LitElement))
  * - Docked vertical-menu surface below the search bar in medium/expanded windows (`>= 600px`).
  * - Full-screen modal search view in compact windows (`< 600px`).
  *
+/**
+ * @typedef {'auto' | 'docked' | 'fullscreen'} SearchViewMode
+ */
+
+/**
+ * Material Design 3 Search bar and search view component (`<md-search>`).
+ *
+ * @slot - Default slot for suggestion items.
+ * @slot leading-icon - Custom leading icon button.
+ * @slot trailing-icon - Custom trailing icon button.
+ * @slot avatar - Optional trailing avatar element.
+ * @slot suggestions - Suggestion items shown in the search view.
  * @fires input {InputEvent} Dispatched when the search input value changes.
  * @fires change {Event} Dispatched when the search input value is committed.
  * @fires search {CustomEvent<{value: string}>} Dispatched when Enter is pressed or a suggestion is selected.
  * @fires clear {CustomEvent} Dispatched when the clear button is activated.
  * @fires open {CustomEvent} Dispatched when the search suggestions view opens.
  * @fires close {CustomEvent} Dispatched when the search suggestions view closes.
+ * @cssprop --md-search-container-color - Container background color.
+ * @cssprop --md-search-container-height - Height of the search bar container.
+ * @cssprop --md-search-container-shape - Border radius of the search bar container.
+ * @cssprop --md-search-min-width - Minimum width of the search bar.
+ * @cssprop --md-search-max-width - Maximum width of the search bar.
  */
 export class Search extends searchBaseClass {
   static shadowRootOptions = {
@@ -78,6 +95,7 @@ export class Search extends searchBaseClass {
     this.noClear = false
     this.noFilter = false
     this.open = false
+    /** @type {SearchViewMode} */
     this.view = 'auto'
     this._hasSlottedLeading = false
     this._hasSlottedTrailing = false

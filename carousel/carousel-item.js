@@ -9,9 +9,23 @@ import '../internal/focus/focus-ring.js'
 import '../internal/ripple/ripple.js'
 
 /**
+ * @typedef {'small' | 'medium' | 'large' | 'extra-large' | 'full' | ''} CarouselItemShape
+ * @typedef {'filled' | 'elevated' | 'outlined' | ''} CarouselItemType
+ */
+
+/**
  * An item container inside an `<md-carousel>`.
  *
  * https://m3.material.io/components/carousel/overview
+ *
+ * @slot - Default slot for media content (e.g. `<img>`).
+ * @slot scrim - Optional overlay scrim.
+ * @slot headline - Optional headline overlay text.
+ * @slot subhead - Optional subhead overlay text.
+ * @slot action - Optional trailing action inside the item.
+ * @cssprop --md-carousel-item-shape - Border radius of the carousel item.
+ * @cssprop --md-carousel-item-color - Container background color.
+ * @cssprop --md-carousel-item-elevation - Elevation level.
  */
 export class CarouselItem extends LitElement {
   static properties = {
@@ -33,6 +47,9 @@ export class CarouselItem extends LitElement {
     this.interactive = false
     this.disabled = false
     this.active = false
+    /** @type {CarouselItemShape} */
+    this.shape = ''
+    /** @type {CarouselItemType} */
     this.type = ''
     this.href = ''
     this.target = ''

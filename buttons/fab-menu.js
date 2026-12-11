@@ -53,6 +53,12 @@ function canTransitionDisplay() {
  * @fires closed {CustomEvent<{reason: string}>} Dispatched after the closing transition completes.
  * @fires item-activate {CustomEvent<{item: import('./fab-menu-item.js').FabMenuItem, index: number, value: string, label: string, keepOpen: boolean, originalEvent: Event}>}
  *   Cancelable event bubbling from an activated `<md-fab-menu-item>`.
+ * @slot - `<md-fab-menu-item>` menu items.
+ * @slot icon - Trigger FAB icon when closed.
+ * @slot close-icon - Trigger FAB icon when open.
+ * @cssprop --md-fab-menu-gap - Vertical gap between menu items.
+ * @cssprop --md-fab-menu-offset - Distance between the trigger FAB and menu items.
+ * @cssprop --md-fab-menu-z-index - Z-index of the open FAB menu.
  */
 export class FabMenu extends LitElement {
   static shadowRootOptions = {
@@ -90,10 +96,15 @@ export class FabMenu extends LitElement {
     this._listenerToken = 0
     this._clickListenerTimer = undefined
 
+    /** @type {'primary' | 'secondary' | 'tertiary' | 'surface'} */
     this.variant = 'primary'
+    /** @type {'primary' | 'secondary' | 'tertiary' | 'surface' | undefined} */
     this.color = undefined
+    /** @type {'small' | 'medium' | 'large'} */
     this.size = 'medium'
+    /** @type {'start' | 'end'} */
     this.align = 'end'
+    /** @type {'up' | 'down'} */
     this.direction = 'up'
     this.label = ''
     this.extended = false

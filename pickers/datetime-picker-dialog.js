@@ -27,6 +27,18 @@ function isNodeInsideRoot(root, node) {
   return false
 }
 
+/**
+ * @typedef {'date' | 'time' | 'datetime-local'} DateTimePickerType
+ */
+
+/**
+ * Material Design 3 modal dialog hosting date and/or time pickers (`<md-datetime-picker-dialog>`).
+ *
+ * @fires change {CustomEvent<{value: string}>} Dispatched when the user confirms a new value.
+ * @fires confirm {CustomEvent<{value: string}>} Dispatched when the confirm action is activated.
+ * @fires cancel {Event} Dispatched when the dialog is canceled.
+ * @fires close {Event} Dispatched when the dialog closes.
+ */
 export class DateTimePickerDialog extends LitElement {
   static properties = {
     open: { type: Boolean, reflect: true },
@@ -43,6 +55,7 @@ export class DateTimePickerDialog extends LitElement {
     super()
     this.open = false
     this.value = ''
+    /** @type {DateTimePickerType} */
     this.type = 'date'
     this.min = ''
     this.max = ''

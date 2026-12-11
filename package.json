@@ -24,15 +24,45 @@
   "homepage": "https://github.com/appoxy/material#readme",
   "scripts": {
     "start": "npx -y serve",
-    "build": "echo 'No build required'",
+    "build": "node scripts/generate-manifests.mjs",
     "deploy": "wrangler deploy",
     "preview": "wrangler preview",
     "format": "prettier --write .",
     "test": "node --test tests/*_test.js"
   },
   "type": "module",
+  "types": "./all.d.ts",
+  "customElements": "./custom-elements.json",
+  "web-types": "./web-types.json",
+  "exports": {
+    ".": {
+      "types": "./all.d.ts",
+      "default": "./all.js"
+    },
+    "./all.js": {
+      "types": "./all.d.ts",
+      "default": "./all.js"
+    },
+    "./common.js": {
+      "types": "./common.d.ts",
+      "default": "./common.js"
+    },
+    "./custom-elements.json": "./custom-elements.json",
+    "./vscode.html-custom-data.json": "./vscode.html-custom-data.json",
+    "./web-types.json": "./web-types.json",
+    "./jsx.d.ts": "./jsx.d.ts",
+    "./package.json": "./package.json",
+    "./*.js": {
+      "types": "./*.d.ts",
+      "default": "./*.js"
+    },
+    "./*.css": "./*.css"
+  },
   "files": [
     "llms.txt",
+    "custom-elements.json",
+    "vscode.html-custom-data.json",
+    "web-types.json",
     "**/*.md",
     "**/*.js",
     "**/*.js.map",
@@ -47,15 +77,15 @@
     "!.wireit/**",
     "!catalog/",
     "!scripts/",
-    "!**/testing/**",
-    "testing/harness.{js,js.map,d.ts}",
-    "testing/transform-pseudo-classes.{js,js.map,d.ts}"
+    "!**/testing/**"
   ],
   "dependencies": {
     "lit": "^3.3.1"
   },
   "devDependencies": {
+    "@custom-elements-manifest/analyzer": "^0.11.0",
     "prettier": "^3.9.8",
+    "typescript": "^7.0.2",
     "wrangler": "^4.149.0"
   },
   "prettier": {

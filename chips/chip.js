@@ -5,9 +5,20 @@ import { classMap } from 'lit/directives/class-map.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
 import { redispatchEvent } from '../internal/events/redispatch-event.js'
 /**
+ * @typedef {'assist' | 'filter' | 'input' | 'suggestion'} ChipType
+ */
+
+/**
  * A chip component.
  *
+ * @slot icon - Leading icon for the chip.
+ * @slot selected-icon - Icon shown when a filter chip is selected.
+ * @slot remove-trailing-icon - Custom icon for the trailing remove button.
  * @fires update-focus {Event} Dispatched when `disabled` is toggled. --bubbles
+ * @fires remove {Event} Dispatched when the remove button is clicked on a removable chip.
+ * @cssprop --md-assist-chip-container-shape - Border radius for assist chips.
+ * @cssprop --md-filter-chip-selected-container-color - Container color for selected filter chips.
+ * @cssprop --md-input-chip-avatar-size - Avatar size for input chips.
  */
 export class Chip extends LitElement {
   static properties = {
@@ -62,6 +73,7 @@ export class Chip extends LitElement {
      * The type of chip.
      *
      * assist, filter, input, suggestion
+     * @type {ChipType}
      */
     this.type = 'assist'
 

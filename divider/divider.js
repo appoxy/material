@@ -6,6 +6,9 @@
 import { LitElement, css } from 'lit'
 /**
  * A divider component.
+ *
+ * @cssprop --md-divider-color - Color of the divider line.
+ * @cssprop [--md-divider-thickness=1px] - Thickness of the divider line.
  */
 export class Divider extends LitElement {
   static properties = {

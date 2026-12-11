@@ -138,14 +138,28 @@ export const DIALOG_DEFAULT_CLOSE_ANIMATION = {
   ],
 }
 /**
+ * @typedef {'alert' | ''} DialogType
+ */
+
+/**
  * A dialog component.
  *
+ * @slot icon - Optional icon displayed above the headline.
+ * @slot headline - Dialog title text.
+ * @slot content - Main scrollable dialog content.
+ * @slot actions - Footer action buttons.
  * @fires open {Event} Dispatched when the dialog is opening before any animations.
  * @fires opened {Event} Dispatched when the dialog has opened after any animations.
  * @fires close {Event} Dispatched when the dialog is closing before any animations.
  * @fires closed {Event} Dispatched when the dialog has closed after any animations.
  * @fires cancel {Event} Dispatched when the dialog has been canceled by clicking
  * on the scrim or pressing Escape.
+ * @cssprop --md-dialog-container-color - Container background color.
+ * @cssprop --md-dialog-container-shape - Border radius of the dialog container.
+ * @cssprop --md-dialog-container-max-width - Maximum width of the dialog container.
+ * @cssprop --md-dialog-container-max-height - Maximum height of the dialog container.
+ * @cssprop --md-dialog-headline-color - Headline text color.
+ * @cssprop --md-dialog-supporting-text-color - Content text color.
  */
 export class Dialog extends LitElement {
   static properties = {
@@ -195,6 +209,7 @@ export class Dialog extends LitElement {
      * https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/returnValue
      */
     this.returnValue = ''
+    /** @type {DialogType} */
     this.type = ''
     this.stacked = false
     this.preventScrimClose = false

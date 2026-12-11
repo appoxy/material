@@ -22,6 +22,10 @@ import { fabMenuItemStyles } from './fab-menu-styles.js'
  *
  * @fires item-activate {CustomEvent<{item: FabMenuItem, index: number, value: string, label: string, keepOpen: boolean, originalEvent: Event}>}
  *   Cancelable event dispatched when the menu item is activated.
+ * @slot - Label text for the FAB menu item.
+ * @slot icon - Optional icon displayed before the label.
+ * @cssprop --md-fab-menu-item-container-color - Item pill container color.
+ * @cssprop --md-fab-menu-item-label-text-color - Item label text color.
  */
 export class FabMenuItem extends LitElement {
   static shadowRootOptions = {

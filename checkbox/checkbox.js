@@ -25,6 +25,11 @@ const checkboxBaseClass = mixinConstraintValidation(mixinFormAssociated(mixinEle
  * @fires input {InputEvent} The native `input` event on
  * [`<input>`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/input_event)
  * --bubbles --composed
+ * @cssprop --md-checkbox-container-shape - Border radius of the checkbox container.
+ * @cssprop --md-checkbox-container-size - Width and height of the checkbox container.
+ * @cssprop --md-checkbox-outline-color - Outline color when unselected.
+ * @cssprop --md-checkbox-selected-container-color - Container color when checked.
+ * @cssprop --md-checkbox-selected-icon-color - Checkmark icon color when checked.
  */
 export class Checkbox extends checkboxBaseClass {
   static properties = {

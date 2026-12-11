@@ -14,6 +14,17 @@ export function ensureTextFieldDep() {
   return _textFieldDepPromise
 }
 
+/**
+ * @typedef {'dial' | 'input'} TimePickerInputMode
+ */
+
+/**
+ * Material Design 3 Time Picker component (`<md-time-picker>`).
+ *
+ * @slot actions - Optional custom footer action buttons.
+ * @fires input {Event} Dispatched when the selected time changes.
+ * @fires change {Event} Dispatched when the selected time is committed.
+ */
 export class TimePicker extends LitElement {
   static properties = {
     value: { type: String, reflect: true }, // HH:MM (24h format)
@@ -30,7 +41,9 @@ export class TimePicker extends LitElement {
   constructor() {
     super()
     this.value = '00:00'
+    /** @type {12 | 24} */
     this.format = 12
+    /** @type {TimePickerInputMode} */
     this.inputMode = 'dial'
     this.view = 'hour'
     this.period = 'AM'

@@ -367,7 +367,7 @@ export const styles = typescaleStyles
 /**
  * Helper to dynamically inject CSS styles into the document.
  * Useful for projects not using Lit.
- * @param {HTMLElement} target - Destination head or body element (defaults to document.head).
+ * @param {HTMLElement | null} [target] - Destination head or body element (defaults to document.head).
  */
 export function injectTypescaleStyles(target = null) {
   if (typeof document === 'undefined') return

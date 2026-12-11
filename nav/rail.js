@@ -3,9 +3,14 @@ import '../icon/icon.js'
 import '../buttons/icon-button.js'
 import { NavigationBar } from './bar.js'
 /**
- * New expandable rail.
+ * Material Design 3 expandable Navigation Rail component (`<md-nav-rail>`).
  *
  * https://m3.material.io/components/navigation-rail/specs
+ *
+ * @slot - Default slot for `<md-nav-item>` destinations.
+ * @slot menu - Optional custom menu toggle button at the top of the rail.
+ * @slot fab - Optional `<md-fab>` displayed below the menu button.
+ * @fires expanded-change {CustomEvent<{expanded: boolean}>} Dispatched when the rail expands or collapses.
  */
 export class Rail extends NavigationBar {
   static properties = {

@@ -34,7 +34,14 @@ import { MenuItemController } from '../menu/controllers/menuItemController.js'
 import { MenuItem } from '../menu/menu-item.js'
 
 /**
- * @fires close-menu {CustomEvent<{initiator: SelectOption, reason: Reason, itemPath: SelectOption[]}>}
+ * An option item inside `<md-select>`.
+ *
+ * @slot - Default slot for the option text.
+ * @slot headline - Primary option text.
+ * @slot supporting-text - Secondary supporting text.
+ * @slot start - Leading icon or content.
+ * @slot end - Trailing icon or content.
+ * @fires close-menu {CustomEvent<{initiator: SelectOption, reason: object, itemPath: SelectOption[]}>}
  * Closes the encapsulating menu on closable interaction. --bubbles --composed
  * @fires request-selection {Event} Requests the parent md-select to select this
  * element (and deselect others if single-selection) when `selected` changed to

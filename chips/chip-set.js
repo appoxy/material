@@ -7,6 +7,8 @@ import { html, isServer, LitElement, css } from 'lit'
 import { Chip } from './chip.js'
 /**
  * A chip set component.
+ *
+ * @slot - Default slot for `<md-chip>` children.
  */
 export class ChipSet extends LitElement {
   get chips() {

@@ -11,7 +11,15 @@ const activeIndexConverter = {
 }
 
 /**
- * NavigationBar
+ * Material Design 3 Navigation Bar component (`<md-nav-bar>`).
+ *
+ * @slot - Default slot for `<md-nav-item>` destinations.
+ * @fires navigation-bar-activated {CustomEvent<{tab: import('./item.js').NavigationItem, activeIndex: number}>} Dispatched when the active navigation item changes.
+ * @cssprop --md-navigation-bar-container-color - Container background color.
+ * @cssprop --md-navigation-bar-container-height - Container height.
+ * @cssprop --md-navigation-bar-active-indicator-color - Active indicator pill background color.
+ * @cssprop --md-navigation-bar-active-icon-color - Icon color for the active item.
+ * @cssprop --md-navigation-bar-inactive-icon-color - Icon color for inactive items.
  */
 export class NavigationBar extends LitElement {
   static properties = {

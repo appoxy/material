@@ -68,6 +68,10 @@ import {
 } from './controllers/shared.js'
 import { Corner } from './menu.js'
 /**
+ * A Material 3 sub-menu container pairing a trigger item with a nested `<md-menu>`.
+ *
+ * @slot item - The `<md-menu-item>` that triggers the nested submenu.
+ * @slot menu - The nested `<md-menu>` to open.
  * @fires deactivate-items {Event} Requests the parent menu to deselect other
  * items when a submenu opens. --bubbles --composed
  * @fires request-activation {Event} Requests the parent to make the slotted item

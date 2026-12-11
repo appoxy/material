@@ -21,10 +21,19 @@ import { CheckboxValidator } from '../labs/behaviors/validators/checkbox-validat
 // Separate variable needed for closure.
 const switchBaseClass = mixinConstraintValidation(mixinFormAssociated(mixinElementInternals(LitElement)))
 /**
+ * Material Design 3 Switch component (`<md-switch>`).
+ *
+ * @slot on-icon - Custom icon displayed inside the handle when selected.
+ * @slot off-icon - Custom icon displayed inside the handle when unselected.
  * @fires input {InputEvent} Fired whenever `selected` changes due to user
  * interaction (bubbles and composed).
  * @fires change {Event} Fired whenever `selected` changes due to user
  * interaction (bubbles).
+ * @cssprop --md-switch-track-width - Width of the switch track.
+ * @cssprop --md-switch-track-height - Height of the switch track.
+ * @cssprop --md-switch-track-shape - Border radius of the switch track.
+ * @cssprop --md-switch-selected-track-color - Track background color when selected.
+ * @cssprop --md-switch-selected-handle-color - Handle color when selected.
  */
 export class Switch extends switchBaseClass {
   static properties = {
