@@ -139,30 +139,26 @@
           motion. Applied by default to all <code>&lt;md-menu&gt;</code> elements.
         </p>
 
-        <div class="anchor-wrapper">
-          <md-button id="btn-vertical" color="tonal" onclick="document.getElementById('menu-vertical').show()">
-            Open Default Menu
-          </md-button>
-          <md-menu id="menu-vertical" anchor="btn-vertical">
-            <md-menu-item>
-              <div slot="headline">Home</div>
-              <md-icon slot="start">home</md-icon>
-            </md-menu-item>
-            <md-menu-item selected>
-              <div slot="headline">Dashboard</div>
-              <md-icon slot="start">dashboard</md-icon>
-            </md-menu-item>
-            <md-menu-item>
-              <div slot="headline">Analytics</div>
-              <md-icon slot="start">analytics</md-icon>
-            </md-menu-item>
-            <md-divider></md-divider>
-            <md-menu-item>
-              <div slot="headline">Preferences</div>
-              <md-icon slot="start">tune</md-icon>
-            </md-menu-item>
-          </md-menu>
-        </div>
+        <md-menu>
+          <md-button slot="trigger" color="tonal">Open Default Menu</md-button>
+          <md-menu-item>
+            <div slot="headline">Home</div>
+            <md-icon slot="start">home</md-icon>
+          </md-menu-item>
+          <md-menu-item selected>
+            <div slot="headline">Dashboard</div>
+            <md-icon slot="start">dashboard</md-icon>
+          </md-menu-item>
+          <md-menu-item>
+            <div slot="headline">Analytics</div>
+            <md-icon slot="start">analytics</md-icon>
+          </md-menu-item>
+          <md-divider></md-divider>
+          <md-menu-item>
+            <div slot="headline">Preferences</div>
+            <md-icon slot="start">tune</md-icon>
+          </md-menu-item>
+        </md-menu>
       </div>
 
       <!-- 2. Baseline Menu (Opt-in) -->
@@ -174,30 +170,26 @@
           selection. Opt in via <code>variant="baseline"</code> or the boolean attribute <code>baseline</code>.
         </p>
 
-        <div class="anchor-wrapper">
-          <md-button id="btn-baseline" color="filled" onclick="document.getElementById('menu-baseline').show()">
-            Open Baseline Menu
-          </md-button>
-          <md-menu id="menu-baseline" anchor="btn-baseline" variant="baseline">
-            <md-menu-item>
-              <div slot="headline">Profile</div>
-              <md-icon slot="start">person</md-icon>
-            </md-menu-item>
-            <md-menu-item selected>
-              <div slot="headline">Settings</div>
-              <md-icon slot="start">settings</md-icon>
-            </md-menu-item>
-            <md-divider></md-divider>
-            <md-menu-item>
-              <div slot="headline">Help & feedback</div>
-              <md-icon slot="start">help</md-icon>
-            </md-menu-item>
-            <md-menu-item disabled>
-              <div slot="headline">Sign out</div>
-              <md-icon slot="start">logout</md-icon>
-            </md-menu-item>
-          </md-menu>
-        </div>
+        <md-menu variant="baseline">
+          <md-button slot="trigger" color="filled">Open Baseline Menu</md-button>
+          <md-menu-item>
+            <div slot="headline">Profile</div>
+            <md-icon slot="start">person</md-icon>
+          </md-menu-item>
+          <md-menu-item selected>
+            <div slot="headline">Settings</div>
+            <md-icon slot="start">settings</md-icon>
+          </md-menu-item>
+          <md-divider></md-divider>
+          <md-menu-item>
+            <div slot="headline">Help & feedback</div>
+            <md-icon slot="start">help</md-icon>
+          </md-menu-item>
+          <md-menu-item disabled>
+            <div slot="headline">Sign out</div>
+            <md-icon slot="start">logout</md-icon>
+          </md-menu-item>
+        </md-menu>
       </div>
 
       <!-- 3. Vertical Menu (Vibrant) -->
@@ -206,30 +198,26 @@
         <h2>Vibrant Vertical Menu</h2>
         <p>High-emphasis tertiary container style with bold tertiary selection state and matching contrast tokens.</p>
 
-        <div class="anchor-wrapper">
-          <md-button id="btn-vibrant" color="filled" onclick="document.getElementById('menu-vibrant').show()">
-            Open Vibrant Menu
-          </md-button>
-          <md-menu id="menu-vibrant" anchor="btn-vibrant" variant="vertical" color-style="vibrant">
-            <md-menu-item>
-              <div slot="headline">Create playlist</div>
-              <md-icon slot="start">playlist_add</md-icon>
-            </md-menu-item>
-            <md-menu-item selected>
-              <div slot="headline">Favorites</div>
-              <md-icon slot="start">favorite</md-icon>
-            </md-menu-item>
-            <md-menu-item>
-              <div slot="headline">Recently added</div>
-              <md-icon slot="start">schedule</md-icon>
-            </md-menu-item>
-            <md-divider></md-divider>
-            <md-menu-item>
-              <div slot="headline">Clear history</div>
-              <md-icon slot="start">delete</md-icon>
-            </md-menu-item>
-          </md-menu>
-        </div>
+        <md-menu variant="vertical" color-style="vibrant">
+          <md-button slot="trigger" color="filled">Open Vibrant Menu</md-button>
+          <md-menu-item>
+            <div slot="headline">Create playlist</div>
+            <md-icon slot="start">playlist_add</md-icon>
+          </md-menu-item>
+          <md-menu-item selected>
+            <div slot="headline">Favorites</div>
+            <md-icon slot="start">favorite</md-icon>
+          </md-menu-item>
+          <md-menu-item>
+            <div slot="headline">Recently added</div>
+            <md-icon slot="start">schedule</md-icon>
+          </md-menu-item>
+          <md-divider></md-divider>
+          <md-menu-item>
+            <div slot="headline">Clear history</div>
+            <md-icon slot="start">delete</md-icon>
+          </md-menu-item>
+        </md-menu>
       </div>
 
       <!-- 4. Submenu Support (Vertical) -->
@@ -238,47 +226,43 @@
         <h2>Cascading Submenu</h2>
         <p>Cascading submenus seamlessly inherit parent vertical variant, corner radius, and color styles.</p>
 
-        <div class="anchor-wrapper">
-          <md-button id="btn-submenu" color="outlined" onclick="document.getElementById('menu-submenu').show()">
-            Open Submenu
-          </md-button>
-          <md-menu id="menu-submenu" anchor="btn-submenu" variant="vertical" has-overflow>
-            <md-menu-item>
-              <div slot="headline">Cut</div>
-              <md-icon slot="start">content_cut</md-icon>
+        <md-menu variant="vertical" has-overflow>
+          <md-button slot="trigger" color="outlined">Open Submenu</md-button>
+          <md-menu-item>
+            <div slot="headline">Cut</div>
+            <md-icon slot="start">content_cut</md-icon>
+          </md-menu-item>
+          <md-menu-item>
+            <div slot="headline">Copy</div>
+            <md-icon slot="start">content_copy</md-icon>
+          </md-menu-item>
+          <md-sub-menu>
+            <md-menu-item slot="item">
+              <div slot="headline">Share</div>
+              <md-icon slot="start">share</md-icon>
+              <md-icon slot="end">arrow_right</md-icon>
             </md-menu-item>
-            <md-menu-item>
-              <div slot="headline">Copy</div>
-              <md-icon slot="start">content_copy</md-icon>
-            </md-menu-item>
-            <md-sub-menu>
-              <md-menu-item slot="item">
-                <div slot="headline">Share</div>
-                <md-icon slot="start">share</md-icon>
-                <md-icon slot="end">arrow_right</md-icon>
+            <md-menu slot="menu">
+              <md-menu-item>
+                <div slot="headline">Email</div>
+                <md-icon slot="start">mail</md-icon>
               </md-menu-item>
-              <md-menu slot="menu">
-                <md-menu-item>
-                  <div slot="headline">Email</div>
-                  <md-icon slot="start">mail</md-icon>
-                </md-menu-item>
-                <md-menu-item selected>
-                  <div slot="headline">Copy link</div>
-                  <md-icon slot="start">link</md-icon>
-                </md-menu-item>
-                <md-menu-item>
-                  <div slot="headline">Social</div>
-                  <md-icon slot="start">public</md-icon>
-                </md-menu-item>
-              </md-menu>
-            </md-sub-menu>
-            <md-divider></md-divider>
-            <md-menu-item>
-              <div slot="headline">Delete</div>
-              <md-icon slot="start">delete_outline</md-icon>
-            </md-menu-item>
-          </md-menu>
-        </div>
+              <md-menu-item selected>
+                <div slot="headline">Copy link</div>
+                <md-icon slot="start">link</md-icon>
+              </md-menu-item>
+              <md-menu-item>
+                <div slot="headline">Social</div>
+                <md-icon slot="start">public</md-icon>
+              </md-menu-item>
+            </md-menu>
+          </md-sub-menu>
+          <md-divider></md-divider>
+          <md-menu-item>
+            <div slot="headline">Delete</div>
+            <md-icon slot="start">delete_outline</md-icon>
+          </md-menu-item>
+        </md-menu>
       </div>
 
       <!-- 5. Slotted Icons & Avatars -->
@@ -325,25 +309,21 @@
           new option deselects the previous one and closes the menu.
         </p>
 
-        <div class="anchor-wrapper">
-          <md-button id="btn-single" color="tonal" onclick="document.getElementById('menu-single').show()">
-            Dietary: <span id="single-val">Vegan</span>
-          </md-button>
-          <md-menu id="menu-single" anchor="btn-single" selection="single">
-            <md-menu-item value="none">
-              <div slot="headline">No restriction</div>
-            </md-menu-item>
-            <md-menu-item value="vegetarian">
-              <div slot="headline">Vegetarian</div>
-            </md-menu-item>
-            <md-menu-item value="vegan" selected>
-              <div slot="headline">Vegan</div>
-            </md-menu-item>
-            <md-menu-item value="gluten-free">
-              <div slot="headline">Gluten-free</div>
-            </md-menu-item>
-          </md-menu>
-        </div>
+        <md-menu id="menu-single" selection="single">
+          <md-button slot="trigger" color="tonal">Dietary: <span id="single-val">Vegan</span></md-button>
+          <md-menu-item value="none">
+            <div slot="headline">No restriction</div>
+          </md-menu-item>
+          <md-menu-item value="vegetarian">
+            <div slot="headline">Vegetarian</div>
+          </md-menu-item>
+          <md-menu-item value="vegan" selected>
+            <div slot="headline">Vegan</div>
+          </md-menu-item>
+          <md-menu-item value="gluten-free">
+            <div slot="headline">Gluten-free</div>
+          </md-menu-item>
+        </md-menu>
       </div>
 
       <!-- 7. Multi-Select Menu -->
@@ -355,28 +335,24 @@
           Items expose <code>role="menuitemcheckbox"</code> and aligned checkmarks.
         </p>
 
-        <div class="anchor-wrapper">
-          <md-button id="btn-multi" color="filled" onclick="document.getElementById('menu-multi').show()">
-            Dietary Filters (<span id="multi-count">2</span>)
-          </md-button>
-          <md-menu id="menu-multi" anchor="btn-multi" selection="multi">
-            <md-menu-item value="vegan" selected>
-              <div slot="headline">Vegan</div>
-            </md-menu-item>
-            <md-menu-item value="gluten-free" selected>
-              <div slot="headline">Gluten-free</div>
-            </md-menu-item>
-            <md-menu-item value="dairy-free">
-              <div slot="headline">Dairy-free</div>
-            </md-menu-item>
-            <md-menu-item value="nut-free">
-              <div slot="headline">Nut-free</div>
-            </md-menu-item>
-            <md-menu-item value="kosher" disabled>
-              <div slot="headline">Kosher (unavailable)</div>
-            </md-menu-item>
-          </md-menu>
-        </div>
+        <md-menu id="menu-multi" selection="multi">
+          <md-button slot="trigger" color="filled">Dietary Filters (<span id="multi-count">2</span>)</md-button>
+          <md-menu-item value="vegan" selected>
+            <div slot="headline">Vegan</div>
+          </md-menu-item>
+          <md-menu-item value="gluten-free" selected>
+            <div slot="headline">Gluten-free</div>
+          </md-menu-item>
+          <md-menu-item value="dairy-free">
+            <div slot="headline">Dairy-free</div>
+          </md-menu-item>
+          <md-menu-item value="nut-free">
+            <div slot="headline">Nut-free</div>
+          </md-menu-item>
+          <md-menu-item value="kosher" disabled>
+            <div slot="headline">Kosher (unavailable)</div>
+          </md-menu-item>
+        </md-menu>
         <p style="margin-top: 12px; margin-bottom: 0; font-size: 0.8125rem">
           Selected: <strong id="multi-val">vegan, gluten-free</strong>
         </p>
@@ -391,49 +367,52 @@
           <code>&lt;md-checkbox&gt;</code> controls also stay synced automatically.
         </p>
 
-        <div style="display: flex; gap: 12px; flex-wrap: wrap">
-          <div class="anchor-wrapper">
-            <md-button id="btn-multi-icons" color="tonal" onclick="document.getElementById('menu-multi-icons').show()">
-              Labels
-            </md-button>
-            <md-menu id="menu-multi-icons" anchor="btn-multi-icons" multiselect vibrant>
-              <md-menu-item value="work" selected>
-                <md-icon slot="start">work</md-icon>
-                <div slot="headline">Work</div>
-              </md-menu-item>
-              <md-menu-item value="personal">
-                <md-icon slot="start">person</md-icon>
-                <div slot="headline">Personal</div>
-              </md-menu-item>
-              <md-menu-item value="travel" selected>
-                <md-icon slot="start">flight</md-icon>
-                <div slot="headline">Travel</div>
-              </md-menu-item>
-            </md-menu>
-          </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center">
+          <md-menu multiselect vibrant>
+            <md-button slot="trigger" color="tonal">Labels</md-button>
+            <md-menu-item value="work" selected>
+              <md-icon slot="start">work</md-icon>
+              <div slot="headline">Work</div>
+            </md-menu-item>
+            <md-menu-item value="personal">
+              <md-icon slot="start">person</md-icon>
+              <div slot="headline">Personal</div>
+            </md-menu-item>
+            <md-menu-item value="travel" selected>
+              <md-icon slot="start">flight</md-icon>
+              <div slot="headline">Travel</div>
+            </md-menu-item>
+          </md-menu>
 
-          <div class="anchor-wrapper">
-            <md-button
-              id="btn-multi-check"
-              color="outlined"
-              onclick="document.getElementById('menu-multi-check').show()">
-              Columns
-            </md-button>
-            <md-menu id="menu-multi-check" anchor="btn-multi-check" multiselect>
-              <md-menu-item value="status" selected>
-                <md-checkbox slot="start"></md-checkbox>
-                <div slot="headline">Status</div>
-              </md-menu-item>
-              <md-menu-item value="owner" selected>
-                <md-checkbox slot="start"></md-checkbox>
-                <div slot="headline">Owner</div>
-              </md-menu-item>
-              <md-menu-item value="updated">
-                <md-checkbox slot="start"></md-checkbox>
-                <div slot="headline">Last updated</div>
-              </md-menu-item>
-            </md-menu>
-          </div>
+          <md-menu multiselect>
+            <md-button slot="trigger" color="outlined">Columns</md-button>
+            <md-menu-item value="status" selected>
+              <md-checkbox slot="start"></md-checkbox>
+              <div slot="headline">Status</div>
+            </md-menu-item>
+            <md-menu-item value="owner" selected>
+              <md-checkbox slot="start"></md-checkbox>
+              <div slot="headline">Owner</div>
+            </md-menu-item>
+            <md-menu-item value="updated">
+              <md-checkbox slot="start"></md-checkbox>
+              <div slot="headline">Last updated</div>
+            </md-menu-item>
+          </md-menu>
+
+          <md-menu>
+            <md-icon-button slot="trigger" aria-label="More actions">
+              <md-icon>more_vert</md-icon>
+            </md-icon-button>
+            <md-menu-item>
+              <md-icon slot="start">edit</md-icon>
+              <div slot="headline">Edit</div>
+            </md-menu-item>
+            <md-menu-item>
+              <md-icon slot="start">share</md-icon>
+              <div slot="headline">Share</div>
+            </md-menu-item>
+          </md-menu>
         </div>
       </div>
     </div>
