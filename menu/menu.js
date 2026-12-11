@@ -526,8 +526,7 @@ export class Menu extends LitElement {
   #hasTrigger = false
   #managedTrigger = null
   #managedTriggerHasPopup = false
-  #hasPendingDefaultFocusRestore = false
-  #pendingDefaultFocusRestore = undefined
+  #pendingTriggerFocus = null
   /**
    * Normalized selection mode: '', 'single', or 'multi'.
    */
@@ -970,21 +969,29 @@ export class Menu extends LitElement {
     }
     this.handleFocusout = async (event) => {
       const anchorEl = this.anchorElement
-      const menuContainer = this.triggerElement && this.surfaceEl ? this.surfaceEl : this
-      // Do not close if we focused out by clicking on the anchor element. We
+      const triggerEl = this.triggerElement
+      const menuContainer = triggerEl && this.surfaceEl ? this.surfaceEl : this
+      // Do not close if we focused out by clicking on the anchor or trigger element. We
       // can't assume anchor buttons can be the related target because of iOS does
       // not focus buttons.
-      if (this.stayOpenOnFocusout || !this.open || this.pointerPath.includes(anchorEl)) {
+      if (
+        this.stayOpenOnFocusout ||
+        !this.open ||
+        (anchorEl && this.pointerPath.includes(anchorEl)) ||
+        (triggerEl && this.pointerPath.includes(triggerEl))
+      ) {
         return
       }
       if (event.relatedTarget) {
         // Don't close the menu if we are switching focus between menu,
-        // md-menu-item, and md-list or if the anchor was click focused, but check
-        // if length of pointerPath is 0 because that means something was at least
-        // clicked (shift+tab case).
+        // md-menu-item, and md-list or if the anchor/trigger was click focused,
+        // but check if length of pointerPath is 0 because that means something
+        // was at least clicked (shift+tab case).
         if (
           isElementInSubtree(event.relatedTarget, menuContainer) ||
-          (this.pointerPath.length !== 0 && isElementInSubtree(event.relatedTarget, anchorEl))
+          (this.pointerPath.length !== 0 &&
+            ((anchorEl && isElementInSubtree(event.relatedTarget, anchorEl)) ||
+              (triggerEl && isElementInSubtree(event.relatedTarget, triggerEl))))
         ) {
           return
         }
@@ -1007,10 +1014,11 @@ export class Menu extends LitElement {
      * `defaultFocus`, and animates open.
      */
     this.onOpened = async () => {
+      const focusState = this.#pendingTriggerFocus ?? this.defaultFocus
       this.lastFocusedElement = getFocusedElement()
       const items = this.items
       const activeItemRecord = getActiveItem(items)
-      if (activeItemRecord && this.defaultFocus !== FocusState.NONE) {
+      if (activeItemRecord && focusState !== FocusState.NONE) {
         activeItemRecord.item.tabIndex = -1
       }
       let animationAborted = !this.quick
@@ -1023,7 +1031,7 @@ export class Menu extends LitElement {
         // This must come after the opening animation or else it may focus one of
         // the items before the animation has begun and causes the list to slide
         // (block-padding-of-the-menu)px at the end of the animation
-        switch (this.defaultFocus) {
+        switch (focusState) {
           case FocusState.FIRST_ITEM:
             const first = getFirstActivatableItem(items)
             if (first) {
@@ -1049,7 +1057,7 @@ export class Menu extends LitElement {
             break
         }
       } finally {
-        this.#restorePendingDefaultFocus()
+        this.#pendingTriggerFocus = null
       }
       if (!animationAborted) {
         this.dispatchEvent(new Event('opened'))
@@ -1059,7 +1067,7 @@ export class Menu extends LitElement {
      * Animates closed.
      */
     this.beforeClose = async () => {
-      this.#restorePendingDefaultFocus()
+      this.#pendingTriggerFocus = null
       this.open = false
       if (!this.skipRestoreFocus) {
         const restoreTarget =
@@ -1177,6 +1185,9 @@ export class Menu extends LitElement {
 
     if (!changed.has('open')) {
       return
+    }
+    if (!this.open) {
+      this.#pendingTriggerFocus = null
     }
     const hasTrigger = this.#hasTrigger || Boolean(this.triggerElement)
     if (hasTrigger || this.open) {
@@ -1341,13 +1352,6 @@ export class Menu extends LitElement {
     }
     return event?.target === trigger || Boolean(trigger.contains?.(event?.target))
   }
-  #restorePendingDefaultFocus() {
-    if (this.#hasPendingDefaultFocusRestore) {
-      this.defaultFocus = this.#pendingDefaultFocusRestore
-      this.#pendingDefaultFocusRestore = undefined
-      this.#hasPendingDefaultFocusRestore = false
-    }
-  }
   handleTriggerClick(event) {
     if (event?.defaultPrevented) {
       return
@@ -1356,7 +1360,11 @@ export class Menu extends LitElement {
     if (!trigger || this.#isTriggerDisabled(trigger)) {
       return
     }
-    this.open = !this.open
+    if (this.open) {
+      this.close()
+    } else {
+      this.show()
+    }
   }
   handleTriggerKeydown(event) {
     if (event?.defaultPrevented) {
@@ -1374,20 +1382,19 @@ export class Menu extends LitElement {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (this.open) {
-        const item = event.key === 'ArrowUp' ? getLastActivatableItem(this.items) : getFirstActivatableItem(this.items)
+        const items = this.items
+        const item = event.key === 'ArrowUp' ? getLastActivatableItem(items) : getFirstActivatableItem(items)
         if (item) {
-          this.listController.onDeactivateItems()
+          const activeItemRecord = getActiveItem(items)
+          if (activeItemRecord) {
+            activeItemRecord.item.tabIndex = -1
+          }
           item.tabIndex = 0
           item.focus?.()
         }
         return
       }
-      const targetFocus = event.key === 'ArrowUp' ? FocusState.LAST_ITEM : FocusState.FIRST_ITEM
-      if (!this.#hasPendingDefaultFocusRestore) {
-        this.#pendingDefaultFocusRestore = this.defaultFocus
-        this.#hasPendingDefaultFocusRestore = true
-      }
-      this.defaultFocus = targetFocus
+      this.#pendingTriggerFocus = event.key === 'ArrowUp' ? FocusState.LAST_ITEM : FocusState.FIRST_ITEM
       this.show()
     }
   }
@@ -1794,6 +1801,7 @@ export class Menu extends LitElement {
     this.stayOpenOnFocusout = false
   }
   close() {
+    this.#pendingTriggerFocus = null
     this.open = false
     const maybeSubmenu = this.slotItems
     maybeSubmenu.forEach((item) => {
