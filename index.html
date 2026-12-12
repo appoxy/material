@@ -1625,13 +1625,11 @@
 }
 &lt;/script&gt;
 
-&lt;!-- 3. Auto-load components on demand (or import individual modules) --&gt;
+&lt;!-- 3. Import components anywhere --&gt;
 &lt;script type="module"&gt;
-  import 'material/autoloader.js'
-  // Or import individual modules explicitly:
-  // import 'material/buttons/button.js'
-  // import 'material/icon/icon.js'
-  // import 'material/text/text-field.js'
+  import 'material/buttons/button.js'
+  import 'material/icon/icon.js'
+  import 'material/text/text-field.js'
 &lt;/script&gt;
 
 &lt;!-- 4. Use components directly --&gt;
@@ -2867,9 +2865,9 @@ import 'material/indicators/progress.js'</code></pre>
       }
     </script>
 
-    <!-- Showcase Snippet & CodePen Helpers (canonical TAG_TO_MODULE from autoloader-core.js) -->
+    <!-- Showcase Snippet & CodePen Helpers (canonical TAG_TO_MODULE from tag-registry.js) -->
     <script type="module">
-      import { TAG_TO_MODULE } from './autoloader-core.js'
+      import { TAG_TO_MODULE } from './tag-registry.js'
 
       const SHOWCASE_CDN_IMPORTMAP = `{
   "imports": {

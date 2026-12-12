@@ -88,22 +88,7 @@ Add this importmap to the `<head>` section of your app/site:
 
 ### Start using the components!
 
-Use the native ESM autoloader to lazy-load only the `md-*` components present in your DOM (including dynamically added elements):
-
-```html
-<script type="module">
-  import 'material/autoloader.js'
-</script>
-
-<div>
-  <md-text-field color="outlined" label="Name" required minlength="4"></md-text-field>
-  <md-button color="filled">Save</md-button>
-</div>
-```
-
-For custom elements rendered inside a `ShadowRoot`, call `discover(this.shadowRoot)` from `material/autoloader.js` to lazy-load unregistered tags.
-
-Or import individual component modules explicitly:
+Then you can start using all the components like this:
 
 ```html
 <script type="module">

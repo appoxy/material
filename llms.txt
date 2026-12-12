@@ -19,7 +19,7 @@
 | `<md-circular-progress>`, `<md-linear-progress>` | `<md-progress type="circular \| linear">` | `material/indicators/progress.js` |
 | `<md-bottom-sheet>` | `<md-sheet position="bottom \| end \| start">` | `material/sheet/sheet.js` |
 
-- Always import only the specific component modules you use in production, or use `import 'material/autoloader.js'` to lazy-load only the `md-*` elements present in the DOM (avoid `material/all.js` and `material/common.js` outside quick prototypes).
+- Always import only the specific component modules you use in production (avoid `material/all.js` and `material/common.js` outside quick prototypes).
 - For `<md-switch>`, the checked state property/attribute is `selected` (`e.target.selected`), **not** `checked` (`<md-checkbox>` and `<md-radio>` use `checked`).
 - `<md-icon>` requires the **Material Symbols Outlined** font stylesheet in `<head>` when using ligature names (e.g. `<md-icon>search</md-icon>`), or you can slot an inline `<svg viewBox="0 0 24 24">`.
 
@@ -52,17 +52,6 @@ Add the import map and Google Fonts (Material Symbols + typeface) to `<head>`:
       "material/": "https://cdn.jsdelivr.net/gh/appoxy/material@3/"
     }
   }
-</script>
-```
-
-Then either lazy-load components on demand with the native ESM autoloader, or import individual component modules explicitly:
-
-```html
-<script type="module">
-  import 'material/autoloader.js'
-  // For components inside a custom ShadowRoot:
-  // import { discover } from 'material/autoloader.js'
-  // discover(this.shadowRoot)
 </script>
 ```
 
