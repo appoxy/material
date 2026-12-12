@@ -2833,53 +2833,41 @@ import 'material/indicators/progress.js'</code></pre>
         })
       }
 
-      const SHOWCASE_TAG_TO_MODULE = {
-        'md-app-bar': 'material/app/bar.js',
-        'md-badge': 'material/badge/badge.js',
-        'md-button': 'material/buttons/button.js',
-        'md-button-group': 'material/buttons/button-group.js',
-        'md-fab': 'material/buttons/fab.js',
-        'md-fab-menu': 'material/buttons/fab-menu.js',
-        'md-fab-menu-item': 'material/buttons/fab-menu-item.js',
-        'md-icon-button': 'material/buttons/icon-button.js',
-        'md-split-button': 'material/buttons/split-button.js',
-        'md-card': 'material/card/card.js',
-        'md-carousel': 'material/carousel/carousel.js',
-        'md-carousel-item': 'material/carousel/carousel-item.js',
-        'md-checkbox': 'material/checkbox/checkbox.js',
-        'md-chip': 'material/chips/chip.js',
-        'md-chip-set': 'material/chips/chip-set.js',
-        'md-dialog': 'material/dialog/dialog.js',
-        'md-divider': 'material/divider/divider.js',
-        'md-icon': 'material/icon/icon.js',
-        'md-loading': 'material/indicators/loading.js',
-        'md-progress': 'material/indicators/progress.js',
-        'md-list': 'material/list/list.js',
-        'md-list-item': 'material/list/list-item.js',
-        'md-menu': 'material/menu/menu.js',
-        'md-menu-item': 'material/menu/menu-item.js',
-        'md-sub-menu': 'material/menu/sub-menu.js',
-        'md-nav-bar': 'material/nav/bar.js',
-        'md-nav-item': 'material/nav/item.js',
-        'md-nav-rail': 'material/nav/rail.js',
-        'md-date-picker': 'material/pickers/date-picker.js',
-        'md-datetime-picker-dialog': 'material/pickers/datetime-picker-dialog.js',
-        'md-time-picker': 'material/pickers/time-picker.js',
-        'md-radio': 'material/radio/radio.js',
-        'md-search': 'material/search/search.js',
-        'md-select': 'material/select/select.js',
-        'md-select-option': 'material/select/select-option.js',
-        'md-sheet': 'material/sheet/sheet.js',
-        'md-slider': 'material/slider/slider.js',
-        'md-snackbar': 'material/snackbar/snackbar.js',
-        'md-switch': 'material/switch/switch.js',
-        'md-tab': 'material/tabs/tab.js',
-        'md-tabs': 'material/tabs/tabs.js',
-        'md-scroll-field': 'material/text/scroll-field.js',
-        'md-scroll-field-group': 'material/text/scroll-field-group.js',
-        'md-text-field': 'material/text/text-field.js',
-        'md-tooltip': 'material/tooltip/tooltip.js',
+      // Component Showcase Filtering
+      function filterShowcase(category, el) {
+        document.querySelectorAll('.filter-chip').forEach((chip) => chip.classList.remove('active'))
+        el.classList.add('active')
+
+        document.querySelectorAll('.showcase-card').forEach((card) => {
+          if (category === 'all' || card.getAttribute('data-category') === category) {
+            card.style.display = 'flex'
+          } else {
+            card.style.display = 'none'
+          }
+        })
       }
+
+      // Trigger Snackbars
+      function triggerHeroSnackbar() {
+        const snackbar = document.getElementById('globalSnackbar')
+        if (snackbar) {
+          snackbar.message = '⚡ Live Material 3 snackbar activated!'
+          snackbar.show()
+        }
+      }
+
+      function triggerToast() {
+        const snackbar = document.getElementById('globalSnackbar')
+        if (snackbar) {
+          snackbar.message = '🚀 Material 3 Expressive motion in pure ESM!'
+          snackbar.show()
+        }
+      }
+    </script>
+
+    <!-- Showcase Snippet & CodePen Helpers (canonical TAG_TO_MODULE from tag-registry.js) -->
+    <script type="module">
+      import { TAG_TO_MODULE } from './tag-registry.js'
 
       const SHOWCASE_CDN_IMPORTMAP = `{
   "imports": {
@@ -2899,7 +2887,7 @@ import 'material/indicators/progress.js'</code></pre>
         const imports = []
         const seen = new Set()
         for (const match of markup.matchAll(/<(md-[\w-]+)\b/gi)) {
-          const mod = SHOWCASE_TAG_TO_MODULE[match[1].toLowerCase()]
+          const mod = TAG_TO_MODULE[match[1].toLowerCase()]
           if (mod && !seen.has(mod)) {
             seen.add(mod)
             imports.push(`import '${mod}'`)
@@ -2908,7 +2896,7 @@ import 'material/indicators/progress.js'</code></pre>
         return imports
       }
 
-      function copyShowcaseSnippet(button) {
+      window.copyShowcaseSnippet = function copyShowcaseSnippet(button) {
         const card = button.closest('.showcase-card')
         const rawMarkup = card?.querySelector('.showcase-snippet')?.textContent?.trim() || ''
         const imports = getShowcaseImports(rawMarkup)
@@ -2919,7 +2907,7 @@ import 'material/indicators/progress.js'</code></pre>
         copySnippet(runnable, button)
       }
 
-      function openShowcaseInCodePen(button) {
+      window.openShowcaseInCodePen = function openShowcaseInCodePen(button) {
         const card = button.closest('.showcase-card')
         const title = card?.querySelector('.showcase-header h3')?.textContent?.trim() || 'Demo'
         const rawMarkup = card?.querySelector('.showcase-snippet')?.textContent?.trim() || ''
@@ -2953,37 +2941,6 @@ md-carousel { width: 100%; height: 220px; }`,
         document.body.appendChild(form)
         form.submit()
         form.remove()
-      }
-
-      // Component Showcase Filtering
-      function filterShowcase(category, el) {
-        document.querySelectorAll('.filter-chip').forEach((chip) => chip.classList.remove('active'))
-        el.classList.add('active')
-
-        document.querySelectorAll('.showcase-card').forEach((card) => {
-          if (category === 'all' || card.getAttribute('data-category') === category) {
-            card.style.display = 'flex'
-          } else {
-            card.style.display = 'none'
-          }
-        })
-      }
-
-      // Trigger Snackbars
-      function triggerHeroSnackbar() {
-        const snackbar = document.getElementById('globalSnackbar')
-        if (snackbar) {
-          snackbar.message = '⚡ Live Material 3 snackbar activated!'
-          snackbar.show()
-        }
-      }
-
-      function triggerToast() {
-        const snackbar = document.getElementById('globalSnackbar')
-        if (snackbar) {
-          snackbar.message = '🚀 Material 3 Expressive motion in pure ESM!'
-          snackbar.show()
-        }
       }
     </script>
 
