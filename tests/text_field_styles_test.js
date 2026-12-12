@@ -146,6 +146,7 @@ function parseTopLevelRules(styles) {
     .replace(/\/\*[\s\S]*?\*\//g, '')
 
   const rules = new Map()
+  const duplicates = []
   const withoutAtRules = cssText.replace(/@media[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
   const ruleRegex = /([^{}]+)\{([^{}]*)\}/g
 
@@ -162,16 +163,19 @@ function parseTopLevelRules(styles) {
         .trim()
         .replace(/\s+/g, ' ')
       if (prop) {
+        if (Object.hasOwn(decls, prop)) {
+          duplicates.push({ selector, prop })
+        }
         decls[prop] = value
       }
     }
     rules.set(selector, decls)
   }
-  return rules
+  return { rules, duplicates }
 }
 
 describe('md-text-field hoisted CSS tokens', () => {
-  const rules = parseTopLevelRules(TextField.styles)
+  const { rules, duplicates } = parseTopLevelRules(TextField.styles)
   const baseHost = rules.get(':host')
   const outlined = rules.get(OUTLINED_SELECTOR)
   const filled = rules.get(FILLED_SELECTOR)
@@ -202,6 +206,15 @@ describe('md-text-field hoisted CSS tokens', () => {
   })
 
   it('contains zero duplicate --_* declarations across base :host and variant blocks', () => {
+    const duplicateInternalInHostBlocks = duplicates.filter(
+      ({ selector, prop }) => selector.includes(':host') && prop.startsWith('--_'),
+    )
+    assert.deepEqual(
+      duplicateInternalInHostBlocks,
+      [],
+      'host blocks must not declare any --_* token more than once for the same selector',
+    )
+
     const baseInternalSet = new Set(Object.keys(baseHost).filter((prop) => prop.startsWith('--_')))
     const outlinedInternal = Object.keys(outlined).filter((prop) => prop.startsWith('--_'))
     const filledInternal = Object.keys(filled).filter((prop) => prop.startsWith('--_'))
