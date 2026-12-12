@@ -5,7 +5,7 @@
  */
 import { LitElement, html, css, nothing } from 'lit'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
-import { TAG_TO_MODULE } from '../autoloader.js'
+import { TAG_TO_MODULE, createAutoloader } from '../autoloader-core.js'
 
 /**
  * Canonical 26 component directories in appoxy/material.
@@ -1534,24 +1534,19 @@ async function ensureMarkedDownLoaded() {
   return markedDownPromise
 }
 
-const loadedModulePromises = new Map()
+const docsElementLoader = createAutoloader()
 
 async function ensureCustomElementsLoaded(tags = []) {
   const pending = []
   for (const tag of tags) {
-    const mod = TAG_TO_MODULE[tag]
-    if (!mod) continue
-    let promise = loadedModulePromises.get(mod)
-    if (!promise) {
-      const relPath = '../' + mod.slice('material/'.length)
-      const modUrl = new URL(relPath, import.meta.url).href
-      promise = import(modUrl).catch((err) => {
-        loadedModulePromises.delete(mod)
-        console.warn(`Failed to lazy-load ${mod}:`, err)
-      })
-      loadedModulePromises.set(mod, promise)
+    const promise = docsElementLoader.loadTag(tag)
+    if (promise) {
+      pending.push(
+        promise.catch((err) => {
+          console.warn(`Failed to lazy-load ${TAG_TO_MODULE[tag]}:`, err)
+        }),
+      )
     }
-    pending.push(promise)
   }
   if (pending.length > 0) {
     await Promise.all(pending)

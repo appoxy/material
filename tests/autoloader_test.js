@@ -8,7 +8,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { TAG_TO_MODULE, createAutoloader, discover, resolveModuleUrl } from '../autoloader.js'
+import { TAG_TO_MODULE, createAutoloader, resolveModuleUrl } from '../autoloader-core.js'
+import { TAG_TO_MODULE as AUTOLOADER_TAG_TO_MODULE, discover, stop } from '../autoloader.js'
 
 const rootDir = path.resolve(import.meta.dirname, '..')
 const EXCLUDED_DIRS = new Set(['.git', 'node_modules', 'internal', 'tests', 'demo', 'docs'])
@@ -36,11 +37,53 @@ describe('Native ESM autoloader & canonical tag registry', () => {
   const publicElements = findPublicDefinedElements(rootDir)
 
   it('has zero lit imports and imports cleanly in Node without DOM globals', async () => {
-    const autoloaderSrc = fs.readFileSync(path.join(rootDir, 'autoloader.js'), 'utf8')
-    assert.doesNotMatch(autoloaderSrc, /\bfrom\s+['"]lit(?:\/|['"])/)
-    assert.doesNotMatch(autoloaderSrc, /\bimport\s+['"]lit(?:\/|['"])/)
+    for (const file of ['autoloader.js', 'autoloader-core.js']) {
+      const src = fs.readFileSync(path.join(rootDir, file), 'utf8')
+      assert.doesNotMatch(src, /\bfrom\s+['"]lit(?:\/|['"])/, `${file} must not import lit`)
+      assert.doesNotMatch(src, /\bimport\s+['"]lit(?:\/|['"])/, `${file} must not import lit`)
+    }
+    assert.strictEqual(AUTOLOADER_TAG_TO_MODULE, TAG_TO_MODULE)
     assert.deepEqual(await discover(null), [])
     assert.deepEqual(await discover(undefined), [])
+    // Calling stop() in Node is a safe no-op
+    assert.doesNotThrow(() => stop())
+  })
+
+  it('keeps autoloader-core.js side-effect free even when browser DOM globals exist', async () => {
+    const prevDoc = globalThis.document
+    const prevMO = globalThis.MutationObserver
+    let observerCreated = false
+    let queried = false
+    let listenerAdded = false
+
+    globalThis.document = {
+      documentElement: {},
+      querySelectorAll() {
+        queried = true
+        return []
+      },
+      addEventListener() {
+        listenerAdded = true
+      },
+    }
+    globalThis.MutationObserver = class {
+      constructor() {
+        observerCreated = true
+      }
+      observe() {}
+      disconnect() {}
+    }
+
+    try {
+      const core = await import(`../autoloader-core.js?sideEffectCheck=${Date.now()}`)
+      assert.ok(core.TAG_TO_MODULE)
+      assert.equal(observerCreated, false, 'autoloader-core.js must not instantiate MutationObserver')
+      assert.equal(queried, false, 'autoloader-core.js must not query the DOM on import')
+      assert.equal(listenerAdded, false, 'autoloader-core.js must not register DOM listeners on import')
+    } finally {
+      globalThis.document = prevDoc
+      globalThis.MutationObserver = prevMO
+    }
   })
 
   it('covers all 47 public customElements.define("md-...") declarations in TAG_TO_MODULE', () => {
@@ -113,15 +156,19 @@ describe('Native ESM autoloader & canonical tag registry', () => {
     }
   })
 
-  it('eliminates duplicate tag maps in index.html and docs/docs-app.js', async () => {
+  it('eliminates duplicate tag maps in index.html and docs/docs-app.js without side-effect imports', async () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
     const docsAppSrc = fs.readFileSync(path.join(rootDir, 'docs/docs-app.js'), 'utf8')
 
     assert.doesNotMatch(indexHtml, /\bSHOWCASE_TAG_TO_MODULE\b/)
-    assert.match(indexHtml, /import\s*\{\s*TAG_TO_MODULE\s*\}\s*from\s*['"]\.\/autoloader\.js['"]/)
+    assert.match(indexHtml, /import\s*\{\s*TAG_TO_MODULE\s*\}\s*from\s*['"]\.\/autoloader-core\.js['"]/)
 
     assert.doesNotMatch(docsAppSrc, /export\s+const\s+TAG_TO_MODULE\s*=/)
-    assert.match(docsAppSrc, /import\s*\{\s*TAG_TO_MODULE\s*\}\s*from\s*['"]\.\.\/autoloader\.js['"]/)
+    assert.doesNotMatch(docsAppSrc, /\bloadedModulePromises\b/)
+    assert.match(
+      docsAppSrc,
+      /import\s*\{\s*TAG_TO_MODULE\s*,\s*createAutoloader\s*\}\s*from\s*['"]\.\.\/autoloader-core\.js['"]/,
+    )
 
     const prevCE = globalThis.customElements
     globalThis.customElements ??= {
@@ -258,5 +305,188 @@ describe('Native ESM autoloader & canonical tag registry', () => {
     assert.equal(retryResults.length, 2)
     assert.ok(retryResults.every((r) => r.status === 'fulfilled'))
     assert.deepEqual(importedTags, ['md-dialog', 'md-button', 'md-dialog'])
+  })
+
+  it('skips matches() and querySelectorAll() on non-Material leaf elements', async () => {
+    let matchesCalled = false
+    let querySelectorAllCalled = false
+    let importerCalled = false
+
+    const { discover: testDiscover } = createAutoloader({
+      customElementsRegistry: { get: () => undefined },
+      importer: async () => {
+        importerCalled = true
+      },
+    })
+
+    const leafDiv = {
+      tagName: 'DIV',
+      childElementCount: 0,
+      matches() {
+        matchesCalled = true
+        return true
+      },
+      querySelectorAll() {
+        querySelectorAllCalled = true
+        return []
+      },
+    }
+
+    const res = await testDiscover(leafDiv)
+    assert.deepEqual(res, [])
+    assert.equal(matchesCalled, false, 'Expected matches() not to be called for non-registry tag')
+    assert.equal(querySelectorAllCalled, false, 'Expected querySelectorAll() not to be called for leaf element')
+    assert.equal(importerCalled, false)
+  })
+
+  it('auto-starts MutationObserver immediately when documentElement exists, filters addedNodes to element nodes, and supports stop()', async () => {
+    const prevDoc = globalThis.document
+    const prevMO = globalThis.MutationObserver
+
+    const observedCalls = []
+    let disconnected = false
+    let observerCallback = null
+    const queriedRoots = []
+
+    const documentElement = { tagName: 'HTML' }
+    globalThis.document = {
+      documentElement,
+      querySelectorAll(selector) {
+        queriedRoots.push({ root: 'document', selector })
+        return []
+      },
+      addEventListener() {
+        throw new Error('Should not wait for DOMContentLoaded when documentElement exists')
+      },
+      removeEventListener() {},
+    }
+
+    globalThis.MutationObserver = class {
+      constructor(cb) {
+        observerCallback = cb
+      }
+      observe(target, options) {
+        observedCalls.push({ target, options })
+      }
+      disconnect() {
+        disconnected = true
+      }
+    }
+
+    try {
+      const mod = await import(`../autoloader.js?testImmediate=${Date.now()}`)
+      assert.equal(queriedRoots.length, 1, 'Expected immediate discover(document) pass')
+      assert.equal(queriedRoots[0].selector, ':not(:defined)')
+      assert.equal(observedCalls.length, 1)
+      assert.strictEqual(observedCalls[0].target, documentElement)
+      assert.deepEqual(observedCalls[0].options, { childList: true, subtree: true })
+
+      // Trigger MutationObserver callback with mixed node types
+      let elementQueried = false
+      let textNodeQueried = false
+      let commentNodeQueried = false
+
+      observerCallback([
+        {
+          addedNodes: [
+            {
+              nodeType: 3, // TEXT_NODE
+              querySelectorAll() {
+                textNodeQueried = true
+                return []
+              },
+            },
+            {
+              nodeType: 8, // COMMENT_NODE
+              querySelectorAll() {
+                commentNodeQueried = true
+                return []
+              },
+            },
+            {
+              nodeType: 1, // ELEMENT_NODE
+              tagName: 'DIV',
+              childElementCount: 1,
+              querySelectorAll(selector) {
+                assert.equal(selector, ':not(:defined)')
+                elementQueried = true
+                return []
+              },
+            },
+          ],
+        },
+      ])
+
+      assert.equal(textNodeQueried, false, 'Text nodes must be ignored by MutationObserver')
+      assert.equal(commentNodeQueried, false, 'Comment nodes must be ignored by MutationObserver')
+      assert.equal(elementQueried, true, 'Element nodes (nodeType === 1) must trigger discovery')
+
+      mod.stop()
+      assert.equal(disconnected, true, 'stop() must disconnect the MutationObserver')
+    } finally {
+      globalThis.document = prevDoc
+      globalThis.MutationObserver = prevMO
+    }
+  })
+
+  it('defers startup to DOMContentLoaded ({ once: true }) when documentElement is absent and cleans up on stop()', async () => {
+    const prevDoc = globalThis.document
+    const prevMO = globalThis.MutationObserver
+
+    const listeners = []
+    const removedListeners = []
+    const observedCalls = []
+    let docQueried = 0
+    let disconnected = false
+
+    const doc = {
+      documentElement: null,
+      querySelectorAll() {
+        docQueried++
+        return []
+      },
+      addEventListener(type, fn, options) {
+        listeners.push({ type, fn, options })
+      },
+      removeEventListener(type, fn) {
+        removedListeners.push({ type, fn })
+      },
+    }
+    globalThis.document = doc
+    globalThis.MutationObserver = class {
+      observe(target, options) {
+        observedCalls.push({ target, options })
+      }
+      disconnect() {
+        disconnected = true
+      }
+    }
+
+    try {
+      const mod = await import(`../autoloader.js?testDeferred=${Date.now()}`)
+      assert.equal(docQueried, 0, 'Must not discover before documentElement exists')
+      assert.equal(observedCalls.length, 0, 'Must not observe before documentElement exists')
+      assert.equal(listeners.length, 1)
+      assert.equal(listeners[0].type, 'DOMContentLoaded')
+      assert.deepEqual(listeners[0].options, { once: true })
+
+      // Simulate DOMContentLoaded firing once documentElement is available
+      doc.documentElement = { tagName: 'HTML' }
+      listeners[0].fn()
+
+      assert.equal(docQueried, 1, 'Expected discover(document) on DOMContentLoaded')
+      assert.equal(observedCalls.length, 1)
+      assert.strictEqual(observedCalls[0].target, doc.documentElement)
+      assert.deepEqual(observedCalls[0].options, { childList: true, subtree: true })
+
+      mod.stop()
+      assert.equal(disconnected, true)
+      assert.equal(removedListeners.length, 1)
+      assert.equal(removedListeners[0].type, 'DOMContentLoaded')
+      assert.strictEqual(removedListeners[0].fn, listeners[0].fn)
+    } finally {
+      globalThis.document = prevDoc
+      globalThis.MutationObserver = prevMO
+    }
   })
 })
