@@ -44,32 +44,41 @@ function getCssText(styles) {
 }
 
 // Icon font-size rules use px intentionally for Material Symbols icon glyph dimensions.
-const ICON_FONT_SIZE_ALLOWLIST = new Set([
-  'buttons/button.js:font-size: var(--_icon-size, 18px)',
-  'dialog/dialog.js:font-size: var(--md-dialog-icon-size, 24px)',
-  'icon/icon.js:font-size: var(--md-icon-size, 24px)',
-  'menu/menu-item.js:font-size: var(--md-menu-item-icon-size, 20px)',
-  'pickers/date-picker.js:font-size: 18px',
-  'snackbar/snackbar.js:font-size: 24px',
+const ICON_FONT_SIZE_ALLOWLIST = new Map([
+  ['buttons/button.js:font-size: var(--_icon-size, 18px)', 1],
+  ['dialog/dialog.js:font-size: var(--md-dialog-icon-size, 24px)', 1],
+  ['icon/icon.js:font-size: var(--md-icon-size, 24px)', 1],
+  ['menu/menu-item.js:font-size: var(--md-menu-item-icon-size, 20px)', 2],
+  ['pickers/date-picker.js:font-size: 18px', 1],
+  ['snackbar/snackbar.js:font-size: 24px', 1],
 ])
 
 describe('component typography units (rem standardization)', () => {
   it('uses rem (never px) for all non-icon text font-size, line-height, and letter-spacing declarations across library components', () => {
     const violations = []
+    const allowlistCounts = new Map()
     const declRe =
-      /(?:font-size|line-height|letter-spacing|--[a-z0-9_-]*(?:typescale|text-size|text-line-height|text-tracking|headline-size|subhead-size|label-size|title-size|content-size|font-size))\s*:[^;{}]*\b\d*\.?\d+px\b[^;{}]*/gi
+      /(?<![a-z0-9_-])(?:font|font-size|line-height|letter-spacing|--[a-z0-9_-]*(?:typescale|text-size|text-line-height|text-tracking|text-type|headline-size|subhead-size|label-size|title-size|content-size|font-size))\s*:[^;{}]*\b\d*\.?\d+px\b[^;{}]*/gi
 
     for (const { full, rel } of walkLibraryFiles(rootDir)) {
-      const src = fs.readFileSync(full, 'utf8')
+      const posixRel = rel.replaceAll('\\', '/')
+      const src = fs.readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
       for (const match of src.matchAll(declRe)) {
         const normalized = match[0].replace(/\s+/g, ' ').trim()
-        if (ICON_FONT_SIZE_ALLOWLIST.has(`${rel}:${normalized}`)) continue
+        const key = `${posixRel}:${normalized}`
+        if (ICON_FONT_SIZE_ALLOWLIST.has(key)) {
+          allowlistCounts.set(key, (allowlistCounts.get(key) ?? 0) + 1)
+          continue
+        }
         const line = src.slice(0, match.index).split('\n').length
-        violations.push(`${rel}:${line}: ${normalized}`)
+        violations.push(`${posixRel}:${line}: ${normalized}`)
       }
     }
 
     assert.deepEqual(violations, [], `Unexpected px typography declarations:\n${violations.join('\n')}`)
+    for (const [key, expected] of ICON_FONT_SIZE_ALLOWLIST) {
+      assert.equal(allowlistCounts.get(key) ?? 0, expected, `Expected ${expected} allowlisted match(es) for ${key}`)
+    }
   })
 
   it('wires md-button :host typography to --_label-text-* tokens and uses rem across all size variants', async () => {

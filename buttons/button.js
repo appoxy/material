@@ -382,6 +382,9 @@ export class Button extends buttonBaseClass {
           --md-sys-typescale-label-large-weight,
           var(--md-ref-typeface-weight-medium, 500)
         );
+        --_label-text-line-height: var(--md-button-label-text-line-height, var(--_size-label-text-line-height));
+        --_label-text-size: var(--md-button-label-text-size, var(--_size-label-text-size));
+        --_label-text-weight: var(--md-button-label-text-weight, var(--_size-label-text-weight));
         --_container-height: var(--md-button-container-height, var(--_size-height));
         --_full-shape: calc(var(--_container-height) / 2);
         --_square-shape: 12px;
