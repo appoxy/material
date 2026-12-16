@@ -750,10 +750,10 @@ export class TimePicker extends LitElement {
 
     .subhead {
       align-self: flex-start;
-      font-size: 12px;
-      line-height: 16px;
-      font-weight: 500;
-      letter-spacing: 0.5px;
+      font-size: var(--md-sys-typescale-label-medium-size, 0.75rem);
+      line-height: var(--md-sys-typescale-label-medium-line-height, 1rem);
+      font-weight: var(--md-sys-typescale-label-medium-weight, var(--md-ref-typeface-weight-medium, 500));
+      letter-spacing: var(--md-sys-typescale-label-medium-tracking, 0.03125rem);
       color: var(--md-sys-color-on-surface-variant, #49454f);
       margin-bottom: 16px;
     }
@@ -778,8 +778,8 @@ export class TimePicker extends LitElement {
       appearance: none;
       border: none;
       font-family: inherit;
-      font-size: 45px;
-      line-height: 52px;
+      font-size: var(--md-sys-typescale-display-medium-size, 2.8125rem);
+      line-height: var(--md-sys-typescale-display-medium-line-height, 3.25rem);
       font-weight: 400;
       min-width: 92px;
       height: 72px;
@@ -807,8 +807,8 @@ export class TimePicker extends LitElement {
     }
 
     .separator {
-      font-size: 45px;
-      line-height: 52px;
+      font-size: var(--md-sys-typescale-display-medium-size, 2.8125rem);
+      line-height: var(--md-sys-typescale-display-medium-line-height, 3.25rem);
       margin: 0 2px;
       color: var(--md-sys-color-on-surface, #1d1b20);
     }
@@ -835,8 +835,8 @@ export class TimePicker extends LitElement {
       border-radius: 8px;
       background-color: var(--md-sys-color-surface-container-highest, #e6e0e9);
       --md-text-field-container-shape: 8px;
-      --md-text-field-input-text-size: 40px;
-      --md-text-field-input-text-line-height: 48px;
+      --md-text-field-input-text-size: 2.5rem;
+      --md-text-field-input-text-line-height: 3rem;
       --md-text-field-top-space: 12px;
       --md-text-field-bottom-space: 12px;
       --md-text-field-leading-space: 6px;
@@ -850,8 +850,8 @@ export class TimePicker extends LitElement {
     }
 
     .time-input[error] {
-      --md-text-field-input-text-size: 24px;
-      --md-text-field-input-text-line-height: 32px;
+      --md-text-field-input-text-size: var(--md-sys-typescale-headline-small-size, 1.5rem);
+      --md-text-field-input-text-line-height: var(--md-sys-typescale-headline-small-line-height, 2rem);
       --md-text-field-leading-space: 6px;
       --md-text-field-trailing-space: 2px;
     }
@@ -860,15 +860,15 @@ export class TimePicker extends LitElement {
       display: inline-flex;
       align-items: center;
       height: 72px;
-      font-size: 40px;
+      font-size: 2.5rem;
       line-height: 1;
       margin: 0;
     }
 
     .input-caption {
       margin-top: 6px;
-      font-size: 12px;
-      line-height: 16px;
+      font-size: var(--md-sys-typescale-body-small-size, 0.75rem);
+      line-height: var(--md-sys-typescale-body-small-line-height, 1rem);
       color: var(--md-sys-color-on-surface-variant, #49454f);
     }
 
@@ -899,7 +899,7 @@ export class TimePicker extends LitElement {
       align-items: center;
       justify-content: center;
       padding: 0 8px;
-      font-size: 14px;
+      font-size: var(--md-sys-typescale-label-large-size, 0.875rem);
       font-weight: 500;
       cursor: pointer;
       color: var(--md-sys-color-on-surface-variant, #49454f);
@@ -993,12 +993,15 @@ export class TimePicker extends LitElement {
 
     .number {
       position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 44px;
       height: 44px;
-      line-height: 44px;
+      line-height: 1;
       text-align: center;
       transform: translate(-50%, -50%);
-      font-size: 15px;
+      font-size: 0.9375rem;
       color: var(--md-sys-color-on-surface, #1d1b20);
       pointer-events: none;
       z-index: 3;
@@ -1007,8 +1010,7 @@ export class TimePicker extends LitElement {
     .number.inner {
       width: 36px;
       height: 36px;
-      line-height: 36px;
-      font-size: 13px;
+      font-size: 0.8125rem;
       color: var(--md-sys-color-on-surface-variant, #49454f);
     }
 

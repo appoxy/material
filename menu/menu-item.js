@@ -154,7 +154,7 @@ export const menuItemStyles = css`
       --md-menu-item-label-text-weight,
       var(--md-sys-typescale-label-large-weight, var(--md-ref-typeface-weight-medium, 500))
     );
-    letter-spacing: var(--md-menu-item-label-text-tracking, var(--md-sys-typescale-label-large-tracking, 0.1px));
+    letter-spacing: var(--md-menu-item-label-text-tracking, var(--md-sys-typescale-label-large-tracking, 0.00625rem));
     min-height: var(--md-menu-item-one-line-container-height, 48px);
     gap: var(--md-menu-item-between-space, 8px);
     padding-top: var(--md-menu-item-top-space, 8px);
@@ -177,7 +177,7 @@ export const menuItemStyles = css`
       --md-menu-item-supporting-text-weight,
       var(--md-sys-typescale-body-small-weight, var(--md-ref-typeface-weight-regular, 400))
     );
-    letter-spacing: var(--md-menu-item-supporting-text-tracking, var(--md-sys-typescale-body-small-tracking, 0.4px));
+    letter-spacing: var(--md-menu-item-supporting-text-tracking, var(--md-sys-typescale-body-small-tracking, 0.025rem));
   }
   [slot='trailing-supporting-text'] {
     color: var(--md-menu-item-trailing-supporting-text-color, var(--md-sys-color-on-surface-variant, #49454f));

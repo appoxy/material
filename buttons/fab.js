@@ -215,15 +215,27 @@ export class Fab extends LitElement {
       }
 
       .fab.medium .label {
-        font-size: 22px;
-        line-height: 28px;
-        font-weight: 400;
+        font-size: var(--md-fab-medium-label-text-size, var(--md-sys-typescale-title-large-size, 1.375rem));
+        line-height: var(
+          --md-fab-medium-label-text-line-height,
+          var(--md-sys-typescale-title-large-line-height, 1.75rem)
+        );
+        font-weight: var(
+          --md-fab-medium-label-text-weight,
+          var(--md-sys-typescale-title-large-weight, var(--md-ref-typeface-weight-regular, 400))
+        );
       }
 
       .fab.large .label {
-        font-size: 24px;
-        line-height: 32px;
-        font-weight: 400;
+        font-size: var(--md-fab-large-label-text-size, var(--md-sys-typescale-headline-small-size, 1.5rem));
+        line-height: var(
+          --md-fab-large-label-text-line-height,
+          var(--md-sys-typescale-headline-small-line-height, 2rem)
+        );
+        font-weight: var(
+          --md-fab-large-label-text-weight,
+          var(--md-sys-typescale-headline-small-weight, var(--md-ref-typeface-weight-regular, 400))
+        );
       }
 
       .fab.large {

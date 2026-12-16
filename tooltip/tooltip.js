@@ -107,8 +107,8 @@ export class Tooltip extends LitElement {
         border-radius: 4px;
         padding: 4px 8px;
         font-family: var(--md-sys-typescale-body-small-font, var(--md-ref-typeface-plain, Roboto));
-        font-size: var(--md-sys-typescale-body-small-size, 12px);
-        line-height: var(--md-sys-typescale-body-small-line-height, 16px);
+        font-size: var(--md-sys-typescale-body-small-size, 0.75rem);
+        line-height: var(--md-sys-typescale-body-small-line-height, 1rem);
         font-weight: var(--md-sys-typescale-body-small-weight, 400);
         opacity: 0;
         visibility: hidden;
@@ -136,8 +136,8 @@ export class Tooltip extends LitElement {
         border-radius: 12px;
         padding: 12px 16px;
         font-family: var(--md-sys-typescale-body-medium-font, var(--md-ref-typeface-plain, Roboto));
-        font-size: var(--md-sys-typescale-body-medium-size, 14px);
-        line-height: var(--md-sys-typescale-body-medium-line-height, 20px);
+        font-size: var(--md-sys-typescale-body-medium-size, 0.875rem);
+        line-height: var(--md-sys-typescale-body-medium-line-height, 1.25rem);
         box-shadow:
           0px 4px 8px 3px rgba(0, 0, 0, 0.15),
           0px 1px 3px rgba(0, 0, 0, 0.3);
