@@ -15,7 +15,7 @@ export class Chip extends LitElement {
     alwaysFocusable: { type: Boolean, attribute: 'always-focusable' },
     label: { type: String },
     hasIcon: { type: Boolean, reflect: true },
-    type: { type: String },
+    type: { type: String, reflect: true },
 
     elevated: { type: Boolean },
     href: { type: String },
@@ -26,7 +26,7 @@ export class Chip extends LitElement {
     hasSelectedIcon: { type: Boolean, reflect: true, attribute: 'has-selected-icon' },
     value: { type: String },
 
-    avatar: { type: Boolean },
+    avatar: { type: Boolean, reflect: true },
     removeOnly: { type: Boolean, attribute: 'remove-only' },
   }
 
@@ -386,24 +386,6 @@ export class Chip extends LitElement {
         --_avatar-size: var(--md-input-chip-avatar-size, 24px);
         --_disabled-avatar-opacity: var(--md-input-chip-disabled-avatar-opacity, 0.38);
       }
-      :host([avatar]) {
-        --_container-shape-start-start: var(
-          --md-input-chip-container-shape-start-start,
-          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
-        );
-        --_container-shape-start-end: var(
-          --md-input-chip-container-shape-start-end,
-          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
-        );
-        --_container-shape-end-end: var(
-          --md-input-chip-container-shape-end-end,
-          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
-        );
-        --_container-shape-end-start: var(
-          --md-input-chip-container-shape-end-start,
-          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
-        );
-      }
       .avatar .primary.action {
         padding-inline-start: 4px;
       }
@@ -623,6 +605,7 @@ export class Chip extends LitElement {
       }
     `,
     css`
+      :host(:not([type])),
       :host([type='assist']) {
         --_container-color: var(--md-assist-chip-container-color, var(--md-chip-container-color, none));
         --_disabled-container-color: var(
@@ -1412,6 +1395,24 @@ export class Chip extends LitElement {
         --_icon-label-space: var(--md-input-chip-icon-label-space, 8px);
         --_with-leading-icon-leading-space: var(--md-input-chip-with-leading-icon-leading-space, 8px);
         --_with-trailing-icon-trailing-space: var(--md-input-chip-with-trailing-icon-trailing-space, 8px);
+      }
+      :host([avatar]) {
+        --_container-shape-start-start: var(
+          --md-input-chip-container-shape-start-start,
+          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
+        );
+        --_container-shape-start-end: var(
+          --md-input-chip-container-shape-start-end,
+          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
+        );
+        --_container-shape-end-end: var(
+          --md-input-chip-container-shape-end-end,
+          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
+        );
+        --_container-shape-end-start: var(
+          --md-input-chip-container-shape-end-start,
+          var(--md-input-chip-container-shape, calc(var(--_container-height) / 2))
+        );
       }
     `,
   ]
