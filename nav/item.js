@@ -311,7 +311,7 @@ export class NavigationItem extends LitElement {
         --md-navigation-bar-label-text-line-height,
         var(--md-sys-typescale-label-medium-line-height, 1rem)
       );
-      --_label-text-size: var(--md-navigation-bar-label-text-size, var(--md-sys-typescale-label-medium-size, 12px));
+      --_label-text-size: var(--md-navigation-bar-label-text-size, var(--md-sys-typescale-label-medium-size, 0.75rem));
       --_label-text-tracking: var(--md-navigation-bar-label-text-tracking);
       --_label-text-type: var(
         --md-navigation-bar-label-text-type,
@@ -515,10 +515,10 @@ export class NavigationItem extends LitElement {
       width: 100%;
     }
     .expanded {
-      font-size: 14px;
+      font-size: var(--md-navigation-rail-expanded-label-text-size, var(--md-sys-typescale-label-large-size, 0.875rem));
     }
     .expanded .md3-navigation-tab__label-text {
-      font-size: 14px;
+      font-size: var(--md-navigation-rail-expanded-label-text-size, var(--md-sys-typescale-label-large-size, 0.875rem));
     }
   `
 }

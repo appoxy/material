@@ -760,16 +760,16 @@ export class DatePicker extends LitElement {
     }
 
     .subhead {
-      font-size: 12px;
-      line-height: 16px;
-      letter-spacing: 0.5px;
-      font-weight: 500;
+      font-size: var(--md-sys-typescale-label-medium-size, 0.75rem);
+      line-height: var(--md-sys-typescale-label-medium-line-height, 1rem);
+      letter-spacing: var(--md-sys-typescale-label-medium-tracking, 0.03125rem);
+      font-weight: var(--md-sys-typescale-label-medium-weight, var(--md-ref-typeface-weight-medium, 500));
       color: var(--md-sys-color-on-surface-variant);
     }
 
     .headline {
-      font-size: 32px;
-      line-height: 40px;
+      font-size: var(--md-sys-typescale-headline-large-size, 2rem);
+      line-height: var(--md-sys-typescale-headline-large-line-height, 2.5rem);
       color: var(--md-sys-color-on-surface);
       margin-top: 4px;
     }
@@ -804,7 +804,7 @@ export class DatePicker extends LitElement {
       font-family: inherit;
       border-radius: 20px;
       font-weight: 500;
-      font-size: 14px;
+      font-size: var(--md-sys-typescale-label-large-size, 0.875rem);
       color: var(--md-sys-color-on-surface-variant);
       white-space: nowrap;
     }
@@ -843,12 +843,15 @@ export class DatePicker extends LitElement {
     }
 
     .weekday {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       text-align: center;
-      font-size: 12px;
+      font-size: var(--md-sys-typescale-body-small-size, 0.75rem);
+      line-height: var(--md-sys-typescale-body-small-line-height, 1rem);
       color: var(--md-sys-color-on-surface-variant);
       width: 40px;
       height: 24px;
-      line-height: 24px;
     }
 
     .days {
@@ -863,9 +866,11 @@ export class DatePicker extends LitElement {
     }
 
     .day {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 40px;
       height: 40px;
-      line-height: 40px;
       padding: 0;
       border: none;
       background: transparent;
@@ -873,7 +878,8 @@ export class DatePicker extends LitElement {
       text-align: center;
       border-radius: 50%;
       cursor: pointer;
-      font-size: 14px;
+      font-size: var(--md-sys-typescale-body-medium-size, 0.875rem);
+      line-height: var(--md-sys-typescale-body-medium-line-height, 1.25rem);
       color: var(--md-sys-color-on-surface);
       position: relative;
     }
@@ -896,7 +902,6 @@ export class DatePicker extends LitElement {
       border: 1px solid var(--md-sys-color-primary);
       color: var(--md-sys-color-primary);
       box-sizing: border-box;
-      line-height: 38px;
     }
 
     .day.selected {
@@ -926,7 +931,7 @@ export class DatePicker extends LitElement {
       color: var(--md-sys-color-on-surface);
       cursor: pointer;
       border-radius: 20px;
-      font-size: 14px;
+      font-size: var(--md-sys-typescale-label-large-size, 0.875rem);
       font-weight: 500;
     }
 
@@ -966,7 +971,7 @@ export class DatePicker extends LitElement {
       color: var(--md-sys-color-on-surface);
       cursor: pointer;
       border-radius: 18px;
-      font-size: 14px;
+      font-size: var(--md-sys-typescale-label-large-size, 0.875rem);
       font-weight: 500;
     }
 

@@ -759,7 +759,10 @@ export class Dialog extends LitElement {
           --md-dialog-supporting-text-weight,
           var(--md-sys-typescale-body-medium-weight, var(--md-ref-typeface-weight-regular, 400))
         );
-        letter-spacing: var(--md-dialog-supporting-text-tracking, var(--md-sys-typescale-body-medium-tracking, 0.25px));
+        letter-spacing: var(
+          --md-dialog-supporting-text-tracking,
+          var(--md-sys-typescale-body-medium-tracking, 0.015625rem)
+        );
         height: min-content;
         position: relative;
       }

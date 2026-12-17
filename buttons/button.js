@@ -376,6 +376,15 @@ export class Button extends buttonBaseClass {
     css`
       :host {
         --_size-height: 40px;
+        --_size-label-text-size: var(--md-sys-typescale-label-large-size, 0.875rem);
+        --_size-label-text-line-height: var(--md-sys-typescale-label-large-line-height, 1.25rem);
+        --_size-label-text-weight: var(
+          --md-sys-typescale-label-large-weight,
+          var(--md-ref-typeface-weight-medium, 500)
+        );
+        --_label-text-line-height: var(--md-button-label-text-line-height, var(--_size-label-text-line-height));
+        --_label-text-size: var(--md-button-label-text-size, var(--_size-label-text-size));
+        --_label-text-weight: var(--md-button-label-text-weight, var(--_size-label-text-weight));
         --_container-height: var(--md-button-container-height, var(--_size-height));
         --_full-shape: calc(var(--_container-height) / 2);
         --_square-shape: 12px;
@@ -442,15 +451,9 @@ export class Button extends buttonBaseClass {
           --md-button-label-text-font,
           var(--md-sys-typescale-label-large-font, var(--md-ref-typeface-plain, Roboto))
         );
-        --_label-text-line-height: var(
-          --md-button-label-text-line-height,
-          var(--md-sys-typescale-label-large-line-height, 1.25rem)
-        );
-        --_label-text-size: var(--md-button-label-text-size, var(--md-sys-typescale-label-large-size, 0.875rem));
-        --_label-text-weight: var(
-          --md-button-label-text-weight,
-          var(--md-sys-typescale-label-large-weight, var(--md-ref-typeface-weight-medium, 500))
-        );
+        --_label-text-line-height: var(--md-button-label-text-line-height, var(--_size-label-text-line-height));
+        --_label-text-size: var(--md-button-label-text-size, var(--_size-label-text-size));
+        --_label-text-weight: var(--md-button-label-text-weight, var(--_size-label-text-weight));
         --_pressed-container-elevation: var(--md-button-pressed-container-elevation, 0);
         --_pressed-label-text-color: var(--md-button-pressed-label-text-color, var(--md-sys-color-on-primary, #fff));
         --_pressed-state-layer-color: var(--md-button-pressed-state-layer-color, var(--md-sys-color-on-primary, #fff));
@@ -562,16 +565,10 @@ export class Button extends buttonBaseClass {
         );
         --_label-text-line-height: var(
           --md-filled-tonal-button-label-text-line-height,
-          var(--md-sys-typescale-label-large-line-height, 1.25rem)
+          var(--_size-label-text-line-height)
         );
-        --_label-text-size: var(
-          --md-filled-tonal-button-label-text-size,
-          var(--md-sys-typescale-label-large-size, 0.875rem)
-        );
-        --_label-text-weight: var(
-          --md-filled-tonal-button-label-text-weight,
-          var(--md-sys-typescale-label-large-weight, var(--md-ref-typeface-weight-medium, 500))
-        );
+        --_label-text-size: var(--md-filled-tonal-button-label-text-size, var(--_size-label-text-size));
+        --_label-text-weight: var(--md-filled-tonal-button-label-text-weight, var(--_size-label-text-weight));
         --_pressed-container-elevation: var(--md-filled-tonal-button-pressed-container-elevation, 0);
         --_pressed-label-text-color: var(
           --md-filled-tonal-button-pressed-label-text-color,
@@ -703,16 +700,10 @@ export class Button extends buttonBaseClass {
         );
         --_label-text-line-height: var(
           --md-elevated-button-label-text-line-height,
-          var(--md-sys-typescale-label-large-line-height, 1.25rem)
+          var(--_size-label-text-line-height)
         );
-        --_label-text-size: var(
-          --md-elevated-button-label-text-size,
-          var(--md-sys-typescale-label-large-size, 0.875rem)
-        );
-        --_label-text-weight: var(
-          --md-elevated-button-label-text-weight,
-          var(--md-sys-typescale-label-large-weight, var(--md-ref-typeface-weight-medium, 500))
-        );
+        --_label-text-size: var(--md-elevated-button-label-text-size, var(--_size-label-text-size));
+        --_label-text-weight: var(--md-elevated-button-label-text-weight, var(--_size-label-text-weight));
         --_pressed-container-elevation: var(--md-elevated-button-pressed-container-elevation, 1);
         --_pressed-label-text-color: var(
           --md-elevated-button-pressed-label-text-color,
@@ -822,15 +813,9 @@ export class Button extends buttonBaseClass {
           --md-button-label-text-font,
           var(--md-sys-typescale-label-large-font, var(--md-ref-typeface-plain, Roboto))
         );
-        --_label-text-line-height: var(
-          --md-button-label-text-line-height,
-          var(--md-sys-typescale-label-large-line-height, 1.25rem)
-        );
-        --_label-text-size: var(--md-button-label-text-size, var(--md-sys-typescale-label-large-size, 0.875rem));
-        --_label-text-weight: var(
-          --md-button-label-text-weight,
-          var(--md-sys-typescale-label-large-weight, var(--md-ref-typeface-weight-medium, 500))
-        );
+        --_label-text-line-height: var(--md-button-label-text-line-height, var(--_size-label-text-line-height));
+        --_label-text-size: var(--md-button-label-text-size, var(--_size-label-text-size));
+        --_label-text-weight: var(--md-button-label-text-weight, var(--_size-label-text-weight));
         --_pressed-label-text-color: var(--md-button-pressed-label-text-color, var(--md-sys-color-primary, #6750a4));
         --_pressed-state-layer-color: var(--md-button-pressed-state-layer-color, var(--md-sys-color-primary, #6750a4));
         --_pressed-state-layer-opacity: var(--md-button-pressed-state-layer-opacity, 0.12);
@@ -930,16 +915,10 @@ export class Button extends buttonBaseClass {
         );
         --_label-text-line-height: var(
           --md-outlined-button-label-text-line-height,
-          var(--md-sys-typescale-label-large-line-height, 1.25rem)
+          var(--_size-label-text-line-height)
         );
-        --_label-text-size: var(
-          --md-outlined-button-label-text-size,
-          var(--md-sys-typescale-label-large-size, 0.875rem)
-        );
-        --_label-text-weight: var(
-          --md-outlined-button-label-text-weight,
-          var(--md-sys-typescale-label-large-weight, var(--md-ref-typeface-weight-medium, 500))
-        );
+        --_label-text-size: var(--md-outlined-button-label-text-size, var(--_size-label-text-size));
+        --_label-text-weight: var(--md-outlined-button-label-text-weight, var(--_size-label-text-weight));
         --_outline-color: var(--md-outlined-button-outline-color, var(--md-sys-color-outline, #79747e));
         --_outline-width: var(--md-outlined-button-outline-width, 1px);
         --_pressed-label-text-color: var(
@@ -1073,8 +1052,8 @@ export class Button extends buttonBaseClass {
         height: var(--_container-height);
         padding-left: 16px;
         padding-right: 16px;
-        font-weight: 500;
-        font-size: 14px;
+        font-weight: var(--_label-text-weight);
+        font-size: var(--_label-text-size);
         box-sizing: border-box;
         cursor: pointer;
         display: inline-flex;
@@ -1306,9 +1285,12 @@ export class Button extends buttonBaseClass {
         --_pressed-shape: 8px;
         padding-left: 12px;
         padding-right: 12px;
-        font-weight: 500;
-        font-size: 14px;
-        line-height: 20px;
+        --_size-label-text-weight: var(
+          --md-sys-typescale-label-large-weight,
+          var(--md-ref-typeface-weight-medium, 500)
+        );
+        --_size-label-text-size: var(--md-sys-typescale-label-large-size, 0.875rem);
+        --_size-label-text-line-height: var(--md-sys-typescale-label-large-line-height, 1.25rem);
         border-width: 1px;
       }
       :host(:not([size])),
@@ -1318,9 +1300,12 @@ export class Button extends buttonBaseClass {
         --_pressed-shape: 8px;
         padding-left: 16px;
         padding-right: 16px;
-        font-weight: 500;
-        font-size: 14px;
-        line-height: 20px;
+        --_size-label-text-weight: var(
+          --md-sys-typescale-label-large-weight,
+          var(--md-ref-typeface-weight-medium, 500)
+        );
+        --_size-label-text-size: var(--md-sys-typescale-label-large-size, 0.875rem);
+        --_size-label-text-line-height: var(--md-sys-typescale-label-large-line-height, 1.25rem);
         border-width: 1px;
       }
       :host([size='medium']) {
@@ -1329,9 +1314,12 @@ export class Button extends buttonBaseClass {
         --_pressed-shape: 12px;
         padding-left: 24px;
         padding-right: 24px;
-        font-weight: 500;
-        font-size: 16px;
-        line-height: 24px;
+        --_size-label-text-weight: var(
+          --md-sys-typescale-title-medium-weight,
+          var(--md-ref-typeface-weight-medium, 500)
+        );
+        --_size-label-text-size: var(--md-sys-typescale-title-medium-size, 1rem);
+        --_size-label-text-line-height: var(--md-sys-typescale-title-medium-line-height, 1.5rem);
         border-width: 1px;
         --_icon-size: 24px;
       }
@@ -1341,9 +1329,12 @@ export class Button extends buttonBaseClass {
         --_pressed-shape: 16px;
         padding-left: 48px;
         padding-right: 48px;
-        font-weight: 400;
-        font-size: 24px;
-        line-height: 32px;
+        --_size-label-text-weight: var(
+          --md-sys-typescale-headline-small-weight,
+          var(--md-ref-typeface-weight-regular, 400)
+        );
+        --_size-label-text-size: var(--md-sys-typescale-headline-small-size, 1.5rem);
+        --_size-label-text-line-height: var(--md-sys-typescale-headline-small-line-height, 2rem);
         border-width: 2px;
         --_icon-size: 32px;
       }
@@ -1353,9 +1344,12 @@ export class Button extends buttonBaseClass {
         --_pressed-shape: 16px;
         padding-left: 64px;
         padding-right: 64px;
-        font-weight: 400;
-        font-size: 32px;
-        line-height: 40px;
+        --_size-label-text-weight: var(
+          --md-sys-typescale-headline-large-weight,
+          var(--md-ref-typeface-weight-regular, 400)
+        );
+        --_size-label-text-size: var(--md-sys-typescale-headline-large-size, 2rem);
+        --_size-label-text-line-height: var(--md-sys-typescale-headline-large-line-height, 2.5rem);
         border-width: 3px;
         --_icon-size: 40px;
       }

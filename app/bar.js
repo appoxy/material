@@ -495,8 +495,8 @@ export class AppBar extends LitElement {
 
     .md3-app-bar__headline {
       font-family: var(--md-sys-typescale-title-large-font, var(--md-ref-typeface-brand, inherit));
-      font-size: var(--md-app-bar-headline-size, var(--md-sys-typescale-title-large-size, 22px));
-      line-height: var(--md-sys-typescale-title-large-line-height, 28px);
+      font-size: var(--md-app-bar-headline-size, var(--md-sys-typescale-title-large-size, 1.375rem));
+      line-height: var(--md-sys-typescale-title-large-line-height, 1.75rem);
       font-weight: var(--md-app-bar-headline-weight, var(--md-sys-typescale-title-large-weight, 400));
       color: var(--_on-container-color);
       white-space: nowrap;
@@ -507,8 +507,8 @@ export class AppBar extends LitElement {
 
     .md3-app-bar__subtitle {
       font-family: var(--md-sys-typescale-body-medium-font, var(--md-ref-typeface-plain, inherit));
-      font-size: var(--md-sys-typescale-body-medium-size, 14px);
-      line-height: var(--md-sys-typescale-body-medium-line-height, 20px);
+      font-size: var(--md-sys-typescale-body-medium-size, 0.875rem);
+      line-height: var(--md-sys-typescale-body-medium-line-height, 1.25rem);
       font-weight: var(--md-sys-typescale-body-medium-weight, 400);
       color: var(--_subtitle-color);
       white-space: nowrap;
@@ -572,8 +572,8 @@ export class AppBar extends LitElement {
 
     .md3-app-bar--medium-flexible .md3-app-bar__flexible-headline {
       font-family: var(--md-sys-typescale-headline-small-font, var(--md-ref-typeface-brand, inherit));
-      font-size: var(--md-sys-typescale-headline-small-size, 24px);
-      line-height: var(--md-sys-typescale-headline-small-line-height, 32px);
+      font-size: var(--md-sys-typescale-headline-small-size, 1.5rem);
+      line-height: var(--md-sys-typescale-headline-small-line-height, 2rem);
       font-weight: var(--md-sys-typescale-headline-small-weight, 400);
       color: var(--_on-container-color);
       display: -webkit-box;
@@ -585,8 +585,8 @@ export class AppBar extends LitElement {
 
     .md3-app-bar--large-flexible .md3-app-bar__flexible-headline {
       font-family: var(--md-sys-typescale-headline-medium-font, var(--md-ref-typeface-brand, inherit));
-      font-size: var(--md-sys-typescale-headline-medium-size, 28px);
-      line-height: var(--md-sys-typescale-headline-medium-line-height, 36px);
+      font-size: var(--md-sys-typescale-headline-medium-size, 1.75rem);
+      line-height: var(--md-sys-typescale-headline-medium-line-height, 2.25rem);
       font-weight: var(--md-sys-typescale-headline-medium-weight, 400);
       color: var(--_on-container-color);
       display: -webkit-box;
