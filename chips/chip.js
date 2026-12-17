@@ -15,7 +15,7 @@ export class Chip extends LitElement {
     alwaysFocusable: { type: Boolean, attribute: 'always-focusable' },
     label: { type: String },
     hasIcon: { type: Boolean, reflect: true },
-    type: { type: String },
+    type: { type: String, reflect: true },
 
     elevated: { type: Boolean },
     href: { type: String },
@@ -26,7 +26,7 @@ export class Chip extends LitElement {
     hasSelectedIcon: { type: Boolean, reflect: true, attribute: 'has-selected-icon' },
     value: { type: String },
 
-    avatar: { type: Boolean },
+    avatar: { type: Boolean, reflect: true },
     removeOnly: { type: Boolean, attribute: 'remove-only' },
   }
 
@@ -623,6 +623,7 @@ export class Chip extends LitElement {
       }
     `,
     css`
+      :host(:not([type])),
       :host([type='assist']) {
         --_container-color: var(--md-assist-chip-container-color, var(--md-chip-container-color, none));
         --_disabled-container-color: var(
