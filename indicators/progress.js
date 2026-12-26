@@ -2,6 +2,17 @@ import { css, html, LitElement, nothing, svg } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
+import {
+  attachVisibilityTracking,
+  detachVisibilityTracking,
+  initOffscreenState,
+  observeResize,
+  prefersReducedMotion,
+  scheduleAnimation,
+  unobserveResize,
+  unscheduleAnimation,
+  updateIntersectionState,
+} from './indicator-scheduler.js'
 const INDETERMINATE_LINEAR_PROPS = ['--_l1-head', '--_l1-tail', '--_l2-head', '--_l2-tail']
 
 export const SUPPORTS_REGISTERED_PROPS = (() => {
@@ -802,8 +813,6 @@ export const linearStyles = css`
 
 const TWO_PI = Math.PI * 2
 const CIRCULAR_INDETERMINATE_ARC_MS = 1333
-const _reducedMotionMql =
-  typeof window !== 'undefined' ? (window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null) : null
 const DEFAULT_CIRCULAR_WAVE_DURATION_MS = 1500
 const CIRCULAR_WAVY_INDETERMINATE_CYCLE_MS = 6000
 const CIRCULAR_WAVY_MIN_PROGRESS = 0.1
@@ -811,100 +820,34 @@ const CIRCULAR_WAVY_MAX_PROGRESS = 0.87
 const CIRCULAR_WAVY_STEP_INTERVAL_MS = 1500
 const CIRCULAR_WAVY_STEP_DURATION_MS = 300
 
-// --- Module-Level Shared Wavy Ticker & Lazy Observers ---
-const _activeWavyProgress = new Set()
-const _observedVisibilityProgress = new Set()
-const _observedResizeProgress = new Set()
-let _sharedWavyRafId = 0
-let _sharedIo = null
-let _sharedRo = null
-
-function _tickWavyProgress(ts) {
-  _sharedWavyRafId = 0
-  const reduced = _reducedMotionMql
-    ? _reducedMotionMql.matches
-    : typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-  for (const el of _activeWavyProgress) {
-    if (
-      !el._wavyAnimationActive ||
-      el._isOffscreen ||
-      el.isConnected === false ||
-      el.shape !== 'wavy' ||
-      el.type === 'linear'
-    ) {
-      _activeWavyProgress.delete(el)
-      el._wavyAnimationActive = false
-      el._wavyRafId = 0
-      continue
-    }
-    try {
-      el._stepWavyFrame(ts, reduced)
-    } catch (err) {
-      _activeWavyProgress.delete(el)
-      el._wavyAnimationActive = false
-      el._wavyRafId = 0
-      console.error(err)
-    }
-  }
-  if (_activeWavyProgress.size > 0 && !_sharedWavyRafId && typeof requestAnimationFrame !== 'undefined') {
-    _sharedWavyRafId = requestAnimationFrame(_tickWavyProgress)
-    for (const el of _activeWavyProgress) {
-      el._wavyRafId = _sharedWavyRafId
-    }
-  }
+const _progressRafTask = {
+  isActive: (el) =>
+    el._wavyAnimationActive &&
+    !el._isOffscreen &&
+    el.isConnected !== false &&
+    el.shape === 'wavy' &&
+    el.type !== 'linear',
+  step: (el, ts, reduced) => el._stepWavyFrame(ts, reduced),
+  setRafId: (el, id) => {
+    el._wavyRafId = id
+  },
+  onEvict: (el) => {
+    el._wavyAnimationActive = false
+    el._wavyRafId = 0
+  },
 }
 
-function _handleProgressIntersections(entries) {
-  for (const entry of entries) {
-    const target = entry.target
-    if (target && _observedVisibilityProgress.has(target)) {
-      target._onIntersection(entry.isIntersecting)
-    }
-  }
+const _syncProgressOffscreenState = (el) => {
+  el._updateWavyAnimationState()
 }
 
-function _observeProgressVisibility(el) {
-  if (typeof IntersectionObserver === 'undefined' || _observedVisibilityProgress.has(el)) return
-  if (!_sharedIo) {
-    _sharedIo = new IntersectionObserver(_handleProgressIntersections, { rootMargin: '50px' })
-  }
-  _observedVisibilityProgress.add(el)
-  _sharedIo.observe(el)
+const _handleProgressIntersection = (el, isIntersecting) => {
+  el._onIntersection(isIntersecting)
 }
 
-function _unobserveProgressVisibility(el) {
-  if (!_observedVisibilityProgress.delete(el)) return
-  _sharedIo?.unobserve(el)
-  if (_observedVisibilityProgress.size === 0 && _sharedIo) {
-    _sharedIo.disconnect()
-    _sharedIo = null
-  }
-}
-
-function _handleProgressResizes(entries) {
-  for (const entry of entries) {
-    const target = entry.target
-    if (target && _observedResizeProgress.has(target) && target.type !== 'linear') {
-      target._syncCircularMetrics()
-    }
-  }
-}
-
-function _observeProgressResize(el) {
-  if (typeof ResizeObserver === 'undefined' || _observedResizeProgress.has(el)) return
-  if (!_sharedRo) {
-    _sharedRo = new ResizeObserver(_handleProgressResizes)
-  }
-  _observedResizeProgress.add(el)
-  _sharedRo.observe(el)
-}
-
-function _unobserveProgressResize(el) {
-  if (!_observedResizeProgress.delete(el)) return
-  _sharedRo?.unobserve(el)
-  if (_observedResizeProgress.size === 0 && _sharedRo) {
-    _sharedRo.disconnect()
-    _sharedRo = null
+const _handleProgressResize = (el) => {
+  if (el.type !== 'linear') {
+    el._syncCircularMetrics()
   }
 }
 
@@ -978,15 +921,7 @@ export class Progress extends LitElement {
     this._customTrackAnim = null
     this._customTrackKey = ''
     this._connected = false
-    this._listeningContentVisibility = false
-    this._cvSkipped = false
-    this._ioOffscreen = false
-    this._isOffscreen = false
-    this._onContentVisibilityChange = (e) => {
-      this._cvSkipped = Boolean(e.skipped)
-      this._isOffscreen = this._cvSkipped || this._ioOffscreen
-      this._updateWavyAnimationState()
-    }
+    initOffscreenState(this, _syncProgressOffscreenState)
   }
 
   get clampedFraction() {
@@ -1045,9 +980,7 @@ export class Progress extends LitElement {
   }
 
   _onIntersection(isIntersecting) {
-    this._ioOffscreen = !isIntersecting
-    this._isOffscreen = this._cvSkipped || this._ioOffscreen
-    this._updateWavyAnimationState()
+    updateIntersectionState(this, isIntersecting, _syncProgressOffscreenState)
   }
 
   _needsVisibilityObserver() {
@@ -1063,23 +996,12 @@ export class Progress extends LitElement {
   }
 
   _setupVisibilityObserver() {
-    if (typeof document === 'undefined' || !this._needsVisibilityObserver()) return
-    if ('oncontentvisibilityautostatechange' in this && !this._listeningContentVisibility) {
-      this.addEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
-      this._listeningContentVisibility = true
-    }
-    _observeProgressVisibility(this)
+    if (!this._needsVisibilityObserver()) return
+    attachVisibilityTracking(this, _handleProgressIntersection)
   }
 
   _teardownVisibilityObserver() {
-    if (this._listeningContentVisibility) {
-      this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
-      this._listeningContentVisibility = false
-    }
-    _unobserveProgressVisibility(this)
-    this._cvSkipped = false
-    this._ioOffscreen = false
-    this._isOffscreen = false
+    detachVisibilityTracking(this)
   }
 
   _stopCustomCircularTrackAnimation() {
@@ -1153,11 +1075,11 @@ export class Progress extends LitElement {
       this._teardownResizeObserver()
       return
     }
-    _observeProgressResize(this)
+    observeResize(this, _handleProgressResize)
   }
 
   _teardownResizeObserver() {
-    _unobserveProgressResize(this)
+    unobserveResize(this)
   }
 
   _syncCircularMetrics() {
@@ -1242,10 +1164,7 @@ export class Progress extends LitElement {
   }
 
   _prefersReducedMotion() {
-    if (_reducedMotionMql) {
-      return _reducedMotionMql.matches
-    }
-    return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    return prefersReducedMotion()
   }
 
   _updateWavyAnimationState() {
@@ -1295,11 +1214,7 @@ export class Progress extends LitElement {
     }
     this._wavyAnimationActive = true
     this._wavyLastTs = 0
-    _activeWavyProgress.add(this)
-    if (!_sharedWavyRafId) {
-      _sharedWavyRafId = requestAnimationFrame(_tickWavyProgress)
-    }
-    this._wavyRafId = _sharedWavyRafId
+    scheduleAnimation(this, _progressRafTask)
   }
 
   _renderWavyCircularFrame(reduced = false) {
@@ -1354,15 +1269,7 @@ export class Progress extends LitElement {
   }
 
   _stopWavyAnimation() {
-    _activeWavyProgress.delete(this)
-    this._wavyAnimationActive = false
-    this._wavyRafId = 0
-    if (_activeWavyProgress.size === 0 && _sharedWavyRafId) {
-      if (typeof cancelAnimationFrame !== 'undefined') {
-        cancelAnimationFrame(_sharedWavyRafId)
-      }
-      _sharedWavyRafId = 0
-    }
+    unscheduleAnimation(this, _progressRafTask)
   }
 
   render() {

@@ -1,5 +1,16 @@
 import { html, css, LitElement } from 'lit'
 import { requestUpdateOnAriaChange } from '../internal/aria/delegate.js'
+import {
+  attachVisibilityTracking,
+  detachVisibilityTracking,
+  initOffscreenState,
+  isAnimationScheduled,
+  observeResize,
+  scheduleAnimation,
+  unobserveResize,
+  unscheduleAnimation,
+  updateIntersectionState,
+} from './indicator-scheduler.js'
 
 // --- Spring Physics Engine ---
 class Spring {
@@ -198,94 +209,34 @@ function getMorphedShape(morphFraction) {
   return _lerpBuffer
 }
 
-const _reducedMotionMql =
-  typeof window !== 'undefined' ? (window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null) : null
 const _forcedColorsMql = typeof window !== 'undefined' ? (window.matchMedia?.('(forced-colors: active)') ?? null) : null
 
-// --- Module-Level Shared Ticker & Lazy Observers ---
-const _activeLoaders = new Set()
-const _observedVisibilityLoaders = new Set()
-const _observedResizeLoaders = new Set()
-let _sharedRafId = 0
-let _sharedIo = null
-let _sharedRo = null
+const _loadingRafTask = {
+  isActive: (loader) => !loader.paused && !loader._isOffscreen && loader.isConnected !== false,
+  step: (loader, ts, reduced) => loader._stepFrame(ts, reduced),
+  setRafId: (loader, id) => {
+    loader.rafId = id
+  },
+  onEvict: (loader) => {
+    loader.rafId = 0
+  },
+}
 
-function _tickLoaders(ts) {
-  _sharedRafId = 0
-  const reduced = Boolean(_reducedMotionMql?.matches)
-  for (const loader of _activeLoaders) {
-    if (loader.paused || loader._isOffscreen || loader.isConnected === false) {
-      _activeLoaders.delete(loader)
-      loader.rafId = 0
-      continue
-    }
-    try {
-      loader._stepFrame(ts, reduced)
-    } catch (err) {
-      _activeLoaders.delete(loader)
-      loader.rafId = 0
-      console.error(err)
-    }
-  }
-  if (_activeLoaders.size > 0 && !_sharedRafId && typeof requestAnimationFrame !== 'undefined') {
-    _sharedRafId = requestAnimationFrame(_tickLoaders)
-    for (const loader of _activeLoaders) {
-      loader.rafId = _sharedRafId
-    }
+const _syncLoadingOffscreenState = (loader) => {
+  if (loader._isOffscreen) {
+    loader.stopAnimation()
+  } else if (!loader.paused) {
+    loader.startAnimation()
   }
 }
 
-function _handleLoadingIntersections(entries) {
-  for (const entry of entries) {
-    const target = entry.target
-    if (target && _observedVisibilityLoaders.has(target)) {
-      target._onIntersection(entry.isIntersecting)
-    }
-  }
+const _handleLoadingIntersection = (loader, isIntersecting) => {
+  loader._onIntersection(isIntersecting)
 }
 
-function _observeLoadingVisibility(loader) {
-  if (typeof IntersectionObserver === 'undefined' || _observedVisibilityLoaders.has(loader)) return
-  if (!_sharedIo) {
-    _sharedIo = new IntersectionObserver(_handleLoadingIntersections, { rootMargin: '50px' })
-  }
-  _observedVisibilityLoaders.add(loader)
-  _sharedIo.observe(loader)
-}
-
-function _unobserveLoadingVisibility(loader) {
-  if (!_observedVisibilityLoaders.delete(loader)) return
-  _sharedIo?.unobserve(loader)
-  if (_observedVisibilityLoaders.size === 0 && _sharedIo) {
-    _sharedIo.disconnect()
-    _sharedIo = null
-  }
-}
-
-function _handleLoadingResizes(entries) {
-  for (const entry of entries) {
-    const target = entry.target
-    if (target && _observedResizeLoaders.has(target) && target._explicitSize == null) {
-      target._syncCanvasSize()
-    }
-  }
-}
-
-function _observeLoadingResize(loader) {
-  if (typeof ResizeObserver === 'undefined' || _observedResizeLoaders.has(loader)) return
-  if (!_sharedRo) {
-    _sharedRo = new ResizeObserver(_handleLoadingResizes)
-  }
-  _observedResizeLoaders.add(loader)
-  _sharedRo.observe(loader)
-}
-
-function _unobserveLoadingResize(loader) {
-  if (!_observedResizeLoaders.delete(loader)) return
-  _sharedRo?.unobserve(loader)
-  if (_observedResizeLoaders.size === 0 && _sharedRo) {
-    _sharedRo.disconnect()
-    _sharedRo = null
+const _handleLoadingResize = (loader) => {
+  if (loader._explicitSize == null) {
+    loader._syncCanvasSize()
   }
 }
 
@@ -453,19 +404,7 @@ export class Loading extends LitElement {
     this.resolvedContainerColor = '#eaddff'
     this.frameCount = 0
     this._connected = false
-    this._listeningContentVisibility = false
-    this._cvSkipped = false
-    this._ioOffscreen = false
-    this._isOffscreen = false
-    this._onContentVisibilityChange = (e) => {
-      this._cvSkipped = Boolean(e.skipped)
-      this._isOffscreen = this._cvSkipped || this._ioOffscreen
-      if (this._isOffscreen) {
-        this.stopAnimation()
-      } else if (!this.paused) {
-        this.startAnimation()
-      }
-    }
+    initOffscreenState(this, _syncLoadingOffscreenState)
   }
 
   get size() {
@@ -559,13 +498,7 @@ export class Loading extends LitElement {
   }
 
   _onIntersection(isIntersecting) {
-    this._ioOffscreen = !isIntersecting
-    this._isOffscreen = this._cvSkipped || this._ioOffscreen
-    if (this._isOffscreen) {
-      this.stopAnimation()
-    } else if (!this.paused) {
-      this.startAnimation()
-    }
+    updateIntersectionState(this, isIntersecting, _syncLoadingOffscreenState)
   }
 
   _stepFrame(ts, reduced) {
@@ -583,36 +516,25 @@ export class Loading extends LitElement {
 
   startAnimation() {
     if (this.paused || this._isOffscreen || this.isConnected === false) return
-    if (this.rafId || _activeLoaders.has(this) || typeof requestAnimationFrame === 'undefined') return
+    if (this.rafId || isAnimationScheduled(this) || typeof requestAnimationFrame === 'undefined') return
     const canvas = this.renderRoot?.querySelector('#canvas')
     if (!canvas) return
     if (!this.ctx) {
       this._syncCanvasSize()
     }
     this.animator.lastTs = 0
-    _activeLoaders.add(this)
-    if (!_sharedRafId) {
-      _sharedRafId = requestAnimationFrame(_tickLoaders)
-    }
-    this.rafId = _sharedRafId
+    scheduleAnimation(this, _loadingRafTask)
   }
 
   stopAnimation() {
-    _activeLoaders.delete(this)
-    this.rafId = 0
-    if (_activeLoaders.size === 0 && _sharedRafId) {
-      if (typeof cancelAnimationFrame !== 'undefined') {
-        cancelAnimationFrame(_sharedRafId)
-      }
-      _sharedRafId = 0
-    }
+    unscheduleAnimation(this, _loadingRafTask)
   }
 
   _syncResizeObserver() {
     if (this._connected && this._explicitSize == null) {
-      _observeLoadingResize(this)
+      observeResize(this, _handleLoadingResize)
     } else {
-      _unobserveLoadingResize(this)
+      unobserveResize(this)
     }
   }
 
@@ -620,13 +542,7 @@ export class Loading extends LitElement {
     this._connected = true
     super.connectedCallback()
     this._syncResizeObserver()
-    if (typeof document !== 'undefined') {
-      if ('oncontentvisibilityautostatechange' in this && !this._listeningContentVisibility) {
-        this.addEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
-        this._listeningContentVisibility = true
-      }
-      _observeLoadingVisibility(this)
-    }
+    attachVisibilityTracking(this, _handleLoadingIntersection)
     if (this.hasUpdated) {
       this.updateResolvedColors()
       if (this.paused) {
@@ -641,15 +557,8 @@ export class Loading extends LitElement {
     this._connected = false
     super.disconnectedCallback()
     this.stopAnimation()
-    _unobserveLoadingResize(this)
-    if (this._listeningContentVisibility) {
-      this.removeEventListener('contentvisibilityautostatechange', this._onContentVisibilityChange)
-      this._listeningContentVisibility = false
-    }
-    _unobserveLoadingVisibility(this)
-    this._cvSkipped = false
-    this._ioOffscreen = false
-    this._isOffscreen = false
+    unobserveResize(this)
+    detachVisibilityTracking(this)
   }
 
   firstUpdated() {
