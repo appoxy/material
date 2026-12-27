@@ -212,10 +212,6 @@ export class NavigationItem extends LitElement {
         --md-navigation-bar-active-focus-label-text-color,
         var(--md-sys-color-on-surface, #1d1b20)
       );
-      --_active-focus-state-layer-color: var(
-        --md-navigation-bar-active-focus-state-layer-color,
-        var(--md-sys-color-on-surface, #1d1b20)
-      );
       --_active-hover-icon-color: var(
         --md-navigation-bar-active-hover-icon-color,
         var(--md-sys-color-on-secondary-container, #1d192b)
@@ -236,10 +232,6 @@ export class NavigationItem extends LitElement {
         --md-navigation-bar-active-label-text-color,
         var(--md-sys-color-on-surface, #1d1b20)
       );
-      --_active-label-text-weight: var(
-        --md-navigation-bar-active-label-text-weight,
-        var(--md-sys-typescale-label-medium-weight-prominent, var(--md-ref-typeface-weight-bold, 700))
-      );
       --_active-pressed-icon-color: var(
         --md-navigation-bar-active-pressed-icon-color,
         var(--md-sys-color-on-secondary-container, #1d192b)
@@ -252,11 +244,6 @@ export class NavigationItem extends LitElement {
         --md-navigation-bar-active-pressed-state-layer-color,
         var(--md-sys-color-on-surface, #1d1b20)
       );
-      --_container-color: var(--md-navigation-bar-container-color, var(--md-sys-color-surface-container, #f3edf7));
-      --_container-elevation: var(--md-navigation-bar-container-elevation, 2);
-      --_container-height: var(--md-navigation-bar-container-height, 64px);
-      --_container-shape: var(--md-navigation-bar-container-shape, var(--md-sys-shape-corner-none, 0px));
-      --_focus-state-layer-opacity: var(--md-navigation-bar-focus-state-layer-opacity, 0.12);
       --_hover-state-layer-opacity: var(--md-navigation-bar-hover-state-layer-opacity, 0.08);
       --_icon-size: var(--md-navigation-bar-icon-size, 24px);
       --_inactive-focus-icon-color: var(
@@ -265,10 +252,6 @@ export class NavigationItem extends LitElement {
       );
       --_inactive-focus-label-text-color: var(
         --md-navigation-bar-inactive-focus-label-text-color,
-        var(--md-sys-color-on-surface, #1d1b20)
-      );
-      --_inactive-focus-state-layer-color: var(
-        --md-navigation-bar-inactive-focus-state-layer-color,
         var(--md-sys-color-on-surface, #1d1b20)
       );
       --_inactive-hover-icon-color: var(
@@ -312,13 +295,6 @@ export class NavigationItem extends LitElement {
         var(--md-sys-typescale-label-medium-line-height, 1rem)
       );
       --_label-text-size: var(--md-navigation-bar-label-text-size, var(--md-sys-typescale-label-medium-size, 0.75rem));
-      --_label-text-tracking: var(--md-navigation-bar-label-text-tracking);
-      --_label-text-type: var(
-        --md-navigation-bar-label-text-type,
-        var(--md-sys-typescale-label-medium-weight, var(--md-ref-typeface-weight-medium, 500))
-          var(--md-sys-typescale-label-medium-size, 0.75rem) / var(--md-sys-typescale-label-medium-line-height, 1rem)
-          var(--md-sys-typescale-label-medium-font, var(--md-ref-typeface-plain, Roboto))
-      );
       --_label-text-weight: var(
         --md-navigation-bar-label-text-weight,
         var(--md-sys-typescale-label-medium-weight, var(--md-ref-typeface-weight-medium, 500))
