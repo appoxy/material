@@ -219,6 +219,61 @@ describe('ESM network & runtime performance guards', () => {
     }
   })
 
+  it('maintains declared/used --_* CSS token parity across NavigationBar, NavigationItem, and Rail', async () => {
+    const [{ NavigationBar }, { NavigationItem }, { Rail }] = await Promise.all([
+      import('../nav/bar.js'),
+      import('../nav/item.js'),
+      import('../nav/rail.js'),
+    ])
+
+    const getCssText = (styles) => {
+      const list = Array.isArray(styles) ? styles : [styles]
+      return list
+        .map((s) => s.cssText)
+        .join('\n')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+    }
+
+    const cases = [
+      { name: 'NavigationBar', styles: NavigationBar.styles, expectedCount: 3 },
+      { name: 'NavigationItem', styles: NavigationItem.styles, expectedCount: 31 },
+      { name: 'Rail', styles: Rail.styles, expectedCount: 0 },
+    ]
+
+    for (const { name, styles, expectedCount } of cases) {
+      const cssText = getCssText(styles)
+      const declared = new Set()
+      const duplicates = []
+
+      for (const match of cssText.matchAll(/(?:^|[;{]\s*)(--_[a-z0-9-]+)\s*:/gm)) {
+        const token = match[1]
+        if (declared.has(token)) {
+          duplicates.push(token)
+        }
+        declared.add(token)
+      }
+
+      const used = new Set()
+      for (const match of cssText.matchAll(/var\(\s*(--_[a-z0-9-]+)\b/g)) {
+        used.add(match[1])
+      }
+
+      assert.deepEqual(duplicates, [], `${name}.styles should not redeclare internal --_* tokens`)
+
+      const unread = [...declared].filter((token) => !used.has(token)).sort()
+      const dangling = [...used].filter((token) => !declared.has(token)).sort()
+      assert.deepEqual(unread, [], `${name}.styles should not declare unread --_* tokens`)
+      assert.deepEqual(dangling, [], `${name}.styles should not reference undeclared --_* tokens`)
+      assert.equal(declared.size, expectedCount, `${name}.styles expected ${expectedCount} internal --_* tokens`)
+    }
+
+    assert.doesNotMatch(
+      getCssText(Rail.styles),
+      /\.md3-navigation-rail-middle\b/,
+      'Rail.styles should not contain removed .md3-navigation-rail-middle rule',
+    )
+  })
+
   it('resolves all 19 migrated slot getters via native HTMLSlotElement APIs with empty-array fallbacks', () => {
     const cases = [
       {

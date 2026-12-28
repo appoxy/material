@@ -131,13 +131,6 @@ export class Rail extends NavigationBar {
         align-items: center;
       }
 
-      .md3-navigation-rail-middle {
-        display: inherit;
-        width: inherit;
-        justify-content: space-between;
-        align-items: center;
-      }
-
       .md3-navigation-rail.expanded {
         width: auto;
         min-width: 220px;
