@@ -588,6 +588,23 @@ function isExemptFromInert(el) {
   return false
 }
 
+function isShadowRootNode(node) {
+  return (
+    (typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot) || Boolean(node?.host && node?.nodeType === 11)
+  )
+}
+
+function collectInertSiblings(parent, current, siblings) {
+  const children = parent?.children
+  if (!children) return
+  for (let i = 0; i < children.length; i++) {
+    const sibling = children[i]
+    if (sibling && sibling !== current && !isExemptFromInert(sibling)) {
+      siblings.add(sibling)
+    }
+  }
+}
+
 function collectShadowSlotSiblings(node, siblings, visitedSlots = new Set()) {
   let slot = node?.assignedSlot ?? null
   while (slot && !visitedSlots.has(slot)) {
@@ -596,19 +613,8 @@ function collectShadowSlotSiblings(node, siblings, visitedSlots = new Set()) {
     while (current) {
       const parent = current.parentNode ?? current.parentElement
       if (!parent) break
-      const children = parent.children
-      if (children) {
-        for (let i = 0; i < children.length; i++) {
-          const sibling = children[i]
-          if (sibling && sibling !== current && !isExemptFromInert(sibling)) {
-            siblings.add(sibling)
-          }
-        }
-      }
-      const isShadow =
-        (typeof ShadowRoot !== 'undefined' && parent instanceof ShadowRoot) ||
-        Boolean(parent.host && parent.nodeType === 11)
-      if (isShadow) {
+      collectInertSiblings(parent, current, siblings)
+      if (isShadowRootNode(parent)) {
         break
       }
       if (parent.assignedSlot) {
@@ -633,19 +639,8 @@ function collectOutsideSiblings(sheet) {
     }
     const parent = current.parentNode ?? current.parentElement
     if (!parent) break
-    const children = parent.children
-    if (children) {
-      for (let i = 0; i < children.length; i++) {
-        const sibling = children[i]
-        if (sibling && sibling !== current && !isExemptFromInert(sibling)) {
-          siblings.add(sibling)
-        }
-      }
-    }
-    const isShadow =
-      (typeof ShadowRoot !== 'undefined' && parent instanceof ShadowRoot) ||
-      Boolean(parent.host && parent.nodeType === 11)
-    if (isShadow) {
+    collectInertSiblings(parent, current, siblings)
+    if (isShadowRootNode(parent)) {
       current = parent.host
     } else if (parent === stopBody || parent === stopDocEl) {
       break
@@ -842,6 +837,49 @@ function collectTabbablesFromNode(node, out, seen) {
   const children = node.children ?? []
   for (let i = 0; i < children.length; i++) {
     collectTabbablesFromNode(children[i], out, seen)
+  }
+}
+
+function waitForTransformTransition(sheet, duration) {
+  return new Promise((resolve) => {
+    let timeoutId = null
+    const finish = () => {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
+        timeoutId = null
+      }
+      sheet.removeEventListener('transitionend', onEnd)
+      resolve()
+    }
+    const onEnd = (e) => {
+      if (e.target === sheet && e.propertyName === 'transform') {
+        finish()
+      }
+    }
+    sheet.addEventListener('transitionend', onEnd)
+    timeoutId = setTimeout(finish, duration + 50)
+  })
+}
+
+function resetInlineStyles(sheet, scrim) {
+  if (sheet) {
+    sheet.style.transition = ''
+    sheet.style.transform = ''
+  }
+  if (scrim) {
+    scrim.style.transition = ''
+    scrim.style.opacity = ''
+  }
+}
+
+function applyDragVisuals(sheet, scrim, resolvedSide, rawDx, rawDy) {
+  const isBottom = resolvedSide === 'bottom'
+  const offset = isBottom ? Math.max(0, rawDy) : resolvedSide === 'right' ? Math.max(0, rawDx) : Math.min(0, rawDx)
+  sheet.style.transform = isBottom ? `translateY(${offset}px)` : `translateX(${offset}px)`
+  if (scrim) {
+    const dimension = isBottom ? sheet.offsetHeight || 300 : sheet.offsetWidth || 360
+    const ratio = Math.max(0, 1 - Math.abs(offset) / dimension)
+    scrim.style.opacity = (0.32 * ratio).toFixed(3)
   }
 }
 
@@ -1046,10 +1084,7 @@ export class Sheet extends LitElement {
     if (this.hasAttribute('open') && !this.isOpen && !this.isOpening) {
       this.show()
     } else if (this.isOpen && !this.isClosing) {
-      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-        window.removeEventListener('keydown', this.handleKeydown)
-        window.addEventListener('keydown', this.handleKeydown)
-      }
+      this.#attachKeydownListener()
       if (this.isModal) {
         activateModalInert(this)
       }
@@ -1112,10 +1147,7 @@ export class Sheet extends LitElement {
       this.prevActiveElement = getDeepActiveElement(this.ownerDocument ?? document)
     }
     if (this.isConnected !== false) {
-      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-        window.removeEventListener('keydown', this.handleKeydown)
-        window.addEventListener('keydown', this.handleKeydown)
-      }
+      this.#attachKeydownListener()
       if (this.isModal) {
         activateModalInert(this)
         this.focusContent()
@@ -1130,14 +1162,7 @@ export class Sheet extends LitElement {
     const scrim = this.scrim
 
     if (this.shouldSkipAnimation() || !sheet) {
-      if (sheet) {
-        sheet.style.transition = ''
-        sheet.style.transform = ''
-      }
-      if (scrim) {
-        scrim.style.transition = ''
-        scrim.style.opacity = ''
-      }
+      resetInlineStyles(sheet, scrim)
       this.isOpening = false
       this.dispatchEvent(new Event('opened'))
       if (this.isConnected !== false && this.isModal && !this.isFocusInsideSheet()) {
@@ -1169,27 +1194,11 @@ export class Sheet extends LitElement {
       scrim.style.opacity = ''
     }
 
-    await new Promise((resolve) => {
-      const onEnd = (e) => {
-        if (e.target === sheet && e.propertyName === 'transform') {
-          sheet.removeEventListener('transitionend', onEnd)
-          resolve()
-        }
-      }
-      sheet.addEventListener('transitionend', onEnd)
-      setTimeout(() => {
-        sheet.removeEventListener('transitionend', onEnd)
-        resolve()
-      }, duration + 50)
-    })
+    await waitForTransformTransition(sheet, duration)
 
     if (animId !== this._animId) return
 
-    sheet.style.transition = ''
-    sheet.style.transform = ''
-    if (scrim) {
-      scrim.style.transition = ''
-    }
+    resetInlineStyles(sheet, scrim)
 
     this.isOpening = false
     this.dispatchEvent(new Event('opened'))
@@ -1249,31 +1258,12 @@ export class Sheet extends LitElement {
         scrim.style.opacity = '0'
       }
 
-      await new Promise((resolve) => {
-        const onEnd = (e) => {
-          if (e.target === sheet && e.propertyName === 'transform') {
-            sheet.removeEventListener('transitionend', onEnd)
-            resolve()
-          }
-        }
-        sheet.addEventListener('transitionend', onEnd)
-        setTimeout(() => {
-          sheet.removeEventListener('transitionend', onEnd)
-          resolve()
-        }, duration + 50)
-      })
+      await waitForTransformTransition(sheet, duration)
 
       if (animId !== this._animId) return
     }
 
-    if (sheet) {
-      sheet.style.transition = ''
-      sheet.style.transform = ''
-    }
-    if (scrim) {
-      scrim.style.transition = ''
-      scrim.style.opacity = ''
-    }
+    resetInlineStyles(sheet, scrim)
 
     const shouldRestoreFocus = wasModal || this.isFocusInsideSheet()
     this.isOpen = false
@@ -1293,6 +1283,34 @@ export class Sheet extends LitElement {
         detail: { returnValue: resolvedReturnValue },
       }),
     )
+  }
+
+  #attachKeydownListener() {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.removeEventListener('keydown', this.handleKeydown)
+      window.addEventListener('keydown', this.handleKeydown)
+    }
+  }
+
+  #requestDismiss(reason, sourceEvent) {
+    const cancelEvent = new Event('cancel', { cancelable: true })
+    this.dispatchEvent(cancelEvent)
+    if (cancelEvent.defaultPrevented) {
+      return null
+    }
+    sourceEvent?.preventDefault?.()
+    sourceEvent?.stopPropagation?.()
+    return this.close(reason)
+  }
+
+  #startDragCapture(target, pointerId, sheet) {
+    try {
+      target.setPointerCapture(pointerId)
+    } catch {}
+    sheet.style.transition = 'none'
+    if (this.scrim) {
+      this.scrim.style.transition = 'none'
+    }
   }
 
   cleanupListeners() {
@@ -1467,13 +1485,7 @@ export class Sheet extends LitElement {
       if (!isTopmostModalSheet(this)) return
 
       if (e.key === 'Escape') {
-        const cancelEvent = new Event('cancel', { cancelable: true })
-        this.dispatchEvent(cancelEvent)
-        if (!cancelEvent.defaultPrevented) {
-          e.preventDefault?.()
-          e.stopPropagation?.()
-          this.close('escape')
-        }
+        this.#requestDismiss('escape', e)
         return
       }
 
@@ -1505,23 +1517,13 @@ export class Sheet extends LitElement {
 
     // Standard (non-modal) sheet: dismiss on Escape only when focus is inside the sheet
     if (e.key === 'Escape' && this.isEventOrFocusInsideSheet(e)) {
-      const cancelEvent = new Event('cancel', { cancelable: true })
-      this.dispatchEvent(cancelEvent)
-      if (!cancelEvent.defaultPrevented) {
-        e.preventDefault?.()
-        e.stopPropagation?.()
-        this.close('escape')
-      }
+      this.#requestDismiss('escape', e)
     }
   }
 
   handleScrimClick(e) {
     if (e.target !== this.scrim || this.preventScrimClose) return
-    const cancelEvent = new Event('cancel', { cancelable: true })
-    this.dispatchEvent(cancelEvent)
-    if (!cancelEvent.defaultPrevented) {
-      this.close('scrim')
-    }
+    this.#requestDismiss('scrim')
   }
 
   handleCloseButtonClick() {
@@ -1600,13 +1602,7 @@ export class Sheet extends LitElement {
 
     const target = e.currentTarget
     if (!waitThreshold) {
-      try {
-        target.setPointerCapture(e.pointerId)
-      } catch {}
-      sheet.style.transition = 'none'
-      if (this.scrim) {
-        this.scrim.style.transition = 'none'
-      }
+      this.#startDragCapture(target, e.pointerId, sheet)
     }
 
     target.addEventListener('pointermove', this.handlePointerMove)
@@ -1639,40 +1635,10 @@ export class Sheet extends LitElement {
       if (primaryDelta < 8) return
       this.dragPending = false
       this.isDragging = true
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId)
-      } catch {}
-      sheet.style.transition = 'none'
-      if (this.scrim) {
-        this.scrim.style.transition = 'none'
-      }
+      this.#startDragCapture(e.currentTarget, e.pointerId, sheet)
     }
 
-    if (resolvedSide === 'bottom') {
-      const dy = Math.max(0, rawDy)
-      sheet.style.transform = `translateY(${dy}px)`
-      if (this.scrim) {
-        const height = sheet.offsetHeight || 300
-        const ratio = Math.max(0, 1 - dy / height)
-        this.scrim.style.opacity = (0.32 * ratio).toFixed(3)
-      }
-    } else if (resolvedSide === 'right') {
-      const dx = Math.max(0, rawDx)
-      sheet.style.transform = `translateX(${dx}px)`
-      if (this.scrim) {
-        const width = sheet.offsetWidth || 360
-        const ratio = Math.max(0, 1 - dx / width)
-        this.scrim.style.opacity = (0.32 * ratio).toFixed(3)
-      }
-    } else {
-      const dx = Math.min(0, rawDx)
-      sheet.style.transform = `translateX(${dx}px)`
-      if (this.scrim) {
-        const width = sheet.offsetWidth || 360
-        const ratio = Math.max(0, 1 - Math.abs(dx) / width)
-        this.scrim.style.opacity = (0.32 * ratio).toFixed(3)
-      }
-    }
+    applyDragVisuals(sheet, this.scrim, resolvedSide, rawDx, rawDy)
   }
 
   cleanupPointerTarget(target, pointerId) {
@@ -1715,21 +1681,15 @@ export class Sheet extends LitElement {
     const velocity = dt > 0 ? distance / dt : 0
 
     if (distance > 96 || (velocity > 0.4 && distance > 20)) {
-      const cancelEvent = new Event('cancel', { cancelable: true })
-      this.dispatchEvent(cancelEvent)
-      if (!cancelEvent.defaultPrevented) {
-        await this.close('drag')
+      const closePromise = this.#requestDismiss('drag')
+      if (closePromise) {
+        await closePromise
         return
       }
     }
 
     if (distance === 0 || totalMove < DRAG_CLICK_SUPPRESS_PX) {
-      sheet.style.transition = ''
-      sheet.style.transform = ''
-      if (this.scrim) {
-        this.scrim.style.transition = ''
-        this.scrim.style.opacity = ''
-      }
+      resetInlineStyles(sheet, this.scrim)
       return
     }
 
@@ -1748,13 +1708,7 @@ export class Sheet extends LitElement {
     this._springTimeout = setTimeout(() => {
       this._springTimeout = null
       if (!this.isClosing && !this.isOpening && !this.isDragging && !this.dragPending) {
-        if (this.sheet) {
-          this.sheet.style.transition = ''
-          this.sheet.style.transform = ''
-        }
-        if (this.scrim) {
-          this.scrim.style.transition = ''
-        }
+        resetInlineStyles(this.sheet, this.scrim)
       }
     }, 220)
   }
