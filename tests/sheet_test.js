@@ -1107,4 +1107,245 @@ describe('md-sheet focus trap, inert management, and drag-handle button', () => 
       env.restore()
     }
   })
+
+  it('filters animated transitionend events, resolves fallback timeouts, and resets inline sheet and scrim styles', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      env.win.matchMedia = () => ({ matches: false })
+      const { sheetEl, innerSheet, scrim } = createSheetInstance()
+      sheetEl.quick = false
+      sheetEl.shouldSkipAnimation = () => false
+      sheetEl.parentNode = env.body
+      sheetEl.parentElement = env.body
+      env.body.children.push(sheetEl)
+
+      const transitionListeners = new Set()
+      innerSheet.addEventListener = (type, fn) => {
+        if (type === 'transitionend') transitionListeners.add(fn)
+      }
+      innerSheet.removeEventListener = (type, fn) => {
+        if (type === 'transitionend') transitionListeners.delete(fn)
+      }
+
+      // Animated show(): ignores wrong target and wrong propertyName, resolves on matching transform transitionend
+      const showPromise = sheetEl.show()
+      await Promise.resolve()
+      await Promise.resolve()
+      assert.equal(transitionListeners.size, 1, 'expected transform transitionend listener during animated show()')
+      assert.equal(innerSheet.style.transform, 'translate3d(0, 0, 0)')
+
+      let showFinished = false
+      showPromise.then(() => {
+        showFinished = true
+      })
+
+      for (const fn of [...transitionListeners]) {
+        fn({ target: scrim, propertyName: 'transform' })
+        fn({ target: innerSheet, propertyName: 'opacity' })
+      }
+      await Promise.resolve()
+      assert.equal(showFinished, false, 'unrelated transitionend events must not resolve waitForTransformTransition')
+      assert.equal(transitionListeners.size, 1)
+
+      for (const fn of [...transitionListeners]) {
+        fn({ target: innerSheet, propertyName: 'transform' })
+      }
+      await showPromise
+      assert.equal(transitionListeners.size, 0, 'matching transitionend must remove listener')
+      assert.equal(innerSheet.style.transition, '')
+      assert.equal(innerSheet.style.transform, '')
+      assert.equal(scrim.style.transition, '')
+      assert.equal(scrim.style.opacity, '')
+
+      // Animated close() without firing transitionend: resolves via duration + 50ms fallback and resets styles
+      await sheetEl.close('done')
+      assert.equal(sheetEl.open, false)
+      assert.equal(transitionListeners.size, 0, 'fallback timeout must remove transitionend listener')
+      assert.equal(innerSheet.style.transition, '')
+      assert.equal(innerSheet.style.transform, '')
+      assert.equal(scrim.style.transition, '')
+      assert.equal(scrim.style.opacity, '')
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('respects prevented cancel events during scrim click and drag dismiss, springing back on prevented drag', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      const { sheetEl, innerSheet, scrim, dragHandleBtn, events } = createSheetInstance()
+      sheetEl.parentNode = env.body
+      sheetEl.parentElement = env.body
+      env.body.children.push(sheetEl)
+
+      await sheetEl.show()
+      assert.equal(sheetEl.open, true)
+
+      let shouldPreventCancel = true
+      sheetEl.addEventListener('cancel', (e) => {
+        if (shouldPreventCancel) e.preventDefault()
+      })
+
+      // Scrim click with prevented cancel keeps sheet open
+      sheetEl.handleScrimClick({ target: scrim })
+      await Promise.resolve()
+      assert.equal(sheetEl.open, true, 'prevented cancel must abort scrim dismiss')
+      assert.equal(
+        events.some((ev) => ev.type === 'close'),
+        false,
+        'close event must not fire when scrim cancel is prevented',
+      )
+
+      // Drag past 96px threshold with prevented cancel falls through to spring-back
+      sheetEl.handleHandlePointerDown({
+        button: 0,
+        pointerType: 'mouse',
+        pointerId: 7,
+        clientX: 150,
+        clientY: 100,
+        currentTarget: dragHandleBtn,
+      })
+      sheetEl.dragStartTime = performance.now() - 500
+      sheetEl.handlePointerMove({
+        pointerId: 7,
+        clientX: 150,
+        clientY: 240,
+        currentTarget: dragHandleBtn,
+      })
+      assert.equal(innerSheet.style.transform, 'translateY(140px)')
+
+      await sheetEl.handlePointerUp({
+        type: 'pointerup',
+        pointerId: 7,
+        clientX: 150,
+        clientY: 240,
+        currentTarget: dragHandleBtn,
+      })
+      assert.equal(sheetEl.open, true, 'prevented cancel must abort drag dismiss and spring back')
+      assert.equal(innerSheet.style.transform, 'translate3d(0, 0, 0)')
+      assert.equal(innerSheet.style.transition, 'transform 200ms cubic-bezier(0.2, 0, 0, 1)')
+      assert.equal(scrim.style.opacity, '')
+
+      // Wait for spring-back cleanup timer to clear inline styles
+      await new Promise((resolve) => setTimeout(resolve, 240))
+      assert.equal(innerSheet.style.transition, '')
+      assert.equal(innerSheet.style.transform, '')
+      assert.equal(scrim.style.transition, '')
+      assert.equal(scrim.style.opacity, '')
+
+      // Unprevented scrim click closes with returnValue 'scrim'
+      shouldPreventCancel = false
+      sheetEl.handleScrimClick({ target: scrim })
+      await Promise.resolve()
+      await Promise.resolve()
+      assert.equal(sheetEl.open, false)
+      assert.equal(sheetEl.returnValue, 'scrim')
+    } finally {
+      env.restore()
+    }
+  })
+
+  it('applies clamped translateX transforms and scrim opacity for right and left side-sheet drags', async () => {
+    const env = setupMockDomEnvironment()
+    try {
+      // Right side sheet: positive dx translates right, negative dx clamps to 0
+      const right = createSheetInstance({ position: 'right' })
+      right.sheetEl.parentNode = env.body
+      right.sheetEl.parentElement = env.body
+      env.body.children.push(right.sheetEl)
+      await right.sheetEl.show()
+
+      const rightHeader = makeMockElement('div')
+      rightHeader.setPointerCapture = () => {
+        throw new Error('capture unavailable')
+      }
+      right.sheetEl.beginPointerTracking(
+        {
+          pointerId: 21,
+          clientX: 300,
+          clientY: 100,
+          currentTarget: rightHeader,
+        },
+        true,
+      )
+      // Cross 8px threshold to the right (90px / 360px fallback width => ratio 0.75 => opacity 0.240)
+      right.sheetEl.handlePointerMove({
+        pointerId: 21,
+        clientX: 390,
+        clientY: 100,
+        currentTarget: rightHeader,
+      })
+      assert.equal(right.innerSheet.style.transition, 'none')
+      assert.equal(right.scrim.style.transition, 'none')
+      assert.equal(right.innerSheet.style.transform, 'translateX(90px)')
+      assert.equal(right.scrim.style.opacity, '0.240')
+
+      // Dragging opposite direction clamps to 0px and full scrim opacity
+      right.sheetEl.handlePointerMove({
+        pointerId: 21,
+        clientX: 250,
+        clientY: 100,
+        currentTarget: rightHeader,
+      })
+      assert.equal(right.innerSheet.style.transform, 'translateX(0px)')
+      assert.equal(right.scrim.style.opacity, '0.320')
+
+      await right.sheetEl.handlePointerUp({
+        type: 'pointerup',
+        pointerId: 21,
+        clientX: 300,
+        clientY: 100,
+        currentTarget: rightHeader,
+      })
+      await right.sheetEl.close('done')
+
+      // Left side sheet: negative dx translates left, positive dx clamps to 0
+      const left = createSheetInstance({ position: 'left' })
+      left.sheetEl.parentNode = env.body
+      left.sheetEl.parentElement = env.body
+      env.body.children.push(left.sheetEl)
+      await left.sheetEl.show()
+
+      const leftHeader = makeMockElement('div')
+      left.sheetEl.beginPointerTracking(
+        {
+          pointerId: 22,
+          clientX: 300,
+          clientY: 100,
+          currentTarget: leftHeader,
+        },
+        true,
+      )
+      // Cross 8px threshold to the left (-90px / 360px fallback width => ratio 0.75 => opacity 0.240)
+      left.sheetEl.handlePointerMove({
+        pointerId: 22,
+        clientX: 210,
+        clientY: 100,
+        currentTarget: leftHeader,
+      })
+      assert.equal(left.innerSheet.style.transform, 'translateX(-90px)')
+      assert.equal(left.scrim.style.opacity, '0.240')
+
+      // Dragging right on left side sheet clamps to 0px
+      left.sheetEl.handlePointerMove({
+        pointerId: 22,
+        clientX: 360,
+        clientY: 100,
+        currentTarget: leftHeader,
+      })
+      assert.equal(left.innerSheet.style.transform, 'translateX(0px)')
+      assert.equal(left.scrim.style.opacity, '0.320')
+
+      await left.sheetEl.handlePointerUp({
+        type: 'pointerup',
+        pointerId: 22,
+        clientX: 300,
+        clientY: 100,
+        currentTarget: leftHeader,
+      })
+      await left.sheetEl.close('done')
+    } finally {
+      env.restore()
+    }
+  })
 })
