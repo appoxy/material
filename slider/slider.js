@@ -300,18 +300,34 @@ export class Slider extends sliderBaseClass {
     // optional label values to show in place of the value.
     const labelStart = this.valueLabelStart || String(this.renderValueStart)
     const labelEnd = (this.range ? this.valueLabelEnd : this.valueLabel) || String(this.renderValueEnd)
-    const inputStartProps = {
-      start: true,
-      value: this.renderValueStart,
-      ariaLabel: this.renderAriaLabelStart,
-      ariaValueText: this.renderAriaValueTextStart,
-      ariaMin: this.min,
-      ariaMax: this.valueEnd ?? this.max,
+    let cachedBaseLabel
+    const getBaseLabel = () => {
+      if (cachedBaseLabel === undefined) {
+        cachedBaseLabel = this.ariaLabel || this.getAssociatedLabelText()
+      }
+      return cachedBaseLabel
     }
+    const inputStartProps = this.range
+      ? {
+          start: true,
+          value: this.renderValueStart,
+          ariaLabel: this.ariaLabelStart || (getBaseLabel() ? `${getBaseLabel()} start` : ''),
+          ariaValueText: this.renderAriaValueTextStart,
+          ariaMin: this.min,
+          ariaMax: this.valueEnd ?? this.max,
+        }
+      : null
     const inputEndProps = {
       start: false,
       value: this.renderValueEnd,
-      ariaLabel: this.renderAriaLabelEnd,
+      ariaLabel:
+        this.range && this.ariaLabelEnd
+          ? this.ariaLabelEnd
+          : this.range
+            ? getBaseLabel()
+              ? `${getBaseLabel()} end`
+              : ''
+            : getBaseLabel() || '',
       ariaValueText: this.renderAriaValueTextEnd,
       ariaMin: this.range ? (this.valueStart ?? this.min) : this.min,
       ariaMax: this.max,

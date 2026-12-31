@@ -366,10 +366,11 @@ export class Select extends selectBaseClass {
     super.update(changed)
   }
   render() {
+    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()
     return html`
       <div class="wrapper ${this.color}">
         <span class="select ${classMap(this.getRenderClasses())}" @focusout=${this.handleFocusout}>
-          ${this.renderField()} ${this.renderMenu()}
+          ${this.renderField(ariaLabel)} ${this.renderMenu(ariaLabel)}
         </span>
       </div>
     `
@@ -396,8 +397,7 @@ export class Select extends selectBaseClass {
       open: this.open,
     }
   }
-  renderField() {
-    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()
+  renderField(ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()) {
     return staticHtml`
       <md-field
           aria-haspopup="listbox"
@@ -456,8 +456,7 @@ export class Select extends selectBaseClass {
     // non-zero height
     return html`<div id="label">${this.displayText || html`&nbsp;`}</div>`
   }
-  renderMenu() {
-    const ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()
+  renderMenu(ariaLabel = this.ariaLabel || this.label || this.getAssociatedLabelText()) {
     return html`<div class="menu-wrapper">
       <md-menu
         id="listbox"

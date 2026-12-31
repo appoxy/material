@@ -199,6 +199,335 @@ describe('form-associated label resolution and MutationObserver syncing', () => 
       }
     }
   })
+
+  it('allocates at most 2 MutationObservers per root across N controls and caches connected label reads', () => {
+    const prevMO = globalThis.MutationObserver
+    const observers = []
+    class MockMutationObserver {
+      constructor(cb) {
+        this.cb = cb
+        this.targets = []
+        this.disconnected = false
+        observers.push(this)
+      }
+      observe(target, options) {
+        this.targets.push({ target, options })
+      }
+      disconnect() {
+        this.disconnected = true
+        this.targets = []
+      }
+    }
+    globalThis.MutationObserver = MockMutationObserver
+
+    try {
+      const rootNode = { nodeType: 9 }
+      const controls = []
+      const readCounts = []
+
+      for (let i = 0; i < 20; i++) {
+        const cb = new Checkbox()
+        cb.performUpdate = () => {}
+        cb.nodeType = 1
+        cb.isConnected = true
+        cb.id = `cb-${i}`
+        cb.getAttribute = (attr) => (attr === 'id' ? cb.id : null)
+        cb.getRootNode = () => rootNode
+
+        const labelEl = {
+          nodeType: 1,
+          localName: 'label',
+          hidden: false,
+          getAttribute: (attr) => (attr === 'for' ? cb.id : null),
+          childNodes: [{ nodeType: 3, data: `Option ${i}` }],
+        }
+
+        let reads = 0
+        Object.defineProperty(cb[internals], 'labels', {
+          configurable: true,
+          get() {
+            reads++
+            return [labelEl]
+          },
+        })
+
+        cb.connectedCallback()
+        assert.equal(cb.getAssociatedLabelText(), `Option ${i}`)
+        // Repeated connected reads and reactive updated() calls hit the cache with 0 extra reads
+        assert.equal(cb.getAssociatedLabelText(), `Option ${i}`)
+        assert.equal(cb.getAssociatedLabelText(), `Option ${i}`)
+        cb.updated(new Map([['checked', false]]))
+        readCounts.push(reads)
+        controls.push(cb)
+      }
+
+      assert.equal(observers.length, 2, 'expected at most 2 MutationObservers shared across all 20 controls')
+      assert.deepEqual(
+        readCounts,
+        Array(20).fill(1),
+        'each mounted control should read ElementInternals.labels exactly once',
+      )
+
+      for (const cb of controls) {
+        cb.disconnectedCallback()
+      }
+      for (const obs of observers) {
+        assert.equal(obs.disconnected, true)
+      }
+    } finally {
+      if (prevMO === undefined) {
+        delete globalThis.MutationObserver
+      } else {
+        globalThis.MutationObserver = prevMO
+      }
+    }
+  })
+
+  it('dispatches structural and content mutations only to affected controls and skips non-label subtree scans', async () => {
+    const prevMO = globalThis.MutationObserver
+    const observers = []
+    class MockMutationObserver {
+      constructor(cb) {
+        this.cb = cb
+        this.targets = []
+        this.disconnectCount = 0
+        this.disconnected = false
+        observers.push(this)
+      }
+      observe(target, options) {
+        this.disconnected = false
+        this.targets.push({ target, options })
+      }
+      disconnect() {
+        this.disconnectCount++
+        this.disconnected = true
+        this.targets = []
+      }
+    }
+    globalThis.MutationObserver = MockMutationObserver
+
+    try {
+      const rootNode = { nodeType: 11 }
+      const makeControl = (id, labelListRef) => {
+        const el = new Checkbox()
+        el.performUpdate = () => {}
+        el.nodeType = 1
+        el.isConnected = true
+        el.id = id
+        el.getAttribute = (attr) => (attr === 'id' ? el.id : null)
+        el.getRootNode = () => rootNode
+        el._reads = 0
+        el._updates = 0
+        const origReq = el.requestUpdate.bind(el)
+        el.requestUpdate = (...args) => {
+          el._updates++
+          return origReq(...args)
+        }
+        Object.defineProperty(el[internals], 'labels', {
+          configurable: true,
+          get() {
+            el._reads++
+            return labelListRef.current
+          },
+        })
+        return el
+      }
+
+      const text1 = { nodeType: 3, data: 'Alpha' }
+      const badge1 = {
+        nodeType: 1,
+        localName: 'span',
+        hidden: false,
+        _ariaHidden: null,
+        getAttribute(attr) {
+          return attr === 'aria-hidden' ? this._ariaHidden : null
+        },
+        childNodes: [{ nodeType: 3, data: ' (new)' }],
+      }
+      const label1 = {
+        nodeType: 1,
+        localName: 'label',
+        _for: 'c1',
+        getAttribute(attr) {
+          return attr === 'for' ? this._for : null
+        },
+        childNodes: [text1, badge1],
+      }
+      text1.parentNode = label1
+      badge1.parentNode = label1
+
+      const text2 = { nodeType: 3, data: 'Beta' }
+      const label2 = {
+        nodeType: 1,
+        localName: 'label',
+        _for: 'c2',
+        getAttribute(attr) {
+          return attr === 'for' ? this._for : null
+        },
+        childNodes: [text2],
+      }
+      text2.parentNode = label2
+
+      const labels1 = { current: [label1] }
+      const labels2 = { current: [label2] }
+      const c1 = makeControl('c1', labels1)
+      const c2 = makeControl('c2', labels2)
+
+      assert.equal(c1.getAssociatedLabelText(), 'Alpha (new)')
+      assert.equal(c2.getAssociatedLabelText(), 'Beta')
+      assert.equal(observers.length, 2)
+
+      const structuralObs = observers[0]
+      const contentObs = observers[1]
+      c1._reads = c2._reads = c1._updates = c2._updates = 0
+
+      // 1. Unrelated <label> append, `for` change, and removal trigger 0 reads and 0 updates
+      const unrelatedLabel = {
+        nodeType: 1,
+        localName: 'label',
+        firstElementChild: null,
+        getAttribute: (attr) => (attr === 'for' ? 'nonexistent' : null),
+      }
+      structuralObs.cb([{ type: 'childList', target: rootNode, addedNodes: [unrelatedLabel], removedNodes: [] }])
+      structuralObs.cb([{ type: 'attributes', attributeName: 'for', target: unrelatedLabel, oldValue: 'nonexistent' }])
+      structuralObs.cb([{ type: 'childList', target: rootNode, addedNodes: [], removedNodes: [unrelatedLabel] }])
+      assert.equal(c1._reads, 0)
+      assert.equal(c2._reads, 0)
+      assert.equal(c1._updates, 0)
+      assert.equal(c2._updates, 0)
+
+      // 2. Content mutation on label1 (aria-hidden toggle) updates ONLY c1, not c2
+      badge1._ariaHidden = 'true'
+      contentObs.cb([{ type: 'attributes', attributeName: 'aria-hidden', target: badge1 }])
+      assert.equal(c1.getAssociatedLabelText(), 'Alpha')
+      assert.equal(c1._reads, 1)
+      assert.equal(c1._updates, 1)
+      assert.equal(c2._reads, 0)
+      assert.equal(c2._updates, 0)
+
+      // 3. Dynamic <label for> rebinding from c1 to c2 updates both old and new targets
+      label1._for = 'c2'
+      labels1.current = []
+      labels2.current = [label2, label1]
+      c1._reads = c2._reads = c1._updates = c2._updates = 0
+      structuralObs.cb([{ type: 'attributes', attributeName: 'for', target: label1, oldValue: 'c1' }])
+      assert.equal(c1.getAssociatedLabelText(), '')
+      assert.equal(c2.getAssociatedLabelText(), 'Beta Alpha')
+      assert.equal(c1._updates, 1)
+      assert.equal(c2._updates, 1)
+
+      // 4. Control `id` change re-indexes only that control and syncs only that control
+      c1.id = 'c1-renamed'
+      const renamedLabel = {
+        nodeType: 1,
+        localName: 'label',
+        getAttribute: (attr) => (attr === 'for' ? 'c1-renamed' : null),
+        childNodes: [{ nodeType: 3, data: 'Renamed' }],
+      }
+      labels1.current = [renamedLabel]
+      c1._reads = c2._reads = c1._updates = c2._updates = 0
+      structuralObs.cb([{ type: 'attributes', attributeName: 'id', target: c1, oldValue: 'c1' }])
+      assert.equal(c1.getAssociatedLabelText(), 'Renamed')
+      assert.equal(c1._reads, 1)
+      assert.equal(c1._updates, 1)
+      assert.equal(c2._reads, 0)
+      assert.equal(c2._updates, 0)
+
+      // 5. Partial disconnect schedules batched microtask compaction once
+      const disconnectsBefore = contentObs.disconnectCount
+      c1.disconnectedCallback()
+      await Promise.resolve()
+      assert.equal(contentObs.disconnectCount, disconnectsBefore + 1, 'expected compacted labelContentObserver')
+      assert.equal(
+        contentObs.targets.some((t) => t.target === renamedLabel),
+        false,
+        'unreferenced label should be dropped after compaction',
+      )
+      assert.equal(
+        contentObs.targets.some((t) => t.target === label2),
+        true,
+        'remaining active label should stay observed after compaction',
+      )
+
+      c2.disconnectedCallback()
+      assert.equal(structuralObs.disconnected, true)
+      assert.equal(contentObs.disconnected, true)
+
+      // 6. When no registered controls have an id, non-label <div> appends skip querySelector/getElementsByTagName
+      const rootNoId = { nodeType: 11 }
+      const wrapLabel = {
+        nodeType: 1,
+        localName: 'label',
+        getAttribute: () => null,
+        childNodes: [{ nodeType: 3, data: 'Wrapped' }],
+      }
+      const noIdControl = makeControl('', { current: [wrapLabel] })
+      noIdControl.getRootNode = () => rootNoId
+      assert.equal(noIdControl.getAssociatedLabelText(), 'Wrapped')
+
+      const noIdStructuralObs = observers.find((o) => !o.disconnected && o.targets.some((t) => t.target === rootNoId))
+      let scanCalls = 0
+      const unrelatedDiv = {
+        nodeType: 1,
+        localName: 'div',
+        firstElementChild: { nodeType: 1, localName: 'span', firstElementChild: null },
+        querySelector() {
+          scanCalls++
+          return null
+        },
+        querySelectorAll() {
+          scanCalls++
+          return []
+        },
+        getElementsByTagName() {
+          scanCalls++
+          return []
+        },
+      }
+      noIdControl._reads = 0
+      noIdStructuralObs.cb([{ type: 'childList', target: rootNoId, addedNodes: [unrelatedDiv], removedNodes: [] }])
+      assert.equal(scanCalls, 0, 'non-label subtree scan must be skipped when controlsById is empty')
+      assert.equal(noIdControl._reads, 0)
+
+      noIdControl.disconnectedCallback()
+    } finally {
+      if (prevMO === undefined) {
+        delete globalThis.MutationObserver
+      } else {
+        globalThis.MutationObserver = prevMO
+      }
+    }
+  })
+
+  it('deduplicates getAssociatedLabelText() calls during a single render pass in md-select and md-slider', () => {
+    const sel = new Select()
+    attachMockInternals(sel, [{ textContent: 'Category' }])
+    let selectLabelCalls = 0
+    const origSelectGet = sel.getAssociatedLabelText.bind(sel)
+    sel.getAssociatedLabelText = () => {
+      selectLabelCalls++
+      return origSelectGet()
+    }
+    const selHtml = flattenTemplate(sel.render())
+    assert.equal(selectLabelCalls, 1, 'Select.render() should call getAssociatedLabelText() at most once')
+    assert.match(selHtml, /aria-label=Category/)
+
+    const rangeSlider = new Slider()
+    rangeSlider.range = true
+    rangeSlider.valueStart = 20
+    rangeSlider.valueEnd = 80
+    attachMockInternals(rangeSlider, [{ textContent: 'Range' }])
+    let sliderLabelCalls = 0
+    const origSliderGet = rangeSlider.getAssociatedLabelText.bind(rangeSlider)
+    rangeSlider.getAssociatedLabelText = () => {
+      sliderLabelCalls++
+      return origSliderGet()
+    }
+    const sliderHtml = flattenTemplate(rangeSlider.render())
+    assert.equal(sliderLabelCalls, 1, 'Slider.render() should call getAssociatedLabelText() at most once for range')
+    assert.match(sliderHtml, /aria-label=Range start/)
+    assert.match(sliderHtml, /aria-label=Range end/)
+  })
 })
 
 describe('md-select and md-select-option accessibility', () => {
