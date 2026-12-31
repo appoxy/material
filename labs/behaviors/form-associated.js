@@ -242,16 +242,6 @@ function findEnclosingLabel(node, root) {
     }
     return null;
 }
-function hasRegisteredAncestor(node, elements, root) {
-    let cur = node;
-    while (cur && cur !== root) {
-        if (elements.has(cur)) {
-            return true;
-        }
-        cur = cur.parentNode;
-    }
-    return false;
-}
 class RootLabelRegistry {
     constructor(root) {
         this.root = root;
@@ -394,6 +384,9 @@ class RootLabelRegistry {
             if (!needsCompact) {
                 return;
             }
+            const pendingRecords = typeof this.labelContentObserver.takeRecords === 'function'
+                ? this.labelContentObserver.takeRecords()
+                : [];
             this.labelContentObserver.disconnect();
             this.observedLabels.clear();
             for (const label of this.labelToControls.keys()) {
@@ -401,6 +394,9 @@ class RootLabelRegistry {
                     this.labelContentObserver.observe(label, LABEL_CONTENT_OBSERVER_OPTIONS);
                     this.observedLabels.add(label);
                 }
+            }
+            if (pendingRecords.length > 0) {
+                this.handleLabelContentMutations(pendingRecords);
             }
         });
     }
@@ -433,7 +429,7 @@ class RootLabelRegistry {
             collectRegisteredDescendants(label, this.elements, out);
         }
     }
-    collectChildListNodes(nodes, mutationTarget, enclosingLabel, targetHasRegisteredAncestor, out) {
+    collectChildListNodes(nodes, enclosingLabel, out) {
         for (let i = 0; i < nodes.length; i++) {
             const node = nodes[i];
             if (!node || node.nodeType !== 1) {
@@ -459,7 +455,7 @@ class RootLabelRegistry {
                     }
                 }
             }
-            if (enclosingLabel || targetHasRegisteredAncestor) {
+            if (enclosingLabel) {
                 collectRegisteredDescendants(node, this.elements, out);
             }
         }
@@ -479,9 +475,18 @@ class RootLabelRegistry {
                     }
                 }
                 else if (mutation.attributeName === 'id') {
+                    if (mutation.oldValue) {
+                        this.collectControlsById(mutation.oldValue, affected);
+                    }
                     if (this.elements.has(target)) {
                         this.reindexControlId(target);
                         affected.add(target);
+                    }
+                    if (this.controlsById.size > 0) {
+                        const nextId = getElementId(target);
+                        if (nextId) {
+                            this.collectControlsById(nextId, affected);
+                        }
                     }
                 }
                 continue;
@@ -495,12 +500,28 @@ class RootLabelRegistry {
                     continue;
                 }
                 const enclosingLabel = findEnclosingLabel(mutation.target, this.root);
-                const targetHasRegisteredAncestor = hasRegisteredAncestor(mutation.target, this.elements, this.root);
+                if (enclosingLabel && !enclosingLabel.getAttribute?.('for')) {
+                    const tracked = this.observedLabels.has(enclosingLabel)
+                        ? this.labelToControls.get(enclosingLabel)
+                        : null;
+                    if (!tracked) {
+                        collectRegisteredDescendants(enclosingLabel, this.elements, affected);
+                    }
+                    else {
+                        const descendants = new Set();
+                        collectRegisteredDescendants(enclosingLabel, this.elements, descendants);
+                        for (const el of descendants) {
+                            if (!tracked.has(el)) {
+                                affected.add(el);
+                            }
+                        }
+                    }
+                }
                 if (hasAdded) {
-                    this.collectChildListNodes(added, mutation.target, enclosingLabel, targetHasRegisteredAncestor, affected);
+                    this.collectChildListNodes(added, enclosingLabel, affected);
                 }
                 if (hasRemoved) {
-                    this.collectChildListNodes(removed, mutation.target, enclosingLabel, targetHasRegisteredAncestor, affected);
+                    this.collectChildListNodes(removed, enclosingLabel, affected);
                 }
             }
         }

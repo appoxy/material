@@ -307,11 +307,15 @@ export class Slider extends sliderBaseClass {
       }
       return cachedBaseLabel
     }
+    const formatBaseLabel = (suffix) => {
+      const baseLabel = getBaseLabel()
+      return baseLabel ? (suffix ? `${baseLabel} ${suffix}` : baseLabel) : ''
+    }
     const inputStartProps = this.range
       ? {
           start: true,
           value: this.renderValueStart,
-          ariaLabel: this.ariaLabelStart || (getBaseLabel() ? `${getBaseLabel()} start` : ''),
+          ariaLabel: this.ariaLabelStart || formatBaseLabel('start'),
           ariaValueText: this.renderAriaValueTextStart,
           ariaMin: this.min,
           ariaMax: this.valueEnd ?? this.max,
@@ -320,14 +324,7 @@ export class Slider extends sliderBaseClass {
     const inputEndProps = {
       start: false,
       value: this.renderValueEnd,
-      ariaLabel:
-        this.range && this.ariaLabelEnd
-          ? this.ariaLabelEnd
-          : this.range
-            ? getBaseLabel()
-              ? `${getBaseLabel()} end`
-              : ''
-            : getBaseLabel() || '',
+      ariaLabel: this.range ? this.ariaLabelEnd || formatBaseLabel('end') : formatBaseLabel(),
       ariaValueText: this.renderAriaValueTextEnd,
       ariaMin: this.range ? (this.valueStart ?? this.min) : this.min,
       ariaMax: this.max,

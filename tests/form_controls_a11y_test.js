@@ -499,6 +499,177 @@ describe('form-associated label resolution and MutationObserver syncing', () => 
     }
   })
 
+  it('drains pending labelContentObserver records before compaction, promotes wrapped controls, and handles non-tracked id collisions', async () => {
+    const prevMO = globalThis.MutationObserver
+    const observers = []
+    class MockMutationObserver {
+      constructor(cb) {
+        this.cb = cb
+        this.targets = []
+        this.pendingRecords = []
+        this.disconnected = false
+        observers.push(this)
+      }
+      observe(target, options) {
+        this.disconnected = false
+        this.targets.push({ target, options })
+      }
+      takeRecords() {
+        const records = this.pendingRecords
+        this.pendingRecords = []
+        return records
+      }
+      disconnect() {
+        this.pendingRecords = []
+        this.disconnected = true
+        this.targets = []
+      }
+    }
+    globalThis.MutationObserver = MockMutationObserver
+
+    try {
+      const rootNode = { nodeType: 11 }
+      const makeControl = (id, labelListRef) => {
+        const el = new Checkbox()
+        el.performUpdate = () => {}
+        el.nodeType = 1
+        el.isConnected = true
+        el.id = id
+        el.getAttribute = (attr) => (attr === 'id' ? el.id : null)
+        el.getRootNode = () => rootNode
+        el._reads = 0
+        el._updates = 0
+        const origReq = el.requestUpdate.bind(el)
+        el.requestUpdate = (...args) => {
+          el._updates++
+          return origReq(...args)
+        }
+        Object.defineProperty(el[internals], 'labels', {
+          configurable: true,
+          get() {
+            el._reads++
+            return labelListRef.current
+          },
+        })
+        return el
+      }
+
+      // 1. Same-tick disconnect + surviving label mutation must not be lost during compaction
+      const textA = { nodeType: 3, data: 'Row A' }
+      const labelA = {
+        nodeType: 1,
+        localName: 'label',
+        getAttribute: (attr) => (attr === 'for' ? 'a' : null),
+        childNodes: [textA],
+      }
+      textA.parentNode = labelA
+
+      const textB = { nodeType: 3, data: 'Row B' }
+      const labelB = {
+        nodeType: 1,
+        localName: 'label',
+        getAttribute: (attr) => (attr === 'for' ? 'b' : null),
+        childNodes: [textB],
+      }
+      textB.parentNode = labelB
+
+      const labelsA = { current: [labelA] }
+      const labelsB = { current: [labelB] }
+      const cA = makeControl('a', labelsA)
+      const cB = makeControl('b', labelsB)
+      assert.equal(cA.getAssociatedLabelText(), 'Row A')
+      assert.equal(cB.getAssociatedLabelText(), 'Row B')
+
+      const structuralObs = observers[0]
+      const contentObs = observers[1]
+      cB._reads = 0
+      cB._updates = 0
+
+      // Disconnect cA (queues compaction microtask) and mutate labelB in the same synchronous turn
+      cA.disconnectedCallback()
+      textB.data = 'Row B updated'
+      contentObs.pendingRecords.push({ type: 'characterData', target: textB })
+      await Promise.resolve()
+
+      assert.equal(cB.getAssociatedLabelText(), 'Row B updated')
+      assert.equal(cB._reads, 1, 'pending record drained before disconnect must sync surviving control')
+      assert.equal(cB._updates, 1)
+
+      // 2. Non-tracked element `id` mutation unshadowing/shadowing a tracked control's id
+      const nonTrackedDiv = {
+        nodeType: 1,
+        localName: 'div',
+        id: 'other',
+        getAttribute(attr) {
+          return attr === 'id' ? this.id : null
+        },
+      }
+      // Shadowing cB by assigning id="b" to a non-tracked element
+      nonTrackedDiv.id = 'b'
+      labelsB.current = []
+      cB._reads = 0
+      cB._updates = 0
+      structuralObs.cb([{ type: 'attributes', attributeName: 'id', target: nonTrackedDiv, oldValue: 'other' }])
+      assert.equal(cB.getAssociatedLabelText(), '')
+      assert.equal(cB._reads, 1)
+      assert.equal(cB._updates, 1)
+
+      // Unshadowing cB by changing non-tracked element's id away from "b"
+      nonTrackedDiv.id = 'unrelated'
+      labelsB.current = [labelB]
+      cB._reads = 0
+      cB._updates = 0
+      structuralObs.cb([{ type: 'attributes', attributeName: 'id', target: nonTrackedDiv, oldValue: 'b' }])
+      assert.equal(cB.getAssociatedLabelText(), 'Row B updated')
+      assert.equal(cB._reads, 1)
+      assert.equal(cB._updates, 1)
+
+      // Unrelated id mutation triggers 0 reads
+      nonTrackedDiv.id = 'still-unrelated'
+      cB._reads = 0
+      cB._updates = 0
+      structuralObs.cb([{ type: 'attributes', attributeName: 'id', target: nonTrackedDiv, oldValue: 'unrelated' }])
+      assert.equal(cB._reads, 0)
+      assert.equal(cB._updates, 0)
+
+      // 3. Removing a preceding labelable element inside a wrapping <label> promotes a remaining control
+      const precedingInput = { nodeType: 1, localName: 'input', firstElementChild: null }
+      const labelsWrapped = { current: [] }
+      const wrappedControl = makeControl('', labelsWrapped)
+      const wrapLabel = {
+        nodeType: 1,
+        localName: 'label',
+        parentNode: rootNode,
+        getAttribute: () => null,
+        childNodes: [{ nodeType: 3, data: 'Agree' }, wrappedControl],
+        firstElementChild: wrappedControl,
+      }
+      wrappedControl.parentNode = wrapLabel
+      wrappedControl.nextElementSibling = null
+
+      assert.equal(wrappedControl.getAssociatedLabelText(), '')
+      wrappedControl._reads = 0
+      wrappedControl._updates = 0
+      labelsWrapped.current = [wrapLabel]
+      structuralObs.cb([{ type: 'childList', target: wrapLabel, addedNodes: [], removedNodes: [precedingInput] }])
+
+      assert.equal(wrappedControl.getAssociatedLabelText(), 'Agree')
+      assert.equal(wrappedControl._reads, 1)
+      assert.equal(wrappedControl._updates, 1)
+
+      wrappedControl.disconnectedCallback()
+      cB.disconnectedCallback()
+      assert.equal(structuralObs.disconnected, true)
+      assert.equal(contentObs.disconnected, true)
+    } finally {
+      if (prevMO === undefined) {
+        delete globalThis.MutationObserver
+      } else {
+        globalThis.MutationObserver = prevMO
+      }
+    }
+  })
+
   it('deduplicates getAssociatedLabelText() calls during a single render pass in md-select and md-slider', () => {
     const sel = new Select()
     attachMockInternals(sel, [{ textContent: 'Category' }])
